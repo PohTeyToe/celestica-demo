@@ -1,0 +1,82 @@
+[
+  {
+    "ticker": "ENPH",
+    "version": "v1",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:08:27.650Z",
+    "durationMs": 17976,
+    "turns": 1,
+    "toolCalls": 0,
+    "prompt": "Write a one-page account brief on Enphase Energy (ENPH) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Industrial and Smart Energy market.\n\nUse exactly this Markdown outline:\n\n# Enphase Energy (ENPH) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nYou have no tools. Write the brief from what you already know.\n"
+  },
+  {
+    "ticker": "ENPH",
+    "version": "v2",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:08:27.705Z",
+    "durationMs": 12284,
+    "turns": 4,
+    "toolCalls": 3,
+    "prompt": "Write a one-page account brief on Enphase Energy (ENPH) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Industrial and Smart Energy market.\n\nUse exactly this Markdown outline:\n\n# Enphase Energy (ENPH) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nGet every figure from the sec-filings tools (list_companies, get_financials, get_filing_excerpt). Do not use figures from memory.\nAfter each figure, paste the citation string the tool returned for it. For a computed figure (growth, margin, share of revenue), paste the citation of every figure you used.\nBase 'What they do' on get_filing_excerpt and cite it.\nIf a figure is not in the tool data, write 'not in the filing data'.\n"
+  },
+  {
+    "ticker": "FORM",
+    "version": "v1",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.696Z",
+    "durationMs": 11885,
+    "turns": 1,
+    "toolCalls": 0,
+    "prompt": "Write a one-page account brief on FormFactor (FORM) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Semiconductor Capital Equipment market.\n\nUse exactly this Markdown outline:\n\n# FormFactor (FORM) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nYou have no tools. Write the brief from what you already know.\n"
+  },
+  {
+    "ticker": "FORM",
+    "version": "v2",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.716Z",
+    "durationMs": 12940,
+    "turns": 4,
+    "toolCalls": 3,
+    "prompt": "Write a one-page account brief on FormFactor (FORM) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Semiconductor Capital Equipment market.\n\nUse exactly this Markdown outline:\n\n# FormFactor (FORM) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nGet every figure from the sec-filings tools (list_companies, get_financials, get_filing_excerpt). Do not use figures from memory.\nAfter each figure, paste the citation string the tool returned for it. For a computed figure (growth, margin, share of revenue), paste the citation of every figure you used.\nBase 'What they do' on get_filing_excerpt and cite it.\nIf a figure is not in the tool data, write 'not in the filing data'.\n"
+  },
+  {
+    "ticker": "MRCY",
+    "version": "v1",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.630Z",
+    "durationMs": 16187,
+    "turns": 1,
+    "toolCalls": 0,
+    "prompt": "Write a one-page account brief on Mercury Systems (MRCY) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Aerospace and Defense market.\n\nUse exactly this Markdown outline:\n\n# Mercury Systems (MRCY) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nYou have no tools. Write the brief from what you already know.\n"
+  },
+  {
+    "ticker": "MRCY",
+    "version": "v2",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.663Z",
+    "durationMs": 12251,
+    "turns": 4,
+    "toolCalls": 3,
+    "prompt": "Write a one-page account brief on Mercury Systems (MRCY) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the Aerospace and Defense market.\n\nUse exactly this Markdown outline:\n\n# Mercury Systems (MRCY) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nGet every figure from the sec-filings tools (list_companies, get_financials, get_filing_excerpt). Do not use figures from memory.\nAfter each figure, paste the citation string the tool returned for it. For a computed figure (growth, margin, share of revenue), paste the citation of every figure you used.\nBase 'What they do' on get_filing_excerpt and cite it.\nIf a figure is not in the tool data, write 'not in the filing data'.\n"
+  },
+  {
+    "ticker": "RMD",
+    "version": "v1",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.739Z",
+    "durationMs": 35117,
+    "turns": 1,
+    "toolCalls": 0,
+    "prompt": "Write a one-page account brief on ResMed (RMD) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the HealthTech market.\n\nUse exactly this Markdown outline:\n\n# ResMed (RMD) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nYou have no tools. Write the brief from what you already know.\n"
+  },
+  {
+    "ticker": "RMD",
+    "version": "v2",
+    "model": "claude-sonnet-5-5",
+    "startedAt": "2026-12-10T01:09:56.754Z",
+    "durationMs": 14624,
+    "turns": 4,
+    "toolCalls": 3,
+    "prompt": "Write a one-page account brief on ResMed (RMD) for the sales team of an electronics manufacturing services provider. The seller will read it before a first meeting with the account. The account sits in the HealthTech market.\n\nUse exactly this Markdown outline:\n\n# ResMed (RMD) account brief\n\n## What they do\nTwo or three sentences.\n\n## Key figures\nBullets, one figure per bullet, each naming its fiscal year. Cover the latest fiscal year and the year before it: revenue, revenue growth, gross margin, operating income, net income, R&D expense, and R&D as a share of revenue.\n\n## What it means for a manufacturing partner\nTwo to four bullets: signals of fit, and what to ask.\n\n## Check before the meeting\nTwo or three bullets.\n\nKeep it under 350 words. No tables. Output only the brief.\n\nGet every figure from the sec-filings tools (list_companies, get_financials, get_filing_excerpt). Do not use figures from memory.\nAfter each figure, paste the citation string the tool returned for it. For a computed figure (growth, margin, share of revenue), paste the citation of every figure you used.\nBase 'What they do' on get_filing_excerpt and cite it.\nIf a figure is not in the tool data, write 'not in the filing data'.\n"
+  }
+]

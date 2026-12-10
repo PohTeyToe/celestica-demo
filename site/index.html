@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Account briefs with receipts</title>
+  <meta name="description" content="An agent drafts account briefs from SEC filings through an MCP server. A code check verifies every number before anyone reads it.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f4e6b'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <p class="kicker">Demo by Abdallah · <a href="https://github.com/PohTeyToe/celestica-demo">source on GitHub</a></p>
+      <h1>Account briefs with receipts</h1>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-label="Why this exists">
+      <p>In this demo, the draft written from the model's memory says Mercury Systems grew revenue 18% in fiscal 2025. Its 10-K says 9.2%. If a seller repeats that to an executive, the executive stops trusting the brief and the seller. Your posting asks for AI outputs that stay "grounded and executive-ready", so I built the step I'd want in place before any brief goes out. An agent drafts it from SEC filings through an MCP server, and plain code checks every number against those filings.</p>
+      <p>Pick a company below and compare the two drafts. The first came from the model's memory. The second had to pull every figure through the filing tools and cite it. Green numbers match the filing. Red ones don't, and the filing value sits next to each miss. The agent ran offline beforehand and this page replays what it saved. The four companies are public companies I picked, one per ATS market. They aren't Celestica's accounts or customers, and four companies make a demo, not a benchmark.</p>
+      <p class="disclaimer">Built from two Celestica job postings and public SEC filings. Not made with or for Celestica, and Celestica isn't involved.</p>
+    </section>
+
+    <section class="score" aria-labelledby="score-h">
+      <h2 id="score-h">What the check found</h2>
+      <div class="score-cards" id="score-cards"></div>
+      <div class="table-scroll">
+        <table class="eval" id="eval-table">
+          <thead>
+            <tr><th scope="col">Company</th><th scope="col">Draft</th><th scope="col" class="n">Figures</th><th scope="col" class="n">Match</th><th scope="col" class="n">Wrong</th><th scope="col" class="n">No source</th><th scope="col" class="n">Citations traced</th><th scope="col">Latest year quoted</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="briefs-h">
+      <h2 id="briefs-h">Read the briefs</h2>
+      <div class="picker" role="tablist" aria-label="Company" id="picker"></div>
+      <p class="company-line" id="company-line"></p>
+      <div class="legend" aria-hidden="true">
+        <span class="fig ok">verified</span><span class="fig bad">wrong</span><span class="fig none">no source</span><span class="cite">citation</span><span class="cite partial">citation names the filing only</span>
+      </div>
+      <div class="version-toggle" role="tablist" aria-label="Draft" id="version-toggle">
+        <button role="tab" data-v="v1" aria-selected="true">Memory only</button>
+        <button role="tab" data-v="v2" aria-selected="false">With filing tools</button>
+      </div>
+      <div class="briefs" id="briefs"></div>
+    </section>
+
+    <section aria-labelledby="calls-h">
+      <h2 id="calls-h">What the agent asked the MCP server</h2>
+      <p class="muted" id="calls-note"></p>
+      <ol class="calls" id="calls"></ol>
+    </section>
+
+    <section aria-labelledby="table-h">
+      <h2 id="table-h">Account table</h2>
+      <p class="muted">One row per company from the latest 10-K, ready to paste into Google Sheets. The last two columns come from the checker run on the tool-backed brief.</p>
+      <div class="table-actions">
+        <button id="copy-tsv" type="button">Copy for Google Sheets</button>
+        <a href="account-table.csv" download>Download CSV</a>
+        <span id="copy-status" role="status" class="muted"></span>
+      </div>
+      <div class="table-scroll">
+        <table class="accounts" id="accounts"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="two-col" aria-label="How it works and how to use it">
+      <div>
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><strong>Data.</strong> A script pulls four fiscal years of revenue, gross profit, operating income, net income and R&amp;D from each company's XBRL filings on SEC EDGAR, plus the opening of Item 1 from the latest 10-K. It saves them with accession numbers and source URLs.</li>
+          <li><strong>MCP server.</strong> Three read-only tools over that file: <code>list_companies</code>, <code>get_financials</code> and <code>get_filing_excerpt</code>. Every row it returns carries a citation string.</li>
+          <li><strong>Agent.</strong> Claude Code CLI in print mode, model <span id="model-name"></span>, same brief template both times. The first draft gets no tools. The second gets only the MCP tools and must cite each figure.</li>
+          <li><strong>Check.</strong> Code, not a model. It pulls every number out of the brief, matches it to the filing value for the year and metric named nearby, and tests that each citation points at one real value. A figure matches when the filing value, rounded or cut to the digits written, equals it. "$1.33B" matches $1,330,383,000.</li>
+          <li><strong>What it misses.</strong> The check only reads numbers. The memory draft for Mercury calls FY2025 operating income "modestly positive", and the 10-K shows a $19.6M loss. With no number in that line, nothing flags it. A reviewer still reads the words.</li>
+        </ol>
+      </div>
+      <div>
+        <h2>Before you send a brief</h2>
+        <p class="muted small">A one-screen SOP for sellers. Also in the repo as <a href="https://github.com/PohTeyToe/celestica-demo/blob/main/outputs/SOP.md">outputs/SOP.md</a>.</p>
+        <ol class="steps sop">
+          <li>Open the brief with its check results. Fix or delete every red number before anything else.</li>
+          <li>Look at the latest year quoted. If a newer 10-K is out, the brief is stale.</li>
+          <li>Every figure you plan to say out loud needs a citation. Click one at random and confirm it lands on the right filing.</li>
+          <li>Words like "about" and "roughly" don't make a wrong number safe. The check treats them as the number written.</li>
+          <li>The check reads numbers, not words. Read the prose yourself.</li>
+          <li>Anything the filings don't cover, like who builds their products today, stays in "Check before the meeting" as a question.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p id="foot-meta"></p>
+    <p>Data: SEC EDGAR XBRL company facts and 10-K filings. Saved subset, eval output and code: <a href="https://github.com/PohTeyToe/celestica-demo">github.com/PohTeyToe/celestica-demo</a>.</p>
+    <p>Built from two Celestica job postings and public SEC filings. Not made with or for Celestica, and Celestica isn't involved.</p>
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

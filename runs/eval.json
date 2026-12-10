@@ -1,0 +1,2129 @@
+{
+  "totals": {
+    "v1": {
+      "figures": 43,
+      "verified": 23,
+      "wrong": 20,
+      "unsupported": 0,
+      "cited": 0,
+      "citationBacked": 0,
+      "citations": 0,
+      "citationsResolved": 0,
+      "citationsPartial": 0,
+      "citationsBroken": 0
+    },
+    "v2": {
+      "figures": 61,
+      "verified": 61,
+      "wrong": 0,
+      "unsupported": 0,
+      "cited": 59,
+      "citationBacked": 57,
+      "citations": 85,
+      "citationsResolved": 82,
+      "citationsPartial": 3,
+      "citationsBroken": 0
+    }
+  },
+  "results": [
+    {
+      "ticker": "ENPH",
+      "versions": {
+        "v1": {
+          "figures": [
+            {
+              "raw": "$1.33B",
+              "start": 570,
+              "end": 576,
+              "kind": "money",
+              "value": 1330000000,
+              "context": "- FY2024 revenue: about $1.33B",
+              "status": "verified",
+              "matched": "FY2024 Revenue $1,330.4M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$2.29B",
+              "start": 601,
+              "end": 607,
+              "kind": "money",
+              "value": 2290000000,
+              "context": "- FY2023 revenue: about $2.29B",
+              "status": "verified",
+              "matched": "FY2023 Revenue $2,290.8M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "-42%",
+              "start": 639,
+              "end": 643,
+              "kind": "percent",
+              "value": -42,
+              "context": "- FY2024 revenue growth: about -42%",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year -41.9%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "-2%",
+              "start": 675,
+              "end": 678,
+              "kind": "percent",
+              "value": -2,
+              "context": "- FY2023 revenue growth: about -2%",
+              "status": "verified",
+              "matched": "FY2023 Revenue change vs prior year -1.7%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$102M",
+              "start": 822,
+              "end": 827,
+              "kind": "money",
+              "value": 102000000,
+              "context": "- FY2024 net income: about $102M",
+              "status": "verified",
+              "matched": "FY2024 Net income (loss) $102.7M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$439M",
+              "start": 855,
+              "end": 860,
+              "kind": "money",
+              "value": 439000000,
+              "context": "- FY2023 net income: about $439M",
+              "status": "verified",
+              "matched": "FY2023 Net income (loss) $438.9M",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [],
+          "summary": {
+            "figures": 6,
+            "verified": 6,
+            "wrong": 0,
+            "unsupported": 0,
+            "cited": 0,
+            "citationBacked": 0,
+            "citations": 0,
+            "citationsResolved": 0,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        },
+        "v2": {
+          "figures": [
+            {
+              "raw": "86.4 million",
+              "start": 285,
+              "end": 297,
+              "kind": "number",
+              "value": 86400000,
+              "context": "As of December 31, 2025, it had shipped about 86.4 million microinverters, and its systems were deployed in over 160 countries.",
+              "status": "verified",
+              "matched": "10-K Item 1 text: \"86.4 million\"",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "160",
+              "start": 352,
+              "end": 355,
+              "kind": "number",
+              "value": 160,
+              "context": "As of December 31, 2025, it had shipped about 86.4 million microinverters, and its systems were deployed in over 160 countries.",
+              "status": "verified",
+              "matched": "10-K Item 1 text: \"160\"",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,472,985,000",
+              "start": 437,
+              "end": 451,
+              "kind": "money",
+              "value": 1472985000,
+              "context": "- FY2025 revenue: $1,472,985,000",
+              "status": "verified",
+              "matched": "FY2025 Revenue $1,473.0M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,330,383,000",
+              "start": 562,
+              "end": 576,
+              "kind": "money",
+              "value": 1330383000,
+              "context": "- FY2024 revenue: $1,330,383,000",
+              "status": "verified",
+              "matched": "FY2024 Revenue $1,330.4M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "+10.7%",
+              "start": 694,
+              "end": 700,
+              "kind": "percent",
+              "value": 10.7,
+              "context": "- FY2025 revenue growth: +10.7%",
+              "status": "verified",
+              "matched": "FY2025 Revenue change vs prior year 10.7%",
+              "cited": true,
+              "citationBacked": false
+            },
+            {
+              "raw": "−41.9%",
+              "start": 790,
+              "end": 796,
+              "kind": "percent",
+              "value": -41.9,
+              "context": "- FY2024 revenue growth: −41.9%, computed from FY2023 revenue of $2,290,786,000",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year -41.9%",
+              "cited": true,
+              "citationBacked": false
+            },
+            {
+              "raw": "$2,290,786,000",
+              "start": 830,
+              "end": 844,
+              "kind": "money",
+              "value": 2290786000,
+              "context": "- FY2024 revenue growth: −41.9%, computed from FY2023 revenue of $2,290,786,000",
+              "status": "verified",
+              "matched": "FY2023 Revenue $2,290.8M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "46.6%",
+              "start": 992,
+              "end": 997,
+              "kind": "percent",
+              "value": 46.6,
+              "context": "- FY2025 gross margin: 46.6%",
+              "status": "verified",
+              "matched": "FY2025 Gross margin 46.6%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "47.3%",
+              "start": 1158,
+              "end": 1163,
+              "kind": "percent",
+              "value": 47.3,
+              "context": "- FY2024 gross margin: 47.3%",
+              "status": "verified",
+              "matched": "FY2024 Gross margin 47.3%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$157,526,000",
+              "start": 1328,
+              "end": 1340,
+              "kind": "money",
+              "value": 157526000,
+              "context": "- FY2025 operating income: $157,526,000",
+              "status": "verified",
+              "matched": "FY2025 Operating income (loss) $157.5M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$77,292,000",
+              "start": 1428,
+              "end": 1439,
+              "kind": "money",
+              "value": 77292000,
+              "context": "- FY2024 operating income: $77,292,000",
+              "status": "verified",
+              "matched": "FY2024 Operating income (loss) $77.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$172,133,000",
+              "start": 1521,
+              "end": 1533,
+              "kind": "money",
+              "value": 172133000,
+              "context": "- FY2025 net income: $172,133,000",
+              "status": "verified",
+              "matched": "FY2025 Net income (loss) $172.1M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$102,658,000",
+              "start": 1609,
+              "end": 1621,
+              "kind": "money",
+              "value": 102658000,
+              "context": "- FY2024 net income: $102,658,000",
+              "status": "verified",
+              "matched": "FY2024 Net income (loss) $102.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$189,075,000",
+              "start": 1698,
+              "end": 1710,
+              "kind": "money",
+              "value": 189075000,
+              "context": "- FY2025 R&D expense: $189,075,000",
+              "status": "verified",
+              "matched": "FY2025 R&D expense $189.1M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$201,315,000",
+              "start": 1803,
+              "end": 1815,
+              "kind": "money",
+              "value": 201315000,
+              "context": "- FY2024 R&D expense: $201,315,000",
+              "status": "verified",
+              "matched": "FY2024 R&D expense $201.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "12.8%",
+              "start": 1917,
+              "end": 1922,
+              "kind": "percent",
+              "value": 12.8,
+              "context": "- FY2025 R&D share of revenue: 12.8%",
+              "status": "verified",
+              "matched": "FY2025 R&D as share of revenue 12.8%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "15.1%",
+              "start": 2102,
+              "end": 2107,
+              "kind": "percent",
+              "value": 15.1,
+              "context": "- FY2024 R&D share of revenue: 15.1%",
+              "status": "verified",
+              "matched": "FY2024 R&D as share of revenue 15.1%",
+              "cited": true,
+              "citationBacked": true
+            }
+          ],
+          "citations": [
+            {
+              "raw": "10-K 0001463101-26-000013, Item 1",
+              "status": "resolved",
+              "excerpt": true,
+              "note": "10-K Item 1 excerpt",
+              "start": 367,
+              "end": 402
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 452,
+              "end": 543
+            },
+            {
+              "raw": "FY2024, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 577,
+              "end": 668
+            },
+            {
+              "raw": "FY2025, …0001463101-26-000013",
+              "status": "partial",
+              "excerpt": false,
+              "note": "names the filing but not which figure in it",
+              "start": 701,
+              "end": 732
+            },
+            {
+              "raw": "FY2024, …0001463101-25-000024",
+              "status": "partial",
+              "excerpt": false,
+              "note": "names the filing but not which figure in it",
+              "start": 733,
+              "end": 764
+            },
+            {
+              "raw": "FY2024, …0001463101-25-000024",
+              "status": "partial",
+              "excerpt": false,
+              "note": "names the filing but not which figure in it",
+              "start": 845,
+              "end": 876
+            },
+            {
+              "raw": "FY2023, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-24-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2023",
+              "start": 877,
+              "end": 968
+            },
+            {
+              "raw": "FY2025, us-gaap:GrossProfit, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2025",
+              "start": 998,
+              "end": 1049
+            },
+            {
+              "raw": "FY2025, …RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 1050,
+              "end": 1134
+            },
+            {
+              "raw": "FY2024, us-gaap:GrossProfit, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2024",
+              "start": 1164,
+              "end": 1215
+            },
+            {
+              "raw": "FY2024, …RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 1216,
+              "end": 1300
+            },
+            {
+              "raw": "FY2025, us-gaap:OperatingIncomeLoss, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2025",
+              "start": 1341,
+              "end": 1400
+            },
+            {
+              "raw": "FY2024, us-gaap:OperatingIncomeLoss, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2024",
+              "start": 1440,
+              "end": 1499
+            },
+            {
+              "raw": "FY2025, us-gaap:NetIncomeLoss, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2025",
+              "start": 1534,
+              "end": 1587
+            },
+            {
+              "raw": "FY2024, us-gaap:NetIncomeLoss, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2024",
+              "start": 1622,
+              "end": 1675
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1711,
+              "end": 1780
+            },
+            {
+              "raw": "FY2024, us-gaap:ResearchAndDevelopmentExpense, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2024",
+              "start": 1816,
+              "end": 1885
+            },
+            {
+              "raw": "FY2025, …ResearchAndDevelopmentExpense, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1923,
+              "end": 1985
+            },
+            {
+              "raw": "FY2025, …RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-26-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 1986,
+              "end": 2070
+            },
+            {
+              "raw": "FY2024, …ResearchAndDevelopmentExpense, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2024",
+              "start": 2108,
+              "end": 2170
+            },
+            {
+              "raw": "FY2024, …RevenueFromContractWithCustomerExcludingAssessedTax, 0001463101-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 2171,
+              "end": 2255
+            }
+          ],
+          "summary": {
+            "figures": 17,
+            "verified": 17,
+            "wrong": 0,
+            "unsupported": 0,
+            "cited": 17,
+            "citationBacked": 15,
+            "citations": 21,
+            "citationsResolved": 18,
+            "citationsPartial": 3,
+            "citationsBroken": 0
+          }
+        }
+      }
+    },
+    {
+      "ticker": "MRCY",
+      "versions": {
+        "v1": {
+          "figures": [
+            {
+              "raw": "$989M",
+              "start": 656,
+              "end": 661,
+              "kind": "money",
+              "value": 989000000,
+              "context": "- FY2025 revenue: ~$989M",
+              "status": "wrong",
+              "expected": "FY2025 Revenue $912.0M",
+              "offByPercent": 8.440604372711125,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$836M",
+              "start": 681,
+              "end": 686,
+              "kind": "money",
+              "value": 836000000,
+              "context": "- FY2024 revenue: ~$836M",
+              "status": "wrong",
+              "expected": "FY2024 Revenue $835.3M",
+              "offByPercent": 0.08679776121636587,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "+18%",
+              "start": 713,
+              "end": 717,
+              "kind": "percent",
+              "value": 18,
+              "context": "- FY2025 revenue growth: ~+18%",
+              "status": "wrong",
+              "expected": "FY2025 Revenue change vs prior year 9.2%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "-14%",
+              "start": 744,
+              "end": 748,
+              "kind": "percent",
+              "value": -14,
+              "context": "- FY2024 revenue growth: ~-14% (against ~$973M in FY2023)",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year -14.2%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$973M",
+              "start": 759,
+              "end": 764,
+              "kind": "money",
+              "value": 973000000,
+              "context": "- FY2024 revenue growth: ~-14% (against ~$973M in FY2023)",
+              "status": "verified",
+              "matched": "FY2023 Revenue $973.9M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "27%",
+              "start": 800,
+              "end": 803,
+              "kind": "percent",
+              "value": 27,
+              "context": "- FY2025 gross margin: ~27%",
+              "status": "verified",
+              "matched": "FY2025 Gross margin 27.9%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "22%",
+              "start": 828,
+              "end": 831,
+              "kind": "percent",
+              "value": 22,
+              "context": "- FY2024 gross margin: ~22%",
+              "status": "wrong",
+              "expected": "FY2024 Gross margin 23.5%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$27M",
+              "start": 995,
+              "end": 999,
+              "kind": "money",
+              "value": 27000000,
+              "context": "- FY2025 net income: ~$27M profit",
+              "status": "wrong",
+              "expected": "FY2025 Net income (loss) -$37.9M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$137M",
+              "start": 1027,
+              "end": 1032,
+              "kind": "money",
+              "value": 137000000,
+              "context": "- FY2024 net loss: ~$137M",
+              "status": "verified",
+              "matched": "FY2024 Net income (loss) -$137.6M",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [],
+          "summary": {
+            "figures": 9,
+            "verified": 4,
+            "wrong": 5,
+            "unsupported": 0,
+            "cited": 0,
+            "citationBacked": 0,
+            "citations": 0,
+            "citationsResolved": 0,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        },
+        "v2": {
+          "figures": [
+            {
+              "raw": "$983.6M",
+              "start": 397,
+              "end": 404,
+              "kind": "money",
+              "value": 983600000,
+              "context": "- Revenue, FY2026: $983.6M",
+              "status": "verified",
+              "matched": "FY2026 Revenue $983.6M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$912.0M",
+              "start": 473,
+              "end": 480,
+              "kind": "money",
+              "value": 912000000,
+              "context": "- Revenue, FY2025: $912.0M",
+              "status": "verified",
+              "matched": "FY2025 Revenue $912.0M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "7.9%",
+              "start": 556,
+              "end": 560,
+              "kind": "percent",
+              "value": 7.9,
+              "context": "- Revenue growth, FY2026: 7.9%",
+              "status": "verified",
+              "matched": "FY2026 Revenue change vs prior year 7.9%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "9.2%",
+              "start": 685,
+              "end": 689,
+              "kind": "percent",
+              "value": 9.2,
+              "context": "- Revenue growth, FY2025: 9.2%",
+              "status": "verified",
+              "matched": "FY2025 Revenue change vs prior year 9.2%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "28.6%",
+              "start": 812,
+              "end": 817,
+              "kind": "percent",
+              "value": 28.6,
+              "context": "- Gross margin, FY2026: 28.6%",
+              "status": "verified",
+              "matched": "FY2026 Gross margin 28.6%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "27.9%",
+              "start": 943,
+              "end": 948,
+              "kind": "percent",
+              "value": 27.9,
+              "context": "- Gross margin, FY2025: 27.9%",
+              "status": "verified",
+              "matched": "FY2025 Gross margin 27.9%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$0.28M",
+              "start": 1078,
+              "end": 1084,
+              "kind": "money",
+              "value": 280000,
+              "context": "- Operating income, FY2026: $0.28M",
+              "status": "verified",
+              "matched": "FY2026 Operating income (loss) $0.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$(19.6)M",
+              "start": 1171,
+              "end": 1179,
+              "kind": "money",
+              "value": -19600000,
+              "context": "- Operating loss, FY2025: $(19.6)M",
+              "status": "verified",
+              "matched": "FY2025 Operating income (loss) -$19.6M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$(29.7)M",
+              "start": 1260,
+              "end": 1268,
+              "kind": "money",
+              "value": -29700000,
+              "context": "- Net loss, FY2026: $(29.7)M",
+              "status": "verified",
+              "matched": "FY2026 Net income (loss) -$29.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$(37.9)M",
+              "start": 1343,
+              "end": 1351,
+              "kind": "money",
+              "value": -37900000,
+              "context": "- Net loss, FY2025: $(37.9)M",
+              "status": "verified",
+              "matched": "FY2025 Net income (loss) -$37.9M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$59.7M",
+              "start": 1429,
+              "end": 1435,
+              "kind": "money",
+              "value": 59700000,
+              "context": "- R&D expense, FY2026: $59.7M",
+              "status": "verified",
+              "matched": "FY2026 R&D expense $59.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$67.6M",
+              "start": 1529,
+              "end": 1535,
+              "kind": "money",
+              "value": 67600000,
+              "context": "- R&D expense, FY2025: $67.6M",
+              "status": "verified",
+              "matched": "FY2025 R&D expense $67.6M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "6.1%",
+              "start": 1638,
+              "end": 1642,
+              "kind": "percent",
+              "value": 6.1,
+              "context": "- R&D share of revenue, FY2026: 6.1%",
+              "status": "verified",
+              "matched": "FY2026 R&D as share of revenue 6.1%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "7.4%",
+              "start": 1794,
+              "end": 1798,
+              "kind": "percent",
+              "value": 7.4,
+              "context": "- R&D share of revenue, FY2025: 7.4%",
+              "status": "verified",
+              "matched": "FY2025 R&D as share of revenue 7.4%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "30%",
+              "start": 2078,
+              "end": 2081,
+              "kind": "percent",
+              "value": 30,
+              "context": "Gross margin is under 30%, so Mercury likely values cost-down and yield improvements.",
+              "status": "verified",
+              "matched": "FY2026 Gross margin 28.6%",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [
+            {
+              "raw": "10-K 0001049521-26-000045, Item 1",
+              "status": "resolved",
+              "excerpt": true,
+              "note": "10-K Item 1 excerpt",
+              "start": 326,
+              "end": 361
+            },
+            {
+              "raw": "FY2026, us-gaap:Revenues, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2026",
+              "start": 405,
+              "end": 453
+            },
+            {
+              "raw": "FY2025, us-gaap:Revenues, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2025",
+              "start": 481,
+              "end": 529
+            },
+            {
+              "raw": "FY2026, us-gaap:Revenues, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2026",
+              "start": 561,
+              "end": 609
+            },
+            {
+              "raw": "FY2025, us-gaap:Revenues, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2025",
+              "start": 610,
+              "end": 658
+            },
+            {
+              "raw": "FY2025, us-gaap:Revenues, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2025",
+              "start": 690,
+              "end": 738
+            },
+            {
+              "raw": "FY2024, us-gaap:Revenues, 0001049521-24-000029",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2024",
+              "start": 739,
+              "end": 787
+            },
+            {
+              "raw": "FY2026, us-gaap:GrossProfit, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2026",
+              "start": 818,
+              "end": 869
+            },
+            {
+              "raw": "FY2026, us-gaap:Revenues, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2026",
+              "start": 870,
+              "end": 918
+            },
+            {
+              "raw": "FY2025, us-gaap:GrossProfit, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2025",
+              "start": 949,
+              "end": 1000
+            },
+            {
+              "raw": "FY2025, us-gaap:Revenues, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2025",
+              "start": 1001,
+              "end": 1049
+            },
+            {
+              "raw": "FY2026, us-gaap:OperatingIncomeLoss, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2026",
+              "start": 1085,
+              "end": 1144
+            },
+            {
+              "raw": "FY2025, us-gaap:OperatingIncomeLoss, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2025",
+              "start": 1180,
+              "end": 1239
+            },
+            {
+              "raw": "FY2026, us-gaap:NetIncomeLoss, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2026",
+              "start": 1269,
+              "end": 1322
+            },
+            {
+              "raw": "FY2025, us-gaap:NetIncomeLoss, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2025",
+              "start": 1352,
+              "end": 1405
+            },
+            {
+              "raw": "FY2026, us-gaap:ResearchAndDevelopmentExpense, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2026",
+              "start": 1436,
+              "end": 1505
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1536,
+              "end": 1605
+            },
+            {
+              "raw": "FY2026, us-gaap:ResearchAndDevelopmentExpense, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2026",
+              "start": 1643,
+              "end": 1712
+            },
+            {
+              "raw": "FY2026, us-gaap:Revenues, 0001049521-26-000045",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2026",
+              "start": 1713,
+              "end": 1761
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1799,
+              "end": 1868
+            },
+            {
+              "raw": "FY2025, us-gaap:Revenues, 0001049521-25-000024",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:Revenues FY2025",
+              "start": 1869,
+              "end": 1917
+            }
+          ],
+          "summary": {
+            "figures": 15,
+            "verified": 15,
+            "wrong": 0,
+            "unsupported": 0,
+            "cited": 14,
+            "citationBacked": 14,
+            "citations": 21,
+            "citationsResolved": 21,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        }
+      }
+    },
+    {
+      "ticker": "FORM",
+      "versions": {
+        "v1": {
+          "figures": [
+            {
+              "raw": "$763.6M",
+              "start": 673,
+              "end": 680,
+              "kind": "money",
+              "value": 763600000,
+              "context": "- FY2024 revenue: ~$763.6M",
+              "status": "verified",
+              "matched": "FY2024 Revenue $763.6M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$663.1M",
+              "start": 700,
+              "end": 707,
+              "kind": "money",
+              "value": 663100000,
+              "context": "- FY2023 revenue: ~$663.1M",
+              "status": "verified",
+              "matched": "FY2023 Revenue $663.1M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "+15%",
+              "start": 734,
+              "end": 738,
+              "kind": "percent",
+              "value": 15,
+              "context": "- FY2024 revenue growth: ~+15% year over year",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year 15.2%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "-11%",
+              "start": 780,
+              "end": 784,
+              "kind": "percent",
+              "value": -11,
+              "context": "- FY2023 revenue growth: ~-11% year over year",
+              "status": "verified",
+              "matched": "FY2023 Revenue change vs prior year -11.3%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "39%",
+              "start": 831,
+              "end": 834,
+              "kind": "percent",
+              "value": 39,
+              "context": "- FY2024 gross margin (GAAP): ~39%",
+              "status": "wrong",
+              "expected": "FY2024 Gross margin 40.3%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "39%",
+              "start": 866,
+              "end": 869,
+              "kind": "percent",
+              "value": 39,
+              "context": "- FY2023 gross margin (GAAP): ~39%",
+              "status": "verified",
+              "matched": "FY2023 Gross margin 39.0%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$60M",
+              "start": 905,
+              "end": 909,
+              "kind": "money",
+              "value": 60000000,
+              "context": "- FY2024 operating income (GAAP): ~$60M",
+              "status": "wrong",
+              "expected": "FY2024 Operating income (loss) $64.8M",
+              "offByPercent": -7.3788206236492755,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$35M",
+              "start": 945,
+              "end": 949,
+              "kind": "money",
+              "value": 35000000,
+              "context": "- FY2023 operating income (GAAP): ~$35M",
+              "status": "wrong",
+              "expected": "FY2023 Operating income (loss) $82.8M",
+              "offByPercent": -57.70699405481173,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$57M",
+              "start": 979,
+              "end": 983,
+              "kind": "money",
+              "value": 57000000,
+              "context": "- FY2024 net income (GAAP): ~$57M",
+              "status": "wrong",
+              "expected": "FY2024 Net income (loss) $69.6M",
+              "offByPercent": -18.11991840721694,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$23M",
+              "start": 1013,
+              "end": 1017,
+              "kind": "money",
+              "value": 23000000,
+              "context": "- FY2023 net income (GAAP): ~$23M",
+              "status": "wrong",
+              "expected": "FY2023 Net income (loss) $82.4M",
+              "offByPercent": -72.08297425564713,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$102M",
+              "start": 1041,
+              "end": 1046,
+              "kind": "money",
+              "value": 102000000,
+              "context": "- FY2024 R&D expense: ~$102M",
+              "status": "wrong",
+              "expected": "FY2024 R&D expense $121.9M",
+              "offByPercent": -16.350932441076612,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$97M",
+              "start": 1070,
+              "end": 1074,
+              "kind": "money",
+              "value": 97000000,
+              "context": "- FY2023 R&D expense: ~$97M",
+              "status": "wrong",
+              "expected": "FY2023 R&D expense $115.8M",
+              "offByPercent": -16.20956247570509,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "13%",
+              "start": 1112,
+              "end": 1115,
+              "kind": "percent",
+              "value": 13,
+              "context": "- FY2024 R&D as a share of revenue: ~13%",
+              "status": "wrong",
+              "expected": "FY2024 R&D as share of revenue 16.0%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "15%",
+              "start": 1153,
+              "end": 1156,
+              "kind": "percent",
+              "value": 15,
+              "context": "- FY2023 R&D as a share of revenue: ~15%",
+              "status": "wrong",
+              "expected": "FY2023 R&D as share of revenue 17.5%",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [],
+          "summary": {
+            "figures": 14,
+            "verified": 5,
+            "wrong": 9,
+            "unsupported": 0,
+            "cited": 0,
+            "citationBacked": 0,
+            "citations": 0,
+            "citationsResolved": 0,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        },
+        "v2": {
+          "figures": [
+            {
+              "raw": "$784,993,000",
+              "start": 490,
+              "end": 502,
+              "kind": "money",
+              "value": 784993000,
+              "context": "- FY2025 revenue: $784,993,000",
+              "status": "verified",
+              "matched": "FY2025 Revenue $785.0M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$763,599,000",
+              "start": 613,
+              "end": 625,
+              "kind": "money",
+              "value": 763599000,
+              "context": "- FY2024 revenue: $763,599,000",
+              "status": "verified",
+              "matched": "FY2024 Revenue $763.6M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "2.8%",
+              "start": 743,
+              "end": 747,
+              "kind": "percent",
+              "value": 2.8,
+              "context": "- FY2025 revenue growth: 2.8%",
+              "status": "verified",
+              "matched": "FY2025 Revenue change vs prior year 2.8%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "15.2%",
+              "start": 850,
+              "end": 855,
+              "kind": "percent",
+              "value": 15.2,
+              "context": "- FY2024 revenue growth: 15.2%",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year 15.2%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "39.3%",
+              "start": 1009,
+              "end": 1014,
+              "kind": "percent",
+              "value": 39.3,
+              "context": "- FY2025 gross margin: 39.3%",
+              "status": "verified",
+              "matched": "FY2025 Gross margin 39.3%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "40.3%",
+              "start": 1128,
+              "end": 1133,
+              "kind": "percent",
+              "value": 40.3,
+              "context": "- FY2024 gross margin: 40.3%",
+              "status": "verified",
+              "matched": "FY2024 Gross margin 40.3%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$57,070,000",
+              "start": 1251,
+              "end": 1262,
+              "kind": "money",
+              "value": 57070000,
+              "context": "- FY2025 operating income: $57,070,000",
+              "status": "verified",
+              "matched": "FY2025 Operating income (loss) $57.1M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$64,780,000",
+              "start": 1350,
+              "end": 1361,
+              "kind": "money",
+              "value": 64780000,
+              "context": "- FY2024 operating income: $64,780,000",
+              "status": "verified",
+              "matched": "FY2024 Operating income (loss) $64.8M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$54,361,000",
+              "start": 1443,
+              "end": 1454,
+              "kind": "money",
+              "value": 54361000,
+              "context": "- FY2025 net income: $54,361,000",
+              "status": "verified",
+              "matched": "FY2025 Net income (loss) $54.4M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$69,614,000",
+              "start": 1530,
+              "end": 1541,
+              "kind": "money",
+              "value": 69614000,
+              "context": "- FY2024 net income: $69,614,000",
+              "status": "verified",
+              "matched": "FY2024 Net income (loss) $69.6M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$115,682,000",
+              "start": 1618,
+              "end": 1630,
+              "kind": "money",
+              "value": 115682000,
+              "context": "- FY2025 R&D expense: $115,682,000",
+              "status": "verified",
+              "matched": "FY2025 R&D expense $115.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$121,938,000",
+              "start": 1723,
+              "end": 1735,
+              "kind": "money",
+              "value": 121938000,
+              "context": "- FY2024 R&D expense: $121,938,000",
+              "status": "verified",
+              "matched": "FY2024 R&D expense $121.9M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "14.7%",
+              "start": 1842,
+              "end": 1847,
+              "kind": "percent",
+              "value": 14.7,
+              "context": "- FY2025 R&D as a share of revenue: 14.7%",
+              "status": "verified",
+              "matched": "FY2025 R&D as share of revenue 14.7%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "16.0%",
+              "start": 1957,
+              "end": 1962,
+              "kind": "percent",
+              "value": 16,
+              "context": "- FY2024 R&D as a share of revenue: 16.0%",
+              "status": "verified",
+              "matched": "FY2024 R&D as share of revenue 16.0%",
+              "cited": true,
+              "citationBacked": true
+            }
+          ],
+          "citations": [
+            {
+              "raw": "10-K 0001039399-26-000009, Item 1",
+              "status": "resolved",
+              "excerpt": true,
+              "note": "10-K Item 1 excerpt",
+              "start": 420,
+              "end": 455
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 503,
+              "end": 594
+            },
+            {
+              "raw": "FY2024, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 626,
+              "end": 717
+            },
+            {
+              "raw": "FY2025 revenue, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 748,
+              "end": 824
+            },
+            {
+              "raw": "FY2024 revenue, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 748,
+              "end": 824
+            },
+            {
+              "raw": "FY2024 revenue, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 856,
+              "end": 985
+            },
+            {
+              "raw": "FY2023, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0001039399-24-000007",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2023",
+              "start": 856,
+              "end": 985
+            },
+            {
+              "raw": "FY2025, us-gaap:GrossProfit, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2025",
+              "start": 1015,
+              "end": 1104
+            },
+            {
+              "raw": "FY2025 revenue, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 1015,
+              "end": 1104
+            },
+            {
+              "raw": "FY2024, us-gaap:GrossProfit, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2024",
+              "start": 1134,
+              "end": 1223
+            },
+            {
+              "raw": "FY2024 revenue, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 1134,
+              "end": 1223
+            },
+            {
+              "raw": "FY2025, us-gaap:OperatingIncomeLoss, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2025",
+              "start": 1263,
+              "end": 1322
+            },
+            {
+              "raw": "FY2024, us-gaap:OperatingIncomeLoss, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2024",
+              "start": 1362,
+              "end": 1421
+            },
+            {
+              "raw": "FY2025, us-gaap:NetIncomeLoss, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2025",
+              "start": 1455,
+              "end": 1508
+            },
+            {
+              "raw": "FY2024, us-gaap:NetIncomeLoss, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2024",
+              "start": 1542,
+              "end": 1595
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1631,
+              "end": 1700
+            },
+            {
+              "raw": "FY2024, us-gaap:ResearchAndDevelopmentExpense, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2024",
+              "start": 1736,
+              "end": 1805
+            },
+            {
+              "raw": "FY2025 R&D, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1848,
+              "end": 1920
+            },
+            {
+              "raw": "FY2025 revenue, 0001039399-26-000009",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 1848,
+              "end": 1920
+            },
+            {
+              "raw": "FY2024 R&D, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2024",
+              "start": 1963,
+              "end": 2035
+            },
+            {
+              "raw": "FY2024 revenue, 0001039399-25-000023",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 1963,
+              "end": 2035
+            },
+            {
+              "raw": "10-K 0001039399-26-000009, Item 1",
+              "status": "resolved",
+              "excerpt": true,
+              "note": "10-K Item 1 excerpt",
+              "start": 2261,
+              "end": 2296
+            }
+          ],
+          "summary": {
+            "figures": 14,
+            "verified": 14,
+            "wrong": 0,
+            "unsupported": 0,
+            "cited": 14,
+            "citationBacked": 14,
+            "citations": 22,
+            "citationsResolved": 22,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        }
+      }
+    },
+    {
+      "ticker": "RMD",
+      "versions": {
+        "v1": {
+          "figures": [
+            {
+              "raw": "$5.15B",
+              "start": 671,
+              "end": 677,
+              "kind": "money",
+              "value": 5150000000,
+              "context": "- FY2025 revenue: about $5.15B.",
+              "status": "verified",
+              "matched": "FY2025 Revenue $5,146.3M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$4.69B",
+              "start": 703,
+              "end": 709,
+              "kind": "money",
+              "value": 4690000000,
+              "context": "- FY2024 revenue: about $4.69B.",
+              "status": "verified",
+              "matched": "FY2024 Revenue $4,685.3M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "10%",
+              "start": 742,
+              "end": 745,
+              "kind": "percent",
+              "value": 10,
+              "context": "- FY2025 revenue growth: about 10%.",
+              "status": "verified",
+              "matched": "FY2025 Revenue change vs prior year 9.8%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "9%",
+              "start": 778,
+              "end": 780,
+              "kind": "percent",
+              "value": 9,
+              "context": "- FY2024 revenue growth: about 9%.",
+              "status": "wrong",
+              "expected": "FY2024 Revenue change vs prior year 10.9%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "61%",
+              "start": 811,
+              "end": 814,
+              "kind": "percent",
+              "value": 61,
+              "context": "- FY2025 gross margin: about 61%.",
+              "status": "wrong",
+              "expected": "FY2025 Gross margin 59.4%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "58.6%",
+              "start": 845,
+              "end": 850,
+              "kind": "percent",
+              "value": 58.6,
+              "context": "- FY2024 gross margin: about 58.6%.",
+              "status": "wrong",
+              "expected": "FY2024 Gross margin 56.7%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$1.8B",
+              "start": 885,
+              "end": 890,
+              "kind": "money",
+              "value": 1800000000,
+              "context": "- FY2025 operating income: about $1.8B.",
+              "status": "wrong",
+              "expected": "FY2025 Operating income (loss) $1,685.4M",
+              "offByPercent": 6.801917450424627,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$1.5B",
+              "start": 925,
+              "end": 930,
+              "kind": "money",
+              "value": 1500000000,
+              "context": "- FY2024 operating income: about $1.5B.",
+              "status": "wrong",
+              "expected": "FY2024 Operating income (loss) $1,319.9M",
+              "offByPercent": 13.645575815615357,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$1.4B",
+              "start": 959,
+              "end": 964,
+              "kind": "money",
+              "value": 1400000000,
+              "context": "- FY2025 net income: about $1.4B.",
+              "status": "verified",
+              "matched": "FY2025 Net income (loss) $1,400.7M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$1.2B",
+              "start": 993,
+              "end": 998,
+              "kind": "money",
+              "value": 1200000000,
+              "context": "- FY2024 net income: about $1.2B.",
+              "status": "wrong",
+              "expected": "FY2024 Net income (loss) $1,021.0M",
+              "offByPercent": 17.537472415424443,
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$0.33B",
+              "start": 1028,
+              "end": 1034,
+              "kind": "money",
+              "value": 330000000,
+              "context": "- FY2025 R&D expense: about $0.33B.",
+              "status": "verified",
+              "matched": "FY2025 R&D expense $331.3M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "$0.31B",
+              "start": 1064,
+              "end": 1070,
+              "kind": "money",
+              "value": 310000000,
+              "context": "- FY2024 R&D expense: about $0.31B.",
+              "status": "verified",
+              "matched": "FY2024 R&D expense $307.5M",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "6.4%",
+              "start": 1114,
+              "end": 1118,
+              "kind": "percent",
+              "value": 6.4,
+              "context": "- FY2025 R&D as a share of revenue: about 6.4%.",
+              "status": "verified",
+              "matched": "FY2025 R&D as share of revenue 6.4%",
+              "cited": false,
+              "citationBacked": false
+            },
+            {
+              "raw": "6.5%",
+              "start": 1162,
+              "end": 1166,
+              "kind": "percent",
+              "value": 6.5,
+              "context": "- FY2024 R&D as a share of revenue: about 6.5%.",
+              "status": "verified",
+              "matched": "FY2024 R&D as share of revenue 6.6%",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [],
+          "summary": {
+            "figures": 14,
+            "verified": 8,
+            "wrong": 6,
+            "unsupported": 0,
+            "cited": 0,
+            "citationBacked": 0,
+            "citations": 0,
+            "citationsResolved": 0,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        },
+        "v2": {
+          "figures": [
+            {
+              "raw": "$5,653,443,000",
+              "start": 314,
+              "end": 328,
+              "kind": "money",
+              "value": 5653443000,
+              "context": "- FY2026 revenue: $5,653,443,000",
+              "status": "verified",
+              "matched": "FY2026 Revenue $5,653.4M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$5,146,327,000",
+              "start": 439,
+              "end": 453,
+              "kind": "money",
+              "value": 5146327000,
+              "context": "- FY2025 revenue: $5,146,327,000",
+              "status": "verified",
+              "matched": "FY2025 Revenue $5,146.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "9.9%",
+              "start": 571,
+              "end": 575,
+              "kind": "percent",
+              "value": 9.9,
+              "context": "- FY2026 revenue growth: 9.9%",
+              "status": "verified",
+              "matched": "FY2026 Revenue change vs prior year 9.9%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "9.8%",
+              "start": 785,
+              "end": 789,
+              "kind": "percent",
+              "value": 9.8,
+              "context": "- FY2025 revenue growth: 9.8%",
+              "status": "verified",
+              "matched": "FY2025 Revenue change vs prior year 9.8%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "61.1%",
+              "start": 997,
+              "end": 1002,
+              "kind": "percent",
+              "value": 61.1,
+              "context": "- FY2026 gross margin: 61.1%",
+              "status": "verified",
+              "matched": "FY2026 Gross margin 61.1%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "59.4%",
+              "start": 1170,
+              "end": 1175,
+              "kind": "percent",
+              "value": 59.4,
+              "context": "- FY2025 gross margin: 59.4%",
+              "status": "verified",
+              "matched": "FY2025 Gross margin 59.4%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,886,715,000",
+              "start": 1347,
+              "end": 1361,
+              "kind": "money",
+              "value": 1886715000,
+              "context": "- FY2026 operating income: $1,886,715,000",
+              "status": "verified",
+              "matched": "FY2026 Operating income (loss) $1,886.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,685,363,000",
+              "start": 1449,
+              "end": 1463,
+              "kind": "money",
+              "value": 1685363000,
+              "context": "- FY2025 operating income: $1,685,363,000",
+              "status": "verified",
+              "matched": "FY2025 Operating income (loss) $1,685.4M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,523,293,000",
+              "start": 1545,
+              "end": 1559,
+              "kind": "money",
+              "value": 1523293000,
+              "context": "- FY2026 net income: $1,523,293,000",
+              "status": "verified",
+              "matched": "FY2026 Net income (loss) $1,523.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$1,400,723,000",
+              "start": 1635,
+              "end": 1649,
+              "kind": "money",
+              "value": 1400723000,
+              "context": "- FY2025 net income: $1,400,723,000",
+              "status": "verified",
+              "matched": "FY2025 Net income (loss) $1,400.7M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$378,285,000",
+              "start": 1726,
+              "end": 1738,
+              "kind": "money",
+              "value": 378285000,
+              "context": "- FY2026 R&D expense: $378,285,000",
+              "status": "verified",
+              "matched": "FY2026 R&D expense $378.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "$331,284,000",
+              "start": 1831,
+              "end": 1843,
+              "kind": "money",
+              "value": 331284000,
+              "context": "- FY2025 R&D expense: $331,284,000",
+              "status": "verified",
+              "matched": "FY2025 R&D expense $331.3M",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "6.7%",
+              "start": 1945,
+              "end": 1949,
+              "kind": "percent",
+              "value": 6.7,
+              "context": "- FY2026 R&D share of revenue: 6.7%",
+              "status": "verified",
+              "matched": "FY2026 R&D as share of revenue 6.7%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "6.4%",
+              "start": 2143,
+              "end": 2147,
+              "kind": "percent",
+              "value": 6.4,
+              "context": "- FY2025 R&D share of revenue: 6.4%",
+              "status": "verified",
+              "matched": "FY2025 R&D as share of revenue 6.4%",
+              "cited": true,
+              "citationBacked": true
+            },
+            {
+              "raw": "10%",
+              "start": 2541,
+              "end": 2544,
+              "kind": "percent",
+              "value": 10,
+              "context": "- Fit signal: gross margin is improving and revenue growth is steady at about 10%, so volume demand looks durable.",
+              "status": "verified",
+              "matched": "FY2024 Revenue change vs prior year 10.9%",
+              "cited": false,
+              "citationBacked": false
+            }
+          ],
+          "citations": [
+            {
+              "raw": "10-K 0000943819-26-000047, Item 1",
+              "status": "resolved",
+              "excerpt": true,
+              "note": "10-K Item 1 excerpt",
+              "start": 243,
+              "end": 278
+            },
+            {
+              "raw": "FY2026, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026",
+              "start": 329,
+              "end": 420
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 454,
+              "end": 545
+            },
+            {
+              "raw": "FY2026, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026",
+              "start": 576,
+              "end": 667
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 668,
+              "end": 759
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 790,
+              "end": 881
+            },
+            {
+              "raw": "FY2024, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-24-000013",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2024",
+              "start": 882,
+              "end": 973
+            },
+            {
+              "raw": "FY2026, us-gaap:GrossProfit, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2026",
+              "start": 1003,
+              "end": 1054
+            },
+            {
+              "raw": "FY2026, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026",
+              "start": 1055,
+              "end": 1146
+            },
+            {
+              "raw": "FY2025, us-gaap:GrossProfit, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:GrossProfit FY2025",
+              "start": 1176,
+              "end": 1227
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 1228,
+              "end": 1319
+            },
+            {
+              "raw": "FY2026, us-gaap:OperatingIncomeLoss, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2026",
+              "start": 1362,
+              "end": 1421
+            },
+            {
+              "raw": "FY2025, us-gaap:OperatingIncomeLoss, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:OperatingIncomeLoss FY2025",
+              "start": 1464,
+              "end": 1523
+            },
+            {
+              "raw": "FY2026, us-gaap:NetIncomeLoss, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2026",
+              "start": 1560,
+              "end": 1613
+            },
+            {
+              "raw": "FY2025, us-gaap:NetIncomeLoss, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:NetIncomeLoss FY2025",
+              "start": 1650,
+              "end": 1703
+            },
+            {
+              "raw": "FY2026, us-gaap:ResearchAndDevelopmentExpense, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2026",
+              "start": 1739,
+              "end": 1808
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 1844,
+              "end": 1913
+            },
+            {
+              "raw": "FY2026, us-gaap:ResearchAndDevelopmentExpense, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2026",
+              "start": 1950,
+              "end": 2019
+            },
+            {
+              "raw": "FY2026, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-26-000047",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026",
+              "start": 2020,
+              "end": 2111
+            },
+            {
+              "raw": "FY2025, us-gaap:ResearchAndDevelopmentExpense, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:ResearchAndDevelopmentExpense FY2025",
+              "start": 2148,
+              "end": 2217
+            },
+            {
+              "raw": "FY2025, us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, 0000943819-25-000035",
+              "status": "resolved",
+              "excerpt": false,
+              "note": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025",
+              "start": 2218,
+              "end": 2309
+            }
+          ],
+          "summary": {
+            "figures": 15,
+            "verified": 15,
+            "wrong": 0,
+            "unsupported": 0,
+            "cited": 14,
+            "citationBacked": 14,
+            "citations": 21,
+            "citationsResolved": 21,
+            "citationsPartial": 0,
+            "citationsBroken": 0
+          }
+        }
+      }
+    }
+  ]
+}

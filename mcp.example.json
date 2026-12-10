@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sec-filings": {
+      "command": "node",
+      "args": ["/absolute/path/to/celestica-demo/src/server.ts"]
+    }
+  }
+}

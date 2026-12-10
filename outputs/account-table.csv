@@ -1,0 +1,5 @@
+ticker,company,market,fiscal_year,period_end,revenue_usd_m,revenue_growth_pct,gross_margin_pct,rd_share_of_revenue_pct,brief_figures_verified,brief_citations_resolved,source_10k
+ENPH,Enphase Energy,Industrial and Smart Energy,FY2025,2025-12-31,1473.0,10.7,46.6,12.8,17 of 17,18 of 21,https://www.sec.gov/Archives/edgar/data/1463101/000146310126000013/enph-20251231.htm
+MRCY,Mercury Systems,Aerospace and Defense,FY2026,2026-07-03,983.6,7.9,28.6,6.1,15 of 15,21 of 21,https://www.sec.gov/Archives/edgar/data/1049521/000104952126000045/mrcy-20260703.htm
+FORM,FormFactor,Semiconductor Capital Equipment,FY2025,2025-12-27,785.0,2.8,39.3,14.7,14 of 14,22 of 22,https://www.sec.gov/Archives/edgar/data/1039399/000103939926000009/form-20251227.htm
+RMD,ResMed,HealthTech,FY2026,2026-06-30,5653.4,9.9,61.1,6.7,15 of 15,21 of 21,https://www.sec.gov/Archives/edgar/data/943819/000094381926000047/rmd-20260630.htm

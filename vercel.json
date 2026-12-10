@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "installCommand": "echo static site, no install",
+  "buildCommand": "echo static site, no build",
+  "outputDirectory": "site",
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ]
+}

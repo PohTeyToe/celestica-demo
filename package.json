@@ -1,0 +1,26 @@
+{
+  "name": "celestica-demo",
+  "private": true,
+  "type": "module",
+  "description": "Account briefs with receipts: an agent drafts account briefs from SEC filings through an MCP server, and a code check verifies every number.",
+  "scripts": {
+    "fetch": "node scripts/fetch-sec.ts",
+    "mcp": "node src/server.ts",
+    "agent": "node scripts/run-agent.ts",
+    "eval": "node scripts/evaluate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

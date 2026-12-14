@@ -1,5 +1,6 @@
 // Loading one company and its 10-K manufacturer mentions from SEC. Shared by the JSON routes and the MCP route.
 import { companyFactsUrl, filingFolder, findMentions, htmlToText, reduceCompany, submissionsUrl, TICKER_RE, type LiveCompany, type Mention, type Submissions } from "../src/edgar.ts";
+import { EXAMPLES } from "../src/examples.ts";
 import { HttpError, secFetch } from "./_sec.ts";
 
 type TickerRow = { cik_str: number; ticker: string; title: string };
@@ -8,8 +9,11 @@ export async function resolveCik(ticker: string): Promise<number> {
   const all: Record<string, TickerRow> = await secFetch("https://www.sec.gov/files/company_tickers.json");
   const t = ticker.toUpperCase().replace(".", "-");
   const row = Object.values(all).find((r) => r.ticker === t);
-  if (!row) throw new HttpError(404, `No SEC filer with ticker ${ticker}`);
-  return row.cik_str;
+  if (row) return row.cik_str;
+  // SEC's ticker list drops delisted names (Luminar); the page's examples keep their CIK.
+  const example = EXAMPLES.find((e) => e.ticker === t);
+  if (example) return example.cik;
+  throw new HttpError(404, `No SEC filer with ticker ${ticker}`);
 }
 
 export async function loadCompany(input: { ticker?: string; cik?: string | number }): Promise<LiveCompany> {

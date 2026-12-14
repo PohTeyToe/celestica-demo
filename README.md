@@ -26,11 +26,13 @@ An independent demo for people preparing a manufacturing sales call. The saved S
 
 The brief keeps the source cells behind each figure. Open a figure for its filing and exact value. Ratios use two cells. The live editor and HTTP `check_draft` share the same comparison for drafts up to 25,000 characters.
 
-- **Same.** Try "FY2025 revenue was $12.39B." for Celestica. The row names the company, fiscal year, metric, period end and annual USD basis. The filing has $12,390,900,000. Each row says when a match uses rounding or truncation at the written precision. Zero never matches a nonzero amount.
+- **Same.** Try "FY2025 revenue was $12.39B." for Celestica. The row names the company, fiscal year, metric, period end and annual USD basis. The filing has $12,390,900,000. The row shows $12.39B. If you give fewer digits than the usual display, the row explains any rounding or truncation. Zero never matches a nonzero amount.
 - **Different.** Change the number to $9.65B. The row shows the FY2025 filing amount. Click it to select the number in your text.
 - **No cell.** Change "revenue" to "deferred revenue" or add "per customer" to the amount. The row quotes the words it cannot use. Dollars cannot stand in for a percentage.
 
 A comparison needs a complete metric phrase, a fiscal year or matching year end, and a supported amount. Directly linked figures can share a year within a sentence. An attached name must match the selected company, its ticker or a supported short form. The recorded lists use "revenue: about $9.65B" and "revenue: ~$989M". The editor compares those printed amounts alone. It skips bounds such as "up to" and "almost".
+
+Try “Hi Sam, I saw Mercury’s FY2025 revenue came in at $912.0M, up 9.2% from FY2024.” with Mercury Systems selected. The editor checks the amount and change separately. It checks direction against the previous year and reads “lost $37.9M” as a loss. Unrecognized words in the same sentence leave its figures without a cell.
 
 The response uses `same`, `different` and `no_cell`. It includes a count of each, the written figures, the same descriptions as the editor and the underlying cells when available. A heading, a footnote or a separate sentence cannot change a result. Check that each row uses the company, year and currency you intended. Read the rest of the draft yourself.
 

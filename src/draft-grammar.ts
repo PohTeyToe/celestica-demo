@@ -3,7 +3,7 @@
 import type { Company, Metric } from "./model.ts";
 
 type Measure = { metric: Metric; ratio?: string; sign?: 1 | -1 };
-export type Reading = Measure & { year?: number; end?: string; prior?: boolean };
+export type Reading = Measure & { year?: number; end?: string; prior?: boolean; direction?: 1 | -1 };
 type Clause = { left: string; right: string };
 type Parse = Reading | { unknown: string };
 
@@ -33,15 +33,21 @@ for (const [phrase, m] of [...measures]) {
 
 const phrases = [...measures.keys()].sort((a,b) => b.length - a.length);
 const year = /^(?:(?:in|for|at the end of) )?(?:fy *|fiscal (?:year )?)((?:19|20)\d\d)\b[,:]? */i;
+const greeting = /^\s*(?:hi|hello|dear)[ \t]+\p{L}+(?:[-’']\p{L}+)*(?:,\s*|[ \t]*\r?\n)/iu;
+const frame = /^(?:i saw|i noticed|i read that|congrats on|according to your 10-k,?|per your annual report,?|please discuss the) /i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
+const growthPeriod = /^(?:year over year|on the year|over the prior year)$/i;
+const rising = /^(?:rose|grew|increased|climbed|up|an increase of)\b/i;
 const direction = /^(?:(?:rose|grew|increased|climbed|fell|declined|decreased|dropped)(?: (by|to|from))?|up|down)$/i;
 // The recorded lists use two explicit estimate markers. Compare the printed
 // number only, never infer a range or a bound.
-const link = /^(?:: *(?:about|~)|was|were|is|of|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
+const link = /^(?:: *(?:about|~)|was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
 
 function issuer(text: string, c: Company) {
+  const pronoun = text.match(/^(?:you|your) /i);
+  if (pronoun) return text.slice(pronoun[0].length);
   const aliases = [c.legalName, c.name, c.ticker];
   if (c.ticker === "MRCY") aliases.push("Mercury");
   for (const name of aliases) {
@@ -49,13 +55,13 @@ function issuer(text: string, c: Company) {
     for (const ending of ["'s","’s","’","'",""]) {
       if (!starts(text, lower + ending)) continue;
       const rest = text.slice(name.length + ending.length).trim();
-      if (!rest || reporting.test(rest) || year.test(rest) || phrases.some(p => starts(rest,p))) return rest;
+      if (!rest || reporting.test(rest) || year.test(rest) || /^(?:lost$|an? )/i.test(rest) || phrases.some(p => starts(rest,p))) return rest;
     }
   }
 }
 
 function read({left, right}: Clause, company: Company, previous?: Reading): Parse {
-  let head = clean(left).replace(/^[-*•] +/,"").replace(/^please discuss the /i,"");
+  let head = clean(left).replace(/^[-*•] +/,"");
   let tail = clean(right);
   let fiscalYear: number | undefined;
   function fiscal(text: string) {
@@ -68,18 +74,26 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
   const subject = issuer(head,company);
   if (subject !== undefined) head = fiscal(subject.replace(reporting,""));
 
-  // A linked change or level has its own unit. Never reuse a margin as money.
-  if (previous && !previous.ratio?.endsWith("_margin") && !previous.ratio?.endsWith("_share")) {
-    const change = /^(up|down|an increase of|a decrease of|a change of)$/i.test(head);
-    if (!fiscalYear && change && (!tail || /^on the year$/i.test(tail))) {
-      const sign = /^(up|an increase of)$/i.test(head) ? 1 : /^a change of$/i.test(head) ? undefined : -1;
-      return {metric: previous.metric, ratio: previous.metric+"_growth", sign, year: previous.year};
+  // A linked change uses the dollar measure of the preceding clause.
+  // A margin or share is never shorthand for its numerator.
+  if (previous && !previous.ratio && !previous.sign && !fiscalYear &&
+      /^(up|down|grew|rose|fell|declined|an increase of|a decrease of|a change of)$/i.test(head)) {
+    const sign = /^a change of$/i.test(head) ? undefined : rising.test(head) ? 1 : -1;
+    return finishGrowth({metric:previous.metric, ratio:previous.metric+"_growth", sign, direction:sign, year:previous.year}, tail);
+  }
+  if (previous && (!previous.ratio || previous.ratio.endsWith("_growth")) && /^(?:to|from|up from|down from)$/i.test(head)) {
+    tail = fiscal(tail);
+    if (tail) return {unknown: tail};
+    const prior = /from$/i.test(head);
+    // "Up from" describes the current amount. An explicit base year must
+    // be the previous year, and must not be shifted back a second time.
+    if (prior && fiscalYear && previous.year !== fiscalYear+1) return {unknown:right};
+    if (/^(up|down) from$/i.test(head)) {
+      if (previous.ratio || previous.direction) return {unknown:head};
+      previous.direction = rising.test(head) ? 1 : -1;
     }
-    if (/^(?:to|from|up from|down from)$/i.test(head)) {
-      tail = fiscal(tail);
-      if (tail) return {unknown: tail};
-      return {metric: previous.metric, year: fiscalYear ?? previous.year, prior: /from$/i.test(head)};
-    }
+    return {metric:previous.metric, year:prior ? previous.year : fiscalYear ?? previous.year, prior,
+      sign:previous.ratio ? undefined : previous.sign, direction:previous.prior ? previous.direction : undefined};
   }
 
   // Reverse order: "Mercury posted $912M in FY2025 revenue."
@@ -87,11 +101,16 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
     head = fiscal(tail.slice(3));
     tail = "";
   }
-  const phrase = phrases.find(p => starts(head,p));
+  const lost = /^lost$/i.test(head);
+  const noun = head.replace(/^an? /i,"");
+  const phrase = phrases.find(p => starts(noun,p));
   let measure: Measure;
-  if (phrase) {
+  if (lost) {
+    measure = {metric:"net_income",sign:-1};
+    head = "";
+  } else if (phrase) {
     measure = measures.get(phrase)!;
-    head = head.slice(phrase.length).trim().replace(/^, +/,"");
+    head = noun.slice(phrase.length).trim().replace(/^, +/,"");
   } else if (previous && (!head || link.test(head)) && (fiscalYear || year.test(tail))) {
     measure = previous;
   } else {
@@ -102,12 +121,13 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
   const r: Reading = {metric:measure.metric, ratio:measure.ratio, sign:measure.sign};
   const move = head.match(direction);
   if (move) {
-    if (r.ratio || r.sign) return {unknown:head};
+    r.direction = rising.test(head) ? 1 : -1;
     if (/^(to|from)$/i.test(move[1])) {
       r.prior = move[1].toLowerCase() === "from";
     } else {
+      if (r.ratio || r.sign) return {unknown:head};
       r.ratio = r.metric + "_growth";
-      r.sign = /^(rose|grew|increased|climbed|up)\b/i.test(head) ? 1 : -1;
+      r.sign = r.direction;
     }
   } else {
     head = head.replace(link,"");
@@ -138,15 +158,21 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
     tail = "";
   }
   r.year = fiscalYear ?? previous?.year;
-  const base = tail.match(/^(?:from|vs|versus|over|compared with|compared to) fy *(\d{4})$/i);
-  if (base && r.ratio?.endsWith("_growth") && r.year === Number(base[1])+1) tail = "";
+  if (r.ratio?.endsWith("_growth")) return finishGrowth(r,tail);
   return tail ? {unknown:tail} : r;
+}
+
+function finishGrowth(r: Reading, tail: string): Parse {
+  if (!tail || growthPeriod.test(tail)) return r;
+  const base = tail.match(/^(?:from|vs|versus|over|compared with|compared to) fy *(\d{4})$/i);
+  return base && r.year === Number(base[1])+1 ? r : {unknown:tail};
 }
 
 // Only split *between* two figures, on an explicit coordinating join. An
 // unrecognised gap belongs to both neighbours. A heading never sets a year.
 export function addresses(parts: string[], company: Company, percents: (boolean | undefined)[]): Parse[] {
   const clauses = parts.slice(1).map((right,i) => ({left:parts[i], right}));
+  clauses[0].left = clean(parts[0].replace(greeting,"")).replace(frame,"");
   for (let i=1; i<clauses.length; i++) {
     const gap = clean(parts[i]);
     const join = gap.match(/^(.*?)(?:,?\s*\b(?:and|while|with|versus)(?: |$)|, |; | \(|^\()(.*)$/i);
@@ -159,21 +185,27 @@ export function addresses(parts: string[], company: Company, percents: (boolean 
       clauses[i-1].right = "";
     }
   }
-  const readings: Parse[] = [];
+  const readings: Reading[] = [];
   for (const [i,clause] of clauses.entries()) {
     const prior = readings.at(-1);
-    readings.push(read(clause,company,prior && "metric" in prior && !!prior.ratio === percents[i-1] ? prior : undefined));
+    const linked = prior && !!prior.ratio === percents[i-1];
+    const result = read(clause,company,linked ? prior : undefined);
+    // Unknown words leave the sentence outside this grammar. The next
+    // sentence starts with its own subject, year and set of readings.
+    if ("unknown" in result) return clauses.map(() => result);
+    // A move starting at a prior amount needs a destination to compare.
+    if (result.prior && result.direction && (percents[i] !== false || !/^to$/i.test(clean(clauses[i+1]?.left ?? "")))) {
+      return clauses.map(() => ({unknown:clause.left}));
+    }
+    readings.push(result);
   }
   // "Revenue rose 9% to $912M in FY2025." The trailing year covers only
   // connected, fully parsed clauses in this sentence.
   let following: number | undefined;
   for (let i=readings.length-1; i>=0; i--) {
     const r = readings[i];
-    if ("unknown" in r) following = undefined;
-    else {
-      following = r.year ?? following;
-      if (following) r.year = following - (r.prior ? 1 : 0);
-    }
+    following = r.year ?? following;
+    if (following) r.year = following - (r.prior ? 1 : 0);
   }
   return readings;
 }

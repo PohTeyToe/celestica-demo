@@ -67,7 +67,7 @@ function tokenize(sentence: string, offset: number) {
   const masked = sentence.replace(CITATION, blank)
     .replace(/^\s*\[\^?\d+\]:/,blank)
     .replace(/\b\d{4}-\d\d-\d\d\b|\b(?:fy\s*)?\d{4}\s*[/–-]\s*\d{2,4}\b/gi,blank)
-    .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* +\d\d?\b(?:,? +\d{4}\b)?|\bISO +\d+\b/gi,blank)
+    .replace(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) +\d\d?\b(?:,? +\d{4}\b)?|\bISO +\d+\b/gi,blank)
     .replace(/\b(?:fiscal\s+['’]\d{2}|\d+\s+(?:days?|weeks?|months?|quarters?|years?)|10-[kq]|item \d+)\b/gi,blank);
   const tokens: Token[] = [];
   for (const m of [...masked.matchAll(literal), ...masked.matchAll(spelled)]) {
@@ -132,6 +132,30 @@ function precision(places: number, percent: boolean) {
   return "$"+(10 ** -places).toLocaleString("en-US");
 }
 
+// Compare with the ordinary display precision first. Keep finer digits when
+// the draft supplied them, and explain rounding only for a coarser amount.
+function verdict(cell: FilingCell, value: number, places: number, same: boolean) {
+  const printed = parse(cell.display)!;
+  const percent = cell.unit === "percent";
+  const loss = !percent && cell.value < 0 && (cell.label === METRIC_LABELS.net_income || cell.label === METRIC_LABELS.operating_income);
+  const amount = (display: string) => loss ? "a loss of "+display.slice(1) : display;
+  const exact = () => percent
+    ? cell.value.toLocaleString("en-US",{maximumFractionDigits:Math.max(4,places+1)})+"%"
+    : cell.value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+  if (!same) {
+    const display = printed.value === value && places > printed.places ? exact() : cell.display;
+    return "Different, filing says "+amount(display);
+  }
+  if (places < printed.places && value !== cell.value) {
+    const k = 10**places;
+    const rounded = Math.round(Math.abs(cell.value)*k) === Math.round(Math.abs(value)*k);
+    return "Same as filing when "+(rounded ? "rounded" : "truncated")+" to "+precision(places,percent)+
+      " (filing "+amount(cell.display)+")";
+  }
+  const display = places > printed.places || printed.value !== value ? exact() : cell.display;
+  return "Same as filing ("+amount(display)+")";
+}
+
 function compare(token: Token, context: string, reading: Reading | {unknown:string}, company: Company, derived: Derived[]): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
@@ -150,20 +174,22 @@ function compare(token: Token, context: string, reading: Reading | {unknown:stri
   if (missing !== undefined) return none(missing,"No matching source for");
   const {places,percent} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
-  const signed = number.value !== value ? "Read as "+(percent ? fmtPct(value) : fmtMoney(value))+". " : "";
-  const same = matchesAtPrecision(value,cell.value,places,true);
-  const exact = percent ? cell.value.toLocaleString("en-US",{maximumFractionDigits:Math.max(4,places+1)})+"%"
-    : cell.value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
-  let verdict = "Different, filing says "+cell.display;
-  if (same && value === cell.value) verdict = "Same as filing";
-  else if (same) {
-    const k = 10**places;
-    const rounded = Math.round(Math.abs(cell.value)*k) === Math.round(Math.abs(value)*k);
-    verdict = "Same as filing when "+(rounded ? "rounded" : "truncated")+" to "+precision(places,percent)+
-      " (filing "+(percent && places === 0 ? cell.display : exact)+")";
-  } else if (parse(cell.display)?.value === value) verdict += " ("+exact+")";
+  let directionNote = "";
+  if (reading.direction && !reading.prior) {
+    const growth = ratio?.endsWith("_growth") && sign !== undefined;
+    const prior = growth ? undefined : resolve(company,{metric,ratio,year:year-1},derived);
+    if (!growth && !prior) return none("FY"+(year-1),"No prior filing for");
+    // Falling losses mean rising income. A growth cell already carries
+    // the change from the prior year, whereas a level needs two readings.
+    const change = prior ? (cell.value-prior.value)*(sign ?? 1) : cell.value;
+    if (Math.sign(change) !== reading.direction) {
+      const trend = change > 0 ? "up" : change < 0 ? "down" : "unchanged";
+      directionNote = " ("+trend+" from "+(prior ? prior.display+" in " : "")+"FY"+(year-1)+")";
+    }
+  }
+  const same = !directionNote && matchesAtPrecision(value,cell.value,places,true);
   return {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
-    description:signed+verdict+" · "+cellName(cell)};
+    description:verdict(cell,value,places,same)+directionNote+" · "+cellName(cell)};
 }
 
 // Break at sentences, list items, headings and paragraphs. Keep soft wraps in

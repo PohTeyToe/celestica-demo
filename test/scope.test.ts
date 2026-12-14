@@ -103,9 +103,9 @@ it("quotes the local words and never borrows a year from another sentence or hea
 it("ties displayed precision, sign and counts to individual cells", () => {
   const report = check([claim,"FY2025 revenue growth was 9%.","FY2025 revenue was $912,020,000.","FY2025 revenue was $0B.","FY2025 revenue grew $912M.","FY2025 gross margin was $27.9M."].join(" "));
   expect(report.figures.map(f=>f.status)).toEqual(["same","same","same","different","no_cell","no_cell"]);
-  expect(report.figures[0].description).toBe("Same as filing when rounded to $100,000 (filing $912,020,000) · "+address);
+  expect(report.figures[0].description).toBe("Same as filing ($912.0M) · "+address);
   expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
-  expect(report.figures[2].description).toBe("Same as filing · "+address);
+  expect(report.figures[2].description).toBe("Same as filing ($912,020,000) · "+address);
   expect(report.figures[3].description).toBe("Different, filing says $912.0M · "+address);
   expect(summaryText(report.summary)).toBe("3 same · 1 different · 2 no cell");
   expect(summaryText(check("").summary)).toBe("0 same · 0 different · 0 no cell");
@@ -132,5 +132,83 @@ it("keeps the stated year inside the claim, even after a heading", () => {
 it("separates notes from a line without a final period", () => {
   for (const note of ["## Notes in EUR","* The amount belongs to Netflix.","[^1]: The amount is measured in baht."]) {
     expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
+  }
+});
+
+it.each(examples)("reads seller introductions and connectors for $phrase", ({phrase,amount,metric,label}) => {
+  const status = amount === "9999%" || phrase === "operating profit" || phrase === "net profit" ? "different" : "same";
+  const cases = [
+    ["Hi Sam, I saw Mercury’s", "came in at"],
+    ["Hello Lee, I noticed Mercury Systems’", "was"],
+    ["Dear José,\nI read that your", "hit"],
+    ["Congrats on your", "of"],
+    ["According to your 10-K, your", "is"],
+    ["Per your annual report, MRCY", "at"],
+    ["I saw you posted", "of"],
+    ["Mercury Systems reported", "of"],
+    ["MRCY’s", "were"],
+    ["Mercury", "reached"],
+    ["Your", "totaled"],
+    ["Your", "reported"],
+    ["Your", "posted"],
+  ];
+  for (const [intro,verb] of cases) {
+    const text = `${intro} FY2025 ${phrase} ${verb} ${amount}. Could we talk Thursday?`;
+    expect(check(text).figures,text).toMatchObject([{raw:amount,metric,status,cell:{label,fiscalYear:2025}}]);
+  }
+  const combined = `You reported FY2025 revenue of $912.0M and ${phrase} of ${amount}.`;
+  expect(check(combined).figures,combined).toMatchObject([{status:"same"},{raw:amount,metric,status,cell:{label,fiscalYear:2025}}]);
+});
+
+// Insert each unfamiliar token into each new grammatical slot. Both figures
+// of an unreadable sentence stay neutral. A separate sentence still compares.
+const slots = [
+  "Hi Sam ?, I saw your FY2025 revenue hit $912.0M.",
+  "Hi Sam, I ? saw your FY2025 revenue hit $912.0M.",
+  "Hello Jo, I noticed ? FY2025 revenue came in at $912.0M.",
+  "I read ? that MRCY FY2025 revenue was $912.0M.",
+  "Congrats ? on your FY2025 revenue of $912.0M.",
+  "According to your ? 10-K, FY2025 revenue was $912.0M.",
+  "Per your annual ? report, FY2025 revenue reached $912.0M.",
+  "You ? posted FY2025 revenue of $912.0M.",
+  "I saw your FY2025 ? revenue totaled $912.0M.",
+  "Your FY2025 revenue came ? in at $912.0M.",
+  "Your FY2025 revenue rose ? to $912.0M.",
+  "Your FY2025 revenue hit ? $912.0M.",
+  "FY2025 revenue was $912.0M, ? up 9.2%.",
+  "FY2025 revenue was $912.0M, up ? 9.2% from FY2024.",
+  "FY2025 revenue was $912.0M, up 9.2% ? from FY2024.",
+  "FY2025 revenue was $912.0M, up 9.2% year over ? year.",
+  "FY2025 revenue was $912.0M, up 9.2% on the ? year.",
+  "FY2025 revenue was $912.0M, up 9.2% over the prior year ?.",
+  "You reported FY2025 revenue of $912M and a ? net loss of $37.9M.",
+  "Mercury reported FY2025 revenue of $912M and a net loss ? of $37.9M.",
+  "Your FY2025 net loss was ? $37.9M.",
+  "You lost ? $37.9M in FY2025.",
+  "Mercury lost $37.9M ? in FY2025.",
+  "Your FY2025 revenue grew ? 9.2%.",
+];
+const unlisted = ["roughly","almost","projected","quarterly","never","Netflix's","apparently","per share","as much as","adjusted"];
+it.each(slots.flatMap(slot => unlisted.map(word=>slot.replace("?",word))))("rejects extra words in %s", sentence => {
+  const rows = check(sentence+" "+claim).figures;
+  const expected = sentence.match(/[$%]/g)!.map(() => "no_cell");
+  expect(rows.map(f=>f.status)).toEqual([...expected,"same"]);
+  for (const row of rows.slice(0,-1)) expect(row.cell).toBeUndefined();
+});
+
+// The FY2025 rates and trends below come from the saved FY2023–25 statements.
+// Changes in margins and growth rates compare two ratios, never two dollar levels.
+const rates: Record<Metric,string> = {
+  revenue:"9.2%", gross_profit:"29.9%", operating_income:"86.7%", net_income:"72.5%",
+  rd_expense:"-33.2%", capex:"-42.3%", inventory:"-0.7%",
+};
+it.each(examples)("checks the move to a stated level for $phrase", ({phrase,amount,metric,label}) => {
+  const written = amount === "9999%" ? rates[metric] : amount;
+  const down = ["rd_expense","capex","inventory"].includes(metric) || ["net loss","operating loss"].includes(phrase);
+  const profitOnLoss = phrase === "net profit" || phrase === "operating profit";
+  for (const [verb,decline] of [["grew",false],["rose",false],["fell",true],["declined",true]] as const) {
+    const text = `I saw your FY2025 ${phrase} ${verb} to ${written}.`;
+    const status = !profitOnLoss && decline === down ? "same" : "different";
+    expect(check(text).figures,text).toMatchObject([{raw:written,status,cell:{label}}]);
   }
 });

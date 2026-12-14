@@ -63,8 +63,8 @@ suite("Mercury filing checks", [
   ["CY2025 revenue was $912.0M.", "U"],
   ["FY2025 revenue growth was -9.2%.", "W"],
   ["FY2025 revenue growth was 9.2%.", "V"],
-  ["FY2025 revenue fell to $912.0M.", "V"],
-  ["FY2025 revenue decreased from $835.3M to $912.0M.", "VV"],
+  ["FY2025 revenue fell to $912.0M.", "W"],
+  ["FY2025 revenue decreased from $835.3M to $912.0M.", "VW"],
   ["FY2025 revenue grew from $835.3M to $912.0M.", "VV"],
   ["FY2024 revenue growth was -14.2%.", "V"],
   ["FY2025 R&D as a share of revenue was 7.4%.", "V"],
@@ -109,13 +109,13 @@ suite("Units, scope and direction", [
   ["FY2025 revenue grew from $835.3M to $1B.", "VV"],
   ["FY2025 revenue grew from $835.3M to $900M.", "VW"],
   ["FY2024 revenue fell from $973.9M to $835.3M.", "VV"],
-  ["FY2024 revenue grew from $973.9M to $835.3M.", "VV"],
+  ["FY2024 revenue grew from $973.9M to $835.3M.", "VW"],
   ["FY2024 revenue fell -14.2%.", "V"],
   ["FY2024 revenue grew -14.2%.", "U"],
   ["FY2025 revenue grew 9.2% from FY2023.", "U"],
   ["FY2025 revenue growth was 9.2% vs FY2024.", "V"],
   ["FY2025 revenue rose to $835.3M.", "W"],
-  ["FY2021 revenue rose to $924.0M.", "V"],
+  ["FY2021 revenue rose to $924.0M.", "U"],
 ]);
 
 suite("Dates, issuers, currencies and multiple claims", [

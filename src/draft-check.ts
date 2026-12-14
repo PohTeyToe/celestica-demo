@@ -167,15 +167,17 @@ export function checkDraft(text: string, c: Company): DraftReport {
       // without a sign is positive, so a 118.5% margin never matches a -118.5% one.
       // Direction words before the number win ("fell 28.5% despite higher inventory"); both at once is grey.
       const dirOf = (x: string) => (DOWN.test(x) && UP.test(x) ? NaN : DOWN.test(x) ? -1 : UP.test(x) ? 1 : 0);
-      const dir = dirOf(before) || dirOf(after);
+      const lead = dirOf(before);
+      const dir = lead === 0 ? dirOf(after) : lead;
       if (isChange && Number.isNaN(dir)) return out("unsupported", "both up and down words around it", { expected: label });
       const wordSign = isChange ? dir : INCOME.includes(metric) && lossWord ? -1 : 0;
       const written = NEGATIVE_WORD.test(before) ? -1 : n.explicitSign ? Math.sign(n.value) : 0;
-      const sign = written || wordSign || (isChange ? 0 : 1);
+      if (wordSign && written && wordSign !== written) return out("unsupported", "the written sign conflicts with the wording", { expected: label });
+      const sign = written || wordSign || 1;
       const value = sign * Math.abs(n.value) || n.value;
       const op = comparatorOf(before);
       let ok: boolean;
-      if (!op) ok = matchesAtPrecision(value, truth, n.decimals, sign !== 0 && n.value !== 0); // "0.0%" carries no sign
+      if (!op) ok = matchesAtPrecision(value, truth, n.decimals, n.value !== 0); // "0.0%" carries no sign
       else if (wordSign && !written) ok = Math.sign(truth) === wordSign && holds(Math.abs(truth), op, Math.abs(value)); // "fell by more than 30%", "a loss of over $10M": the size
       else ok = holds(truth, op, value);
 

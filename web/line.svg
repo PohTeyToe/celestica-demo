@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 436" role="img" aria-labelledby="scene-title">
+  <title id="scene-title">A factory robot checks a paper brief against an annual report.</title>
+  <defs>
+    <linearGradient id="red" x2=".3" y2="1">
+      <stop stop-color="#ff7766"/><stop offset=".16" stop-color="#fa393f"/><stop offset=".5" stop-color="#df002f"/><stop offset=".9" stop-color="#bd0033"/><stop offset="1" stop-color="#82032b"/>
+    </linearGradient>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset=".2" stop-color="#ebf2f7"/><stop offset=".65" stop-color="#b2c5d9"/><stop offset="1" stop-color="#7e93aa"/>
+    </linearGradient>
+    <linearGradient id="tube">
+      <stop stop-color="#73859a"/><stop offset=".26" stop-color="#fbfeff"/><stop offset=".43" stop-color="#d2dce6"/><stop offset="1" stop-color="#647890"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".24" y2="1">
+      <stop stop-color="#526e8a"/><stop offset=".6" stop-color="#253850"/><stop offset="1" stop-color="#142033"/>
+    </linearGradient>
+    <linearGradient id="ink"><stop stop-color="#1e2d41"/><stop offset=".3" stop-color="#516782"/><stop offset="1" stop-color="#172537"/></linearGradient>
+    <linearGradient id="paper" x2=".16" y2="1">
+      <stop stop-color="white"/><stop offset=".85" stop-color="#fdfdfc"/><stop offset="1" stop-color="#e7eff5"/>
+    </linearGradient>
+    <linearGradient id="fog" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".32" stop-color="white" stop-opacity=".5"/><stop offset=".94" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".02"/><stop offset=".8" stop-color="currentColor" stop-opacity=".06"/><stop offset="1" stop-color="currentColor" stop-opacity=".34"/>
+    </linearGradient>
+    <pattern id="panes" width="124" height="124" patternUnits="userSpaceOnUse">
+      <path fill="#e9f4fa" d="M0 0h124v124H0z"/>
+      <path d="M0 0h124v124H0ZM62 0v124M0 62h124" fill="none" stroke="white" stroke-width="5"/>
+      <path d="M0 0v124M0 0h124" fill="none" stroke="#a6c1d4" stroke-width="6"/>
+    </pattern>
+    <pattern id="rollers" width="44" height="65" patternUnits="userSpaceOnUse">
+      <rect width="44" height="65" fill="#24354a"/><rect width="41" height="61" y="1" rx="6" fill="url(#tube)"/>
+      <path d="M0 6h41M0 55h41" stroke="#344359" stroke-opacity=".38" stroke-width="3"/>
+    </pattern>
+    <pattern id="bolts" width="118" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="11" r="5.5" fill="#1b2940"/><circle cx="16" cy="11" r="3.4" fill="url(#chrome)"/>
+      <path d="m14 12 4-2" stroke="#526275" stroke-width="1.5"/>
+    </pattern>
+    <pattern id="vents" width="9" height="24" patternUnits="userSpaceOnUse">
+      <rect width="4.5" height="22" rx="2" fill="#142036"/>
+    </pattern>
+    <pattern id="stripe" width="22" height="30" patternUnits="userSpaceOnUse" patternTransform="skewX(-32)">
+      <path d="M0 0h11v30H0z" fill="#ffc14d"/>
+    </pattern>
+    <pattern id="code" width="18" height="20" patternUnits="userSpaceOnUse">
+      <path d="M1 0v20m3 0V0m10 0v20m3 0V0" stroke="#304057" stroke-width="1.3"/>
+      <path d="M9 0v20" stroke="#233549" stroke-width="4"/>
+    </pattern>
+    <mask id="haze"><rect width="1440" height="436" fill="url(#fog)"/></mask>
+    <filter id="blur" x="-30%" width="160%" y="-100%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+    <g id="wheel">
+      <circle r="51" fill="url(#steel)"/><circle r="46" fill="url(#chrome)"/>
+      <circle r="39" fill="#1c2c42"/><circle r="33" fill="url(#steel)" stroke="#5a728d" stroke-width="2"/>
+      <circle r="20" fill="url(#chrome)"/><circle r="15" fill="#425571"/><circle r="11" fill="url(#steel)"/>
+      <path d="M0-27h.1M0 27h.1M27 0h.1M-27 0h.1" stroke="#aec0d1" stroke-linecap="round" stroke-width="5"/>
+    </g>
+    <g id="crate">
+      <path d="M4 5h184l-7 90H12Z" fill="url(#steel)"/>
+      <rect width="192" height="12" rx="3" fill="url(#chrome)"/>
+      <rect y="11" width="192" height="7" rx="2" fill="#253852"/>
+      <path d="M25 20l4 67h133l5-67" stroke="#62768c" stroke-width="3" fill="none"/>
+      <rect x="37" y="27" width="118" height="50" rx="3" fill="#253851"/>
+      <rect x="67" y="32" width="61" height="13" rx="4" fill="#0f1a2b"/>
+      <rect x="57" y="51" width="80" height="20" rx="2" fill="#f7fbff"/>
+      <rect x="64" y="54" width="66" height="13" fill="url(#code)"/>
+    </g>
+    <g id="plant">
+      <rect width="1440" height="345" fill="url(#panes)"/>
+      <path d="M0 0h1440v27L730 138 0 27Z" fill="#e8eff6"/>
+      <g fill="none" stroke="#90afc8">
+        <path d="M0 45 334 143H1106L1440 45M0 55l334 98h772l334-98" stroke-width="6"/>
+        <path d="M0 87 334 167h772l334-80M0 97l334 80h772l334-80" stroke-width="3"/>
+        <path d="M62 0v350M327 0v350M1113 0v350M1378 0v350" stroke-width="14"/>
+        <path d="m62 0 265 204L62 346m1316-346-265 204 265 142" stroke-width="7"/>
+        <path d="M50 70v113m182-59v90m1160-144v84m-182-30v56" stroke-width="3"/>
+      </g>
+      <path d="M46 171h10l14 17H32zm182 31h10l14 17h-38zm1159-60h10l14 17h-38zm-182 26h10l14 17h-38z" fill="#7998b5"/>
+      <path d="M0 315v-48h110v-42h53v42h101v-22h98v54h670v-39h117v-36h68v87h92v-63h131v92H0" fill="#b6cfe2"/>
+      <path d="M0 303h1440v50H0z" fill="#a4c1d6"/>
+    </g>
+  </defs>
+  <use href="#plant" mask="url(#haze)" opacity=".56"/>
+  <path d="M0 332h1440v8H0z" fill="#8da3bd"/>
+  <g transform="translate(0 335)">
+    <rect width="1440" height="65" fill="url(#rollers)"/>
+    <rect y="52" width="1440" height="49" fill="url(#steel)"/>
+    <rect y="50" width="1440" height="9" fill="url(#chrome)"/>
+    <rect y="83" width="1440" height="5" fill="#132239"/>
+    <rect y="92" width="1440" height="9" fill="url(#chrome)"/>
+    <rect y="60" width="1440" height="22" fill="url(#bolts)"/>
+    <path d="M0 62h87v18H0zm1353 0h87v18h-87z" fill="url(#stripe)"/>
+  </g>
+  <g class="boxes">
+    <ellipse cx="1327" cy="358" rx="164" ry="19" fill="#243854" opacity=".55" filter="url(#blur)"/>
+    <use href="#crate" x="1317" y="228"/>
+    <use href="#crate" x="1256" y="278"/><use href="#crate" x="1256" y="185"/>
+    <g transform="translate(1138 76)">
+      <rect x="18" y="112" width="19" height="109" fill="url(#tube)"/>
+      <rect x="5" y="4" width="45" height="128" rx="9" fill="url(#ink)"/>
+      <rect class="stop" x="5" y="15" width="45" height="34" rx="4"/>
+      <rect x="5" y="53" width="45" height="34" rx="4" fill="#fcbe42"/>
+      <rect class="go" x="5" y="91" width="45" height="34" rx="4"/>
+      <path d="M14 17v30m0 9v28m0 10v29" stroke="white" stroke-width="8" opacity=".4"/>
+      <rect x="5" y="205" width="45" height="12" rx="3" fill="#2d415d"/>
+      <rect x="-30" y="214" width="118" height="82" rx="9" fill="url(#chrome)"/>
+      <rect x="-23" y="222" width="104" height="64" rx="4" fill="url(#steel)"/>
+      <rect x="-9" y="239" width="72" height="25" fill="url(#vents)"/>
+    </g>
+  </g>
+  <g class="robot">
+    <path d="M15 358h295" stroke="#1c354d" stroke-width="24" opacity=".6" filter="url(#blur)"/>
+    <path d="M42 320h245l19 51H26Z" fill="url(#red)"/>
+    <rect x="18" y="365" width="297" height="14" rx="4" fill="#19293c"/>
+    <path d="M63 342h76m45 0h76" stroke="#8e0031" stroke-width="9"/>
+    <rect x="68" y="309" width="194" height="22" rx="3" fill="url(#ink)"/>
+    <path d="M77 314h176" stroke="#8399ae" stroke-width="3"/>
+    <path d="M134 290C58 242 66 114 221 46C289 15 281 48 349 39" fill="none" stroke="#243449" stroke-width="14"/>
+    <path d="M134 290C58 242 66 114 221 46C289 15 281 48 349 39" fill="none" stroke="#52667d" stroke-dasharray="3 5" stroke-width="13"/>
+    <path d="M123 148l23 11 51-91-20-10z" fill="url(#steel)"/>
+    <path d="m95 222 37-68" fill="none" stroke="#51627a" stroke-width="16"/>
+    <path d="m96 219 37-68" fill="none" stroke="#dce6ef" stroke-width="9"/>
+    <path d="M75 309v-38q0-31 31-51l124-168 80 58-63 124 6 75Z" fill="url(#red)"/>
+    <path d="m176 177 61-83 29 17-52 89z" fill="#a10730"/>
+    <path d="m184 181 52-72 14 9-42 75Z" fill="#d50a33"/>
+    <path d="M82 303v-32q0-30 31-47L227 64" stroke="#ff9082" stroke-width="4" fill="none" opacity=".7"/>
+    <path d="M231 305v-29q0-67-69-67t-69 67v29z" fill="#aa002d"/>
+    <use href="#wheel" transform="translate(162 273) scale(1.1)"/>
+    <path d="M243 80 463 16q50-7 58 38v31l-211 39Z" fill="url(#steel)"/>
+    <path d="M255 78Q263 9 430 24" fill="none" stroke="#1f3146" stroke-width="10"/>
+    <path d="m318 39 25-8 6 32-25 3z" fill="url(#chrome)"/>
+    <path d="M269 37 457 10q19-2 30 10l20 45-208 70q-56 8-68-38t38-60Z" fill="url(#red)"/>
+    <path d="M251 53q6-10 23-11l185-28" stroke="#ff857a" stroke-width="4" fill="none"/>
+    <path d="m344 65 91-19 3 15-90 23Z" fill="#a3032c"/>
+    <path d="M347 82l91-23" stroke="#fa4351" stroke-width="3"/>
+    <use href="#wheel" transform="translate(282 86) scale(.88)"/>
+    <rect x="466" y="61" width="63" height="29" fill="url(#tube)"/>
+    <use href="#wheel" transform="translate(490 48) scale(.65)"/>
+    <g class="scanner">
+      <rect x="452" y="76" width="94" height="22" rx="7" fill="url(#steel)"/>
+      <path d="M459 90h79l-12 13h-57Z" fill="#203046"/>
+      <path d="M472 98h51" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g class="sheets">
+    <ellipse cx="720" cy="367" rx="373" ry="11" fill="#1d324a" filter="url(#blur)"/>
+    <g transform="rotate(3 900 360)">
+      <rect x="749" y="106" width="300" height="260" rx="10" fill="url(#steel)"/>
+      <path d="M769 125v-27q0-9 10-9h103l26 28" fill="#354c68"/>
+      <path d="M755 113h195v240H755z" fill="#95b0c7"/>
+      <g fill="url(#paper)" stroke="#b7c8d8">
+        <rect x="769" y="114" width="272" height="235" rx="5"/>
+        <rect x="764" y="119" width="272" height="235" rx="5"/>
+      </g>
+      <g fill="#172638" text-anchor="middle">
+        <text x="900" y="166" class="paper-label">Annual report</text>
+        <path d="M792 183h216" stroke="#cbd6e1" stroke-width="2"/>
+        <text x="900" y="219" class="paper-metric"></text>
+        <text x="900" y="274" id="actual" class="amount"></text>
+      </g>
+      <path d="M793 304h112m-112 14h83" stroke="#cad6e1" stroke-width="6" stroke-linecap="round"/>
+      <g transform="translate(978 316) rotate(8)">
+        <circle r="24" fill="#d9f7ed" stroke="#03805f" stroke-width="3"/>
+        <path d="m-10 0 7 7L11-8" fill="none" stroke="#03805f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <path d="M1026 161v69" stroke="#d0003a" stroke-width="13"/>
+    </g>
+    <g transform="rotate(-4 540 363)">
+      <g class="draft-paper">
+        <rect x="394" y="134" width="296" height="232" rx="5" fill="#7f94ab"/>
+        <rect x="389" y="126" width="296" height="237" rx="5" fill="#d6e2ec" stroke="#95a8be"/>
+        <path d="M389 120h247l40 40v196H389z" fill="url(#paper)" stroke="#c2ceda"/>
+        <path d="m636 120 40 40v8l-44-4Z" fill="#d0dceb"/><path d="m636 120 40 40h-40Z" fill="url(#chrome)"/>
+        <g fill="#172638" text-anchor="middle">
+          <text x="532" y="166" id="paper-title" class="paper-label"></text>
+          <path d="M424 183h216" stroke="#cbd6e1" stroke-width="2"/>
+          <text x="532" y="219" class="paper-metric"></text>
+          <text x="532" y="274" id="claimed" class="amount" fill="currentColor"></text>
+        </g>
+        <g class="stamp">
+          <path class="strike" d="M446 282q86 5 175-2" stroke="currentColor" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <circle cx="611" cy="316" r="24" fill="currentColor"/>
+          <path id="symbol" stroke="white" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <path d="M424 304h124m-124 14h76" stroke="#cad6e1" stroke-width="6" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="m706 226 14 14-14 14m18-28 14 14-14 14" stroke="#7087a1" stroke-width="6" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g class="sweep">
+    <path d="M473 101h50l124 185H394Z" fill="url(#beam)"/>
+    <path d="M394 286h253" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

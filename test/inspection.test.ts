@@ -21,7 +21,7 @@ describe("Inspecting the December Mercury draft", () => {
     expect(wordCount([initial.title,initial.highlight,initial.end].join(" "))).toBeLessThan(12);
     const fixed = inspect(mercury, original, key, true)!;
     expect(fixed).toMatchObject({displayed: filed, match: true});
-    expect(checkDraft(fixed.text,mercury).summary.verified).toBe(1);
+    expect(checkDraft(fixed.text,mercury).summary.same).toBe(1);
   });
 
   it("rechecks the combined excerpt as each line is corrected", () => {
@@ -29,9 +29,7 @@ describe("Inspecting the December Mercury draft", () => {
     for (let fixed = 0; fixed <= keys.length; fixed++) {
       const text = keys.map((key, i) => inspect(mercury, original, key, i < fixed)!.text).join("\n");
       const report = checkDraft(text,mercury);
-      expect(report.figures.map(f => f.comparison)).toEqual(keys.map((_,i) => i < fixed ? "equal" : "different"));
-      // The original approximation marks turn the whole excerpt amber.
-      expect(report.summary.unsupported).toBe(fixed < keys.length ? keys.length : 0);
+      expect(report.figures.map(f => f.status)).toEqual(keys.map((_,i) => i < fixed ? "same" : "different"));
     }
   });
 
@@ -52,11 +50,11 @@ describe("Inspecting the December Mercury draft", () => {
 describe("Direction and sign in the live draft", () => {
   it("doesn't accept conflicting direction words or a conflicting explicit sign", () => {
     for (const s of ["FY2025 revenue fell +9.2%.", "FY2025 revenue rose then fell 9.2%.", "FY2025 revenue fell then rose 9.2%."]) {
-      expect(checkDraft(s,mercury).figures[0].status).toBe("unsupported");
+      expect(checkDraft(s,mercury).figures[0].status).toBe("no_cell");
     }
   });
   it("doesn't pass an unsigned increase against a negative change", () => {
-    expect(checkDraft("FY2024 revenue change was 14.2%.",mercury).figures[0].status).toBe("wrong");
-    expect(checkDraft("FY2024 revenue fell 14.2%.",mercury).figures[0].status).toBe("verified");
+    expect(checkDraft("FY2024 revenue change was 14.2%.",mercury).figures[0].status).toBe("different");
+    expect(checkDraft("FY2024 revenue fell 14.2%.",mercury).figures[0].status).toBe("same");
   });
 });

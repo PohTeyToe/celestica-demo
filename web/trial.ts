@@ -1,5 +1,5 @@
-import { checkDraft } from "../src/draft-check.ts";
-import { cell, fmtMoney } from "../src/brief.ts";
+import { checkDraft, summaryText } from "../src/draft-check.ts";
+import { buildBrief, cell, fmtMoney } from "../src/brief.ts";
 import type { Company } from "../src/model.ts";
 import { $, esc, link, openDetail, read, receipt } from "./ui.ts";
 import { inspect, inspectLatest, topics, type Trial, type Topic } from "./inspection.ts";
@@ -30,12 +30,14 @@ type Recording = Trial["companies"][number];
 const rawLink = (ticker: string) => link(`https://github.com/PohTeyToe/celestica-demo/blob/0bee9cd/runs/${ticker}/v1.md`, "Original brief");
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 
-function showInspection(cls: Company, mercury: Company, first: Trial, second: Trial, revise: Revision, luminar: () => void) {
+function showInspection(cls: Company, mercury: Company, first: Trial, second: Trial, revise: Revision, luminar: Company, notice: string, sentence: string) {
   const saved = second.companies.find(c => c.ticker === cls.ticker)!.briefs.v1;
   const original = first.companies.find(c => c.ticker === mercury.ticker)!.briefs.v1;
   const latest = inspectLatest(cls,saved);
   if (!latest) throw new Error("Missing Celestica recording or filing.");
-  const {previous, revenue, growth, claim, omission, revision, filing, previousYear, year, increase} = latest;
+  const {previous, revenue, growth, claim, omission, filing, previousYear, year, increase} = latest;
+  const income = cell(cls,"net_income",year)!;
+  const luminarRun = second.companies.find(c => c.ticker === luminar.ticker)!.briefs.v1;
   const fix = $<HTMLButtonElement>("fix");
   const source = $<HTMLButtonElement>("source");
   $("line").innerHTML = factory;
@@ -44,11 +46,22 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
   const edits = new Set<Topic>();
   let updated = false;
   let topic: Topic = "rev";
-  $("claims").innerHTML = '<button>Celestica</button><button>Mercury</button><button aria-label="Luminar, who does the filing name?">Luminar ↓</button>';
+  $("claims").innerHTML = '<button>Celestica</button><button>Mercury</button><button>Luminar</button>';
   const [home, other, names] = $("claims").querySelectorAll("button");
   home.onclick = () => celestica(true);
   other.onclick = () => select(topic);
-  names.onclick = luminar;
+  names.onclick = () => {
+    $("setup").textContent = "Luminar  /  Contract manufacturing";
+    $("headline").innerHTML = "Who handles assembly for <span>Luminar today?</span>";
+    scene(luminar,luminarRun,false,false,"Celestica","Termination","Has used","Notice of");
+    fix.textContent = "Read the notice";
+    fix.onclick = () => openDetail("Luminar’s 10-K", `
+      <blockquote>${esc(notice)}</blockquote>
+      <p>Who handles assembly today?</p>
+      ${link(buildBrief(luminar).filing!.documentUrl,"Luminar filing")}`);
+    source.onclick = () => openDetail("What Claude wrote", luminarContext(sentence));
+    revise(luminar.ticker,"",true);
+  };
   $("topics").className = "switch";
   for (const key of keys) {
     const button = document.createElement("button");
@@ -61,6 +74,9 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
     const stale = c === cls && !edited;
     home.setAttribute("aria-pressed",String(c === cls));
     other.setAttribute("aria-pressed",String(c === mercury));
+    names.setAttribute("aria-pressed",String(c === luminar));
+    $("top").classList.toggle("mention",c === luminar);
+    $("source-label").textContent = c === luminar ? "Read the draft" : "See the evidence";
     $("topics").hidden = c !== mercury;
     $("prompt").textContent = `One ${modelName(run.run.model)} draft, written from memory · ${shortDate(run.run.startedAt)}`;
     $("paper-title").textContent = edited ? "Revised draft" : "Claude's draft";
@@ -68,7 +84,7 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
     $("actual-label").textContent = right;
     $("claimed").textContent = draft;
     $("actual").textContent = actual;
-    $("symbol").setAttribute("d", stale ? "M611 302v14l9 6" : match ? "m600 316 7 7 15-16" : "m602 307 18 18m0-18-18 18");
+    $("symbol").setAttribute("d", c === luminar ? "M604 309a7 7 0 1 1 10 6l-3 3v1m0 6v1" : stale ? "M611 302v14l9 6" : match ? "m600 316 7 7 15-16" : "m602 307 18 18m0-18-18 18");
     $("scene-title").textContent = `${c.name}. Draft ${left} ${draft}. Annual report ${right} ${actual}.`;
     $("top").classList.toggle("match",match);
     $("top").classList.toggle("stale",stale);
@@ -93,7 +109,8 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
       <blockquote>${esc(omission)}</blockquote>
       <p>Celestica filed on ${shortDate(filing.filed)}. Revenue rose ${increase} (${growth.text}) in FY${year}.</p>
       ${receipt(cls,revenue)}${receipt(cls,previous)}${rawLink(cls.ticker)}`);
-    revise(cls.ticker, updated ? revision : claim.context.replace(/^- /,""), activate);
+    const email = `Hi Dana,\n\nCelestica’s FY${year} revenue was ${updated ? revenue.text : claim.raw}. FY${year} net income was ${fmtMoney(income.value)}. Could we talk Thursday about where you need more assembly capacity?`;
+    revise(cls.ticker, email, activate);
   }
   function mercuryText() {
     return keys.map(k => inspect(mercury,original,k,edits.has(k))!.text.replace(/^- /,"")).join("\n");
@@ -140,7 +157,7 @@ function results(d: Trial, saved: Map<string, Company>, followup: boolean) {
   const detail = followup && error ? `Luminar’s tool draft gave ${esc(error.raw)} revenue growth for FY${error.context.match(/FY(\d+)/)?.[1]}. The filing figures give ${esc(error.expected?.split(" ").at(-1) ?? "")}.`
     : loss && loss.value < 0 ? `The checker missed “modestly positive” for Mercury’s FY${loss.fiscalYear} operating loss of ${fmtMoney(-loss.value)}.` : "";
   $("trial-board").innerHTML = `
-    <p>${v1.wrong} wrong from memory${v1.unsupported ? ", "+v1.unsupported+" unverified" : ""}. ${v2.wrong} wrong with tools.</p>
+    <p>${v1.wrong} wrong from memory${v1.unsupported ? ", "+v1.unsupported+" unsupported" : ""}. ${v2.wrong} wrong with tools.</p>
     <p class="fine">${shortDate(d.ranAt)} · ${d.companies.length} saved ${esc(modelName(d.model))} comparisons, scored by the December number checker.</p>
     <table>
       <thead><tr><th scope="col">Company</th><th scope="col">Memory</th><th scope="col">MCP tools</th></tr></thead>
@@ -166,20 +183,17 @@ function results(d: Trial, saved: Map<string, Company>, followup: boolean) {
           const run = c.briefs[i ? "v2" : "v1"];
           const figures = run.report.figures;
           const live = checkDraft(run.text,saved.get(c.ticker)!);
-          const equal = live.figures.filter(f => f.comparison === "equal").length;
-          const different = live.figures.filter(f => f.comparison === "different").length;
-          const missing = live.figures.length - equal - different;
-          const counts = [equal + " equal", different && different + " different", missing && missing + " without cells"];
-          $("today").textContent = `Today’s editor flags ${live.summary.unsupported} for review (${counts.filter(Boolean).join(", ")}).`;
+          $("today").textContent = `Today’s editor · ${summaryText(live.summary)}`;
           $("marks").replaceChildren();
           for (const f of figures) {
             const mark = document.createElement("button");
-            mark.className = f.status;
+            const status = f.status === "verified" ? "matched" : f.status;
+            mark.className = status;
             mark.textContent = f.raw;
-            mark.setAttribute("aria-label", f.raw + ", " + f.status);
+            mark.setAttribute("aria-label", f.raw + ", " + status);
             mark.onclick = () => {
               $("marks").querySelectorAll("button").forEach(el => el.setAttribute("aria-pressed", String(el === mark)));
-              $("example").innerHTML = `<strong class="${f.status}">${f.matched ? "Matched" : f.status === "wrong" ? "Wrong" : "Unverified"}</strong> · ${esc(f.matched ?? f.expected ?? "")}
+              $("example").innerHTML = `<strong class="${status}">${f.matched ? "Matched" : f.status === "wrong" ? "Wrong" : "Unsupported"}</strong> · ${esc(f.matched ?? f.expected ?? "")}
                 <q>${esc(f.context.replace(/^- /,"").replaceAll("—",", "))}</q>`;
             };
             $("marks").append(mark);
@@ -198,11 +212,16 @@ function results(d: Trial, saved: Map<string, Company>, followup: boolean) {
     <pre>${[...tools].map(esc).join("\n")}</pre>
     <p>${v2.verified-text} figures matched XBRL cells and ${text} matched the business text. ${v2.citationsResolved} of ${v2.citations} citations resolved to a saved cell or excerpt.</p>
     ${followup ? "<p>The business excerpt tool failed for all three companies. The figures come from saved snapshots.</p>" : ""}
-    <p class="fine">These are the recorded number and citation scores. Today’s editor compares individual cells and flags the full draft when it finds wording it cannot apply.</p>
+    <p class="fine">These are the recorded number and citation scores. Today’s editor counts only comparisons with a named filing cell.</p>
     ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/src/server.ts", "December server")}`);
 }
 
-export async function replay(revise: Revision, luminar: () => void) {
+function luminarContext(sentence: string) {
+  return `<blockquote>${esc(sentence)}</blockquote>
+    <p>The draft also mentioned Chapter 11 and advised checking supplier relationships.</p>${rawLink("LAZR")}`;
+}
+
+export async function replay(revise: Revision) {
   const [first,second] = await Promise.all([read<Trial>("/experiment.json"),read<Trial>("/follow-up.json")]);
   const saved = new Map<string,Company>();
   const load = async (ticker: string) => {
@@ -211,12 +230,14 @@ export async function replay(revise: Revision, luminar: () => void) {
     return company;
   };
   const [cls,mercury] = await Promise.all([load("CLS"),load("MRCY")]);
-  showInspection(cls,mercury,first,second,revise,luminar);
+  const luminar = await read<{company: Company; mentions:{mentions:{name:string;sentences:{text:string}[]}[]}}>("/snapshot/LAZR.json");
+  saved.set("LAZR",luminar.company);
+  const notice = luminar.mentions.mentions.find(m => m.name === "Celestica")!.sentences[0].text;
   const run = second.companies.find(c => c.ticker === "LAZR")!.briefs.v1;
   const sentence = run.text.match(/it has used contract manufacturing \(Celestica\)[^.]+\./)?.[0];
-  if (sentence) $("luminar-note").innerHTML = `<summary>Claude’s draft</summary>
-    <blockquote>${esc(sentence)}</blockquote>
-    <p>The draft also mentioned Chapter 11 and advised checking supplier relationships.</p>${rawLink("LAZR")}`;
+  if (!sentence) throw new Error("Missing Luminar recording.");
+  $("luminar-note").innerHTML = `<summary>Claude’s draft</summary>${luminarContext(sentence)}`;
+  showInspection(cls,mercury,first,second,revise,luminar.company,notice,sentence);
   const records = [...first.companies,...second.companies];
   await Promise.all(records.filter(c=>!saved.has(c.ticker)).map(c=>load(c.ticker)));
   for (const batch of [first,second]) {

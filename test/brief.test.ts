@@ -93,26 +93,26 @@ describe("buildBrief", () => {
     for (const c of [CLS, ANET]) for (const fy of buildBrief(c).years) {
       const figs = all(buildBrief(c, fy));
       expect(figs.length).toBeGreaterThan(8);
-      for (const f of figs) expect(verifyFigure(f).status, `${c.ticker} FY${fy} ${f.label} ${f.text}`).toBe("verified");
+      for (const f of figs) expect(verifyFigure(f).status, `${c.ticker} FY${fy} ${f.label} ${f.text}`).toBe("same");
     }
   });
   it("fails a figure whose printed text drifts from its cell", () => {
     const rev = buildBrief(CLS).rows[0].main!;
-    expect(verifyFigure({ ...rev, text: "$12.4B" }).status).toBe("verified"); // rounding to fewer digits is fine
-    expect(verifyFigure({ ...rev, text: "$12.38B" }).status).toBe("wrong");
-    expect(verifyFigure({ ...rev, text: "12.39%" }).status).toBe("wrong"); // right digits, wrong kind
-    expect(verifyFigure({ ...rev, sources: [] }).status).toBe("unverified");
+    expect(verifyFigure({ ...rev, text: "$12.4B" }).status).toBe("same"); // rounding to fewer digits is fine
+    expect(verifyFigure({ ...rev, text: "$12.38B" }).status).toBe("different");
+    expect(verifyFigure({ ...rev, text: "12.39%" }).status).toBe("different"); // right digits, wrong kind
+    expect(verifyFigure({ ...rev, sources: [] }).status).toBe("no_cell");
   });
   it("needs a written sign to match the change it claims", () => {
     const g = buildBrief(CLS).rows[0].side!;
     expect(g.text).toBe("+28.5%");
-    expect(verifyFigure({ ...g, text: "-28.5%" }).status).toBe("wrong");
+    expect(verifyFigure({ ...g, text: "-28.5%" }).status).toBe("different");
   });
   it("writes a headline under 12 words whose numbers come from the cells", () => {
     const h = headline(CLS, 2025);
     expect(h.text).toBe("Celestica's FY2025 operating income rose 73.7% on 28.5% more revenue.");
     expect(wordCount(h.text)).toBeLessThan(12);
-    expect(h.figures.map((f) => verifyFigure(f).status)).toEqual(["verified", "verified"]);
+    expect(h.figures.map((f) => verifyFigure(f).status)).toEqual(["same", "same"]);
     for (const fy of buildBrief(ANET).years) expect(wordCount(headline(ANET, fy).text)).toBeLessThan(12);
   });
   it("formats money at the scale a seller reads", () => {
@@ -125,121 +125,120 @@ describe("draft check", () => {
 
   it("passes the draft the code writes", () => {
     for (const c of [CLS, ANET]) {
-      const s = checkDraft(draftEmail(c, buildBrief(c).fiscalYear), c).summary;
+      const email = draftEmail(c, buildBrief(c).fiscalYear);
+      const s = checkDraft(email, c).summary;
       expect(s.figures).toBeGreaterThan(5);
-      expect(s.verified).toBe(s.figures);
+      expect(s.same).toBe(email.match(/[$%]/g)!.length);
     }
   });
   it("fails last year's numbers under this year's label", () => {
     const r = checkDraft(draftEmail(ANET, 2025, true), ANET);
     const rev = r.figures.find((f) => f.context.includes("booked revenue") && f.raw.startsWith("$"))!;
-    expect(rev.status).toBe("wrong");
-    expect(r.summary.wrong).toBeGreaterThanOrEqual(5);
+    expect(rev.status).toBe("different");
+    expect(r.summary.different).toBeGreaterThanOrEqual(5);
   });
   it("never passes a number because the same digits sit in another cell", () => {
     // $12.39B is Celestica's FY2025 revenue; $2.19B its inventory.
-    expect(statuses("Inventory in FY2025 was $12.39B. We shipped $12.39B of something.")).toEqual(["wrong", "unsupported"]);
-    expect(statuses("In FY2025 revenue was $2.19B and inventory was $12.39B.")).toEqual(["wrong", "wrong"]);
-    expect(statuses("In FY2025 revenue was $12.39B and inventory was $2.19B.")).toEqual(["verified", "verified"]);
+    expect(statuses("Inventory in FY2025 was $12.39B. We shipped $12.39B of something.")).toEqual(["different", "no_cell"]);
+    expect(statuses("In FY2025 revenue was $2.19B and inventory was $12.39B.")).toEqual(["different", "different"]);
+    expect(statuses("In FY2025 revenue was $12.39B and inventory was $2.19B.")).toEqual(["same", "same"]);
   });
   it("binds each number to the year in its own clause", () => {
-    expect(statuses("Revenue was $9.65B in FY2025 and $12.39B in FY2024.")).toEqual(["wrong", "wrong"]);
-    expect(statuses("Revenue was $12.39B in FY2025 and $9.65B in FY2024.")).toEqual(["verified", "verified"]);
-    expect(statuses("Revenue was $9.65B.")).toEqual(["wrong"]); // no year: the latest, FY2025
+    expect(statuses("Revenue was $9.65B in FY2025 and $12.39B in FY2024.")).toEqual(["different", "different"]);
+    expect(statuses("Revenue was $12.39B in FY2025 and $9.65B in FY2024.")).toEqual(["same", "same"]);
+    expect(statuses("Revenue was $9.65B.")).toEqual(["no_cell"]);
   });
   it("reads direction from the words", () => {
-    expect(statuses("Revenue grew 28.5% in FY2025.")).toEqual(["verified"]);
-    expect(statuses("Revenue fell 28.5% in FY2025.")).toEqual(["wrong"]);
-    expect(statuses("Net loss in FY2025 was $832.5M.")).toEqual(["wrong"]);
-    expect(statuses("Net income in FY2025 was $832.5M.")).toEqual(["verified"]);
-    expect(statuses("Net income in FY2025 was ($832.5M).")).toEqual(["wrong"]);
+    expect(statuses("Revenue grew 28.5% in FY2025.")).toEqual(["same"]);
+    expect(statuses("Revenue fell 28.5% in FY2025.")).toEqual(["different"]);
+    expect(statuses("Net loss in FY2025 was $832.5M.")).toEqual(["different"]);
+    expect(statuses("Net income in FY2025 was $832.5M.")).toEqual(["same"]);
+    expect(statuses("Net income in FY2025 was ($832.5M).")).toEqual(["different"]);
   });
   it("flags upper and lower bounds without deciding them", () => {
-    expect(statuses("Revenue in FY2025 was at least $12,390,900,000.")).toEqual(["unsupported"]);
-    expect(statuses("Revenue in FY2025 was under $10B.")).toEqual(["unsupported"]);
+    expect(statuses("Revenue in FY2025 was at least $12,390,900,000.")).toEqual(["no_cell"]);
+    expect(statuses("Revenue in FY2025 was under $10B.")).toEqual(["no_cell"]);
   });
   it("won't pass a number whose citation points to another cell", () => {
     const r = checkDraft("FY2025 revenue was $12.39B [FY2025, us-gaap:InventoryNet, 0001030894-26-000011].", CLS);
-    expect(r.figures.map((f) => [f.raw, f.status])).toEqual([["$12.39B", "unsupported"]]);
+    expect(r.figures.map((f) => [f.raw, f.status])).toEqual([["$12.39B", "no_cell"]]);
   });
   it("keeps each clause's year, direction and margin to itself", () => {
-    expect(statuses("Revenue in FY2024 was $12.39B and in FY2025 was $12.39B.")).toEqual(["wrong", "verified"]);
-    expect(statuses("Revenue fell 28.5%, while revenue grew 28.5% in FY2025.")).toEqual(["wrong", "verified"]);
-    expect(statuses("Gross margin was 12.1% and operating margin was 12.1% in FY2025.")).toEqual(["verified", "wrong"]);
-    expect(statuses("In FY2025, revenue grew 28.5% and operating income rose 73.7%.")).toEqual(["verified", "verified"]);
+    expect(statuses("Revenue in FY2024 was $12.39B and in FY2025 was $12.39B.")).toEqual(["different", "same"]);
+    expect(statuses("Revenue fell 28.5%, while revenue grew 28.5% in FY2025.")).toEqual(["different", "same"]);
+    expect(statuses("Gross margin was 12.1% and operating margin was 12.1% in FY2025.")).toEqual(["same", "different"]);
+    expect(statuses("In FY2025, revenue grew 28.5% and operating income rose 73.7%.")).toEqual(["same", "same"]);
   });
   it("reads 'from' and 'vs' as the prior year", () => {
-    expect(statuses("Revenue was $12.39B in FY2025, up from $9.65B.")).toEqual(["verified", "verified"]);
-    expect(statuses("Revenue rose 28.5% from $9.65B to $12.39B in FY2025.")).toEqual(["verified", "verified", "verified"]);
+    expect(statuses("Revenue was $12.39B in FY2025, up from $9.65B.")).toEqual(["same", "same"]);
+    expect(statuses("Revenue rose 28.5% from $9.65B to $12.39B in FY2025.")).toEqual(["same", "same", "same"]);
   });
   it("leaves bounds on increases and declines for review", () => {
     const lazr = JSON.parse(readFileSync(new URL("../public/snapshot/LAZR.json", import.meta.url), "utf8")).company;
     const drop = buildBrief(lazr).fiscalYear; // Luminar's revenue fell in its latest year
-    expect(statuses(`Revenue fell by under 1000% in FY${drop}.`, lazr)).toEqual(["unsupported"]);
-    expect(statuses(`Revenue fell by more than 1000% in FY${drop}.`, lazr)).toEqual(["unsupported"]);
-    expect(statuses("Revenue fell by under 50% in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Revenue grew by more than 25% in FY2025.")).toEqual(["unsupported"]);
+    expect(statuses(`Revenue fell by under 1000% in FY${drop}.`, lazr)).toEqual(["no_cell"]);
+    expect(statuses(`Revenue fell by more than 1000% in FY${drop}.`, lazr)).toEqual(["no_cell"]);
+    expect(statuses("Revenue fell by under 50% in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Revenue grew by more than 25% in FY2025.")).toEqual(["no_cell"]);
   });
   it("needs every citation to resolve, across several brackets", () => {
-    expect(statuses("FY2025 revenue was $12.39B [FY2024, us-gaap:InventoryNet, 0001030894-26-000011].")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was $12.39B [FY2025, us-gaap:Revenues, 0000000000-26-000001].")).toEqual(["unsupported"]);
+    expect(statuses("FY2025 revenue was $12.39B [FY2024, us-gaap:InventoryNet, 0001030894-26-000011].")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was $12.39B [FY2025, us-gaap:Revenues, 0000000000-26-000001].")).toEqual(["no_cell"]);
     const rev = (fy: number) => CLS.facts.find((f) => f.metric === "revenue" && f.fiscalYear === fy)!;
     const cite = (fy: number) => `[FY${fy}, ${rev(fy).tag}, ${rev(fy).accession}]`;
-    expect(statuses(`Revenue grew +28.5% in FY2025 ${cite(2025)} ${cite(2024)}.`)).toEqual(["verified"]);
+    expect(statuses(`Revenue grew +28.5% in FY2025 ${cite(2025)} ${cite(2024)}.`)).toEqual(["same"]);
   });
   const snap = (t: string) => JSON.parse(readFileSync(new URL(`../public/snapshot/${t}.json`, import.meta.url), "utf8")).company;
   it("passes the page's own draft for every example company, and fails its stale twin", () => {
     for (const t of ["CLS", "LAZR", "ANET", "MRCY", "FORM", "RMD", "ENPH"]) {
       const c = snap(t);
       const fy = buildBrief(c).fiscalYear;
-      const fresh = checkDraft(draftEmail(c, fy), c).summary;
-      expect([t, fresh.verified]).toEqual([t, fresh.figures]);
-      expect(checkDraft(draftEmail(c, fy, true), c).summary.wrong).toBeGreaterThanOrEqual(5);
+      const email = draftEmail(c, fy);
+      expect(checkDraft(email, c).summary.same, t).toBe(email.match(/[$%]/g)!.length);
+      expect(checkDraft(draftEmail(c, fy, true), c).summary.different).toBeGreaterThanOrEqual(5);
     }
   });
   it("signs levels: a loss is negative, an unsigned margin is positive", () => {
-    expect(statuses("FY2025 net loss: $832.5M.")).toEqual(["wrong"]);
+    expect(statuses("FY2025 net loss: $832.5M.")).toEqual(["different"]);
     const lazr = snap("LAZR");
-    expect(statuses("Net loss of more than $300M in FY2025.", lazr)).toEqual(["unsupported"]);
-    expect(statuses("Net income was above -$300M in FY2025.", lazr)).toEqual(["unsupported"]);
-    expect(statuses("Net income was below -$300M in FY2025.", lazr)).toEqual(["unsupported"]);
-    const gm = checkDraft("Gross margin was 1.0% in FY2025.", lazr).figures[0].cell!.display;
-    const neg = gm.match(/-[\d.]+%/)?.[0];
-    if (neg) expect(statuses(`Gross margin was ${neg.slice(1)} in FY2025.`, lazr)).toEqual(["wrong"]);
+    expect(statuses("Net loss of more than $300M in FY2025.", lazr)).toEqual(["no_cell"]);
+    expect(statuses("Net income was above -$300M in FY2025.", lazr)).toEqual(["no_cell"]);
+    expect(statuses("Net income was below -$300M in FY2025.", lazr)).toEqual(["no_cell"]);
+    expect(statuses("Gross margin was 118.5% in FY2025.", lazr)).toEqual(["different"]);
   });
   it("reads 'no less than' and binds '$X in inventory' to inventory", () => {
-    expect(statuses("Revenue grew no less than 30% in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Revenue reached $12.39B with $12.39B in inventory in FY2025.")).toEqual(["verified", "wrong"]);
-    expect(statuses("Revenue reached $12.39B with $2.19B in inventory in FY2025.")).toEqual(["verified", "verified"]);
+    expect(statuses("Revenue grew no less than 30% in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Revenue reached $12.39B with $12.39B in inventory in FY2025.")).toEqual(["same", "different"]);
+    expect(statuses("Revenue reached $12.39B with $2.19B in inventory in FY2025.")).toEqual(["same", "same"]);
   });
   it("leaves shapes it can't read grey, never green", () => {
     const lazr = snap("LAZR");
-    expect(statuses("Net loss fell 34.1% in FY2025.", lazr)).toEqual(["unsupported"]);
-    expect(statuses("Net loss increased 34.1% in FY2025.", lazr)).toEqual(["unsupported"]);
-    expect(statuses("Revenue increased by $12.39B in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Gross margin increased by 12.1% in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Q4 FY2025 revenue was $12.39B.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was 12.39 billion euros.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was $12.39B [10-K 0000000000-26-000001, Item 1].")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue grew 28.5% compared with FY2023.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue grew 28.5% from FY2024.")).toEqual(["verified"]);
+    expect(statuses("Net loss fell 34.1% in FY2025.", lazr)).toEqual(["no_cell"]);
+    expect(statuses("Net loss increased 34.1% in FY2025.", lazr)).toEqual(["no_cell"]);
+    expect(statuses("Revenue increased by $12.39B in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Gross margin increased by 12.1% in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Q4 FY2025 revenue was $12.39B.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was 12.39 billion euros.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was $12.39B [10-K 0000000000-26-000001, Item 1].")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue grew 28.5% compared with FY2023.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue grew 28.5% from FY2024.")).toEqual(["same"]);
   });
   it("handles negation, 'negative', mixed directions, base years and shared amounts", () => {
     const lazr = snap("LAZR"), anet = snap("ANET");
-    expect(statuses("Revenue recorded an increase of $12.39B in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Gross margin was 12.1% higher in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("Revenue was $12.39B in FY2025 versus FY2024 revenue of $12.39B.")).toEqual(["verified", "wrong"]);
-    expect(statuses("FY2025 revenue grew 28.6% versus the FY2023 level.", anet)).toEqual(["unsupported"]);
-    expect(statuses("Gross margin was negative 12.1% in FY2025.")).toEqual(["wrong"]);
-    expect(statuses("Gross margin was negative 118.5% in FY2025.", lazr)).toEqual(["verified"]);
-    expect(statuses("Revenue fell 28.5% despite higher inventory in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was not above $12B.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was not above $13B.")).toEqual(["unsupported"]);
-    expect(statuses("Gross profit and operating income were both $1.04B in FY2025.")).toEqual(["unsupported"]);
-    expect(statuses("FY2025 revenue was between $12B and $13B.")).toEqual(["unsupported", "unsupported"]);
+    expect(statuses("Revenue recorded an increase of $12.39B in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Gross margin was 12.1% higher in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("Revenue was $12.39B in FY2025 versus FY2024 revenue of $12.39B.")).toEqual(["same", "different"]);
+    expect(statuses("FY2025 revenue grew 28.6% versus the FY2023 level.", anet)).toEqual(["no_cell"]);
+    expect(statuses("Gross margin was negative 12.1% in FY2025.")).toEqual(["different"]);
+    expect(statuses("Gross margin was negative 118.5% in FY2025.", lazr)).toEqual(["same"]);
+    expect(statuses("Revenue fell 28.5% despite higher inventory in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was not above $12B.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was not above $13B.")).toEqual(["no_cell"]);
+    expect(statuses("Gross profit and operating income were both $1.04B in FY2025.")).toEqual(["no_cell"]);
+    expect(statuses("FY2025 revenue was between $12B and $13B.")).toEqual(["no_cell", "no_cell"]);
   });
   it("leaves counts and unnamed percentages unchecked, never passed", () => {
-    expect(statuses("Celestica has 26,000 employees and grew a lot, about 40%.")).toEqual(["unsupported", "unsupported"]);
+    expect(statuses("Celestica has 26,000 employees and grew a lot, about 40%.")).toEqual(["no_cell", "no_cell"]);
   });
 });
 

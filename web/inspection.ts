@@ -38,14 +38,14 @@ export function inspect(company: Company, run: Run, topic: Topic, edited: boolea
   const label = topics[topic];
   const claim = run.report.figures.find(f => f.context.includes(`FY${year} ${label.toLowerCase()}:`));
   if (!source || brief.fiscalYear !== year || !claim || run.text.slice(claim.start, claim.end) !== claim.raw ||
-      verifyFigure(source).status !== "verified") return;
+      verifyFigure(source).status !== "same") return;
   const actual = truthOf(source)!;
   const text = edited ? `FY${year} ${label} was ${source.text}.` : claim.context;
-  const report = checkDraft(text, company);
-  const result = report.figures[0];
-  if (report.figures.length !== 1 || result.fiscalYear !== year || result.metric !== source.sources[0].metric ||
-      !result.comparison || result.raw !== (edited ? source.text : claim.raw)) return;
-  const match = result.comparison === "equal";
+  const {figures} = checkDraft(text,company);
+  const result = figures[0];
+  if (figures.length !== 1 || result.fiscalYear !== year || result.metric !== source.sources[0].metric ||
+      result.raw !== (edited ? source.text : claim.raw)) return;
+  const match = result.status === "same";
   const gap = claim.value - actual;
   const delta = topic === "rev_g" ? `${Math.abs(gap).toFixed(1)} points` :
     fmtMoney(Math.abs(gap)).replace(".0M", "M");
@@ -79,7 +79,7 @@ export function inspectLatest(company: Company, run: Run) {
       current.fiscalYear !== prior.fiscalYear + 1 || run.latestYearQuoted !== prior.fiscalYear ||
       !omission.startsWith("FY" + current.fiscalYear) || claim.status !== "verified" ||
       run.text.slice(claim.start,claim.end) !== claim.raw ||
-      [previous,revenue,growth].some(f => verifyFigure(f).status !== "verified")) return;
+      [previous,revenue,growth].some(f => verifyFigure(f).status !== "same")) return;
   const revision = `FY${current.fiscalYear} revenue was ${revenue.text}.`;
   return {previous, revenue, growth, claim, omission, revision, filing: current.filing,
     previousYear: prior.fiscalYear, year: current.fiscalYear,

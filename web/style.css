@@ -34,7 +34,7 @@ small, .fine { color: var(--slate); font-size: 14px }
 .primary:hover, .ink:hover { background: #a5002d }
 .ink { background: var(--ink); min-height: 44px; padding-inline: 20px }
 header { border-bottom: 1px solid var(--edge) }
-.mast { height: 74px; width: min(1230px,90%) }
+.mast { height: 62px; width: min(1230px,90%) }
 .mast a { text-decoration: none; color: var(--ink) }
 .brand { gap: 5px; font-weight: 720; font-size: 22px; letter-spacing: -.04em; line-height: 1.15 }
 .brand span { font-weight: 430 }
@@ -46,17 +46,17 @@ nav span { margin-left: 6px; font-size: 19px }
 /* The inspection line */
 .hero { --signal: var(--red); text-align: center; background: linear-gradient(#fff, #f0f7fc 50%,#d5e3ee 88%) }
 .hero.match { --signal: var(--green) }
-.intro { position: relative; padding: 42px 20px 0; z-index: 1 }
+.intro { position: relative; padding: 22px 20px 0; z-index: 1 }
 h1 { font-size: clamp(43px,4.45vw,76px); letter-spacing: -.05em; font-weight: 670; margin-inline: auto }
 h1 span { color: var(--signal); white-space: nowrap }
-#prompt { font-size: 19px; color: var(--slate); margin: 16px auto 26px }
+#prompt { font-size: 19px; color: var(--slate); margin: 10px auto 17px }
 .switch { background: white; display: inline-flex; padding: 4px; border-radius: 9px; box-shadow: 0 3px 12px #3047560b; border: 1px solid #c7d5e1 }
 .switch button { border-radius: 6px; color: #46586b; padding: 10px 23px; line-height: 1.4 }
 .switch [aria-pressed=false]:hover { background: var(--ice) }
 .switch [aria-pressed=true] { background: var(--ink); color: white }
 .floor { position: relative; overflow: hidden; margin-top: -8px }
-#line { position: relative; left: 50%; transform: translateX(-50%); width: clamp(1040px,100%,1820px); color: var(--signal) }
-#line svg { width: 100%; display: block }
+#line { position: relative; left: 50%; transform: translateX(-50%); width: clamp(930px,69%,1200px); color: var(--signal) }
+#line svg { width: 100%; display: block; overflow: visible }
 .paper-label { font-weight: 670; font-size: 26px; letter-spacing: -.03em }
 .paper-metric { font-weight: 510; font-size: 19px; fill: #52637a }
 .amount { font-size: 52px; font-weight: 710; letter-spacing: -.055em }
@@ -67,8 +67,8 @@ h1 span { color: var(--signal); white-space: nowrap }
 #folder-tab { position: absolute; top: -15px; left: 24px; font-size: 12px; letter-spacing: .1em; font-weight: 750; color: var(--slate) }
 #passage p { margin-block: 16px }
 #passage .text { margin-top: 10px }
-#review .verified b:before { content: "✓ "; font-size: 12px }
-#review .unsupported b:before { content: "? "; font-size: 14px }
+#review .same b:before { content: "✓ "; font-size: 12px }
+#review .no_cell b:before { content: "? "; font-size: 14px }
 .go { fill: #638d83 }
 .match .stop { fill: #bb6471 }
 .match .go { fill: #00ca8c }
@@ -92,7 +92,7 @@ h1 span { color: var(--signal); white-space: nowrap }
 .motion { position: absolute; bottom: 18%; right: 3%; display: grid; place-items: center; width: 44px; height: 44px; background: white; border-radius: 50%; box-shadow: 0 2px 8px #19283c38 }
 .motion svg { width: 20px }
 .motion:hover { color: var(--red) }
-.actions { justify-content: center; gap: 34px; background: white; padding: 28px 0 32px; border-bottom: 1px solid var(--edge) }
+.actions { justify-content: center; gap: 34px; background: white; padding: 15px 0 17px; border-bottom: 1px solid var(--edge) }
 
 /* The draft and company record share one account and year. */
 .workspace, .connect { background: #f2f6fa }
@@ -107,8 +107,8 @@ select { max-width: 222px; font-weight: 570; text-overflow: ellipsis }
 #ticker-status { margin: -8px 0 16px; color: var(--slate); font-size: 14px }
 #desk, .ledger, .factory, #sample { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px }
 #desk { background: white; border: 1px solid var(--edge); box-shadow: 0 6px 22px #1b365508; gap: 0; border-radius: 12px }
-.editor, .results { padding: 26px 30px; min-width: 0 }
-.toolbar { margin-bottom: 18px; min-height: 28px; font-weight: 630 }
+.editor, .results { padding: 18px 24px; min-width: 0 }
+.toolbar { margin-bottom: 10px; min-height: 28px; font-weight: 630 }
 .toolbar .text, .beneath, .toolbar .fine { font-size: 14px }
 .toolbar .fine { font-weight: 450 }
 .editor { border-right: 1px solid var(--edge) }
@@ -119,17 +119,17 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 .samples button, .picks button, #names button, #marks button { padding: 8px 13px; border-radius: 5px; background: white; border: 1px solid var(--edge) }
 .samples [aria-pressed=true], .picks [aria-pressed=true], #names [aria-pressed=true] { color: white; background: var(--ink); border-color: var(--ink) }
 .samples button:hover, #names button:hover, .picks button:hover { border-color: var(--ink) }
-.verified { color: var(--green) }
-.wrong { color: #bf0035 }
-.unsupported, .unverified { color: #785308 }
+.same, .matched { color: var(--green) }
+.wrong, .different { color: #bf0035 }
+.unsupported, .no_cell { color: var(--slate) }
 .counts strong { color: var(--ink); overflow-wrap: anywhere }
 .counts { gap: 12px; font-weight: 650; padding-bottom: 10px }
 #review ul { list-style: none; padding: 0; overflow: auto; max-height: 362px }
 #review li button { color: var(--ink); display: flex; width: 100%; align-items: center; text-align: left; gap: 14px; font-size: 14px; border-top: 1px solid var(--edge); padding: 10px 5px }
 #review b { font-size: 16px; min-width: 95px; max-width: 42%; overflow-wrap: anywhere }
-#review .wrong b { color: var(--red) }
-#review .verified b { color: var(--green) }
-#review .unsupported b { color: #785308 }
+#review .different b { color: var(--red) }
+#review .same b { color: var(--green) }
+#review .no_cell b { color: var(--slate) }
 #review span { font-weight: 520; overflow-wrap: anywhere }
 #review li button:hover { background: var(--ice) }
 .beneath { margin-top: 20px }
@@ -238,18 +238,20 @@ dialog p { margin-block: 14px }
 @media (max-width: 620px) {
   .brand { display: grid; grid-template-columns: auto auto; gap: 0; font-size: 17px }
   .brand img { grid-row: span 2; width: 32px }
-  .mast { gap: 8px; height: 68px }
+  .mast { gap: 8px; height: 55px }
   .mast nav { font-size: 14px }
-  .intro { padding: 38px 14px 0 }
+  .intro { padding: 16px 14px 0 }
   .kicker { font-size: 11px; letter-spacing: .08em }
   h1 { font-size: clamp(34px,9.5vw,46px) }
-  #prompt { font-size: 16px; margin: 14px auto 21px; max-width: 32ch }
+  #prompt { font-size: 16px; margin: 8px auto 14px; max-width: 32ch }
   .switch button { font-size: 14px; padding: 10px 10px }
-  #line { width: 197vw }
-  .floor { margin-top: 20px }
+  #line { width: 177vw }
+  .paper-metric { font-size: 24px }
+  .paper-label { font-size: 29px }
+  .floor { margin-top: 5px }
   .robot { transform: translateX(58px) }
   .motion { bottom: auto; top: 5px; right: 5%; height: 38px; width: 38px }
-  .actions { font-size: 14px; gap: 19px; padding: 24px 0 }
+  .actions { font-size: 14px; gap: 19px; padding: 12px 0 }
   .primary { padding: 0 15px; min-height: 46px }
   #ticker-form { display: grid; grid-template-columns: 1fr auto }
   select { grid-column: span 2; max-width: 100%; width: 100% }
@@ -296,10 +298,26 @@ dialog p { margin-block: 14px }
 .stale .stop { fill: #ef951a }
 #topics { display: flex; width: fit-content; margin: 8px auto 0 }
 #topics button { font-size: 14px; padding: 7px 14px }
-#basis { margin: -10px 0 20px }
-#contract { margin: -6px 0 14px }
-.caution { padding: 12px; border-radius: 6px; background: #fff3d8; color: #704404; font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere }
-#review .unsupported span { color: #704404 }
+
+#contract { margin-top: 12px }
+.workspace { padding-top: 20px }
+.workspace .split { margin-bottom: 15px }
+#ticker-status { margin-bottom: 12px }
+#basis { margin: 10px 0 }
+#review .different b:before { content: "× " }
+#review .no_cell span { color: var(--slate) }
+.writing { position: relative; background: white }
+#draft-text, #highlights { padding: 12px 14px; white-space: pre-wrap; overflow-wrap: break-word; font: inherit; line-height: 1.6 }
+#draft-text { position: relative; background: transparent; min-height: 198px }
+#highlights { position: absolute; inset: 1px auto 1px 1px; overflow: hidden; pointer-events: none; color: transparent }
+#highlights mark { color: transparent; border-radius: 3px; animation: none }
+#highlights .same { background: #d6f5e9; box-shadow: inset 0 -2px var(--green) }
+#highlights .different { background: #ffe0e7; box-shadow: inset 0 -2px var(--red) }
+#highlights .no_cell { background: #e4eaf1; box-shadow: inset 0 -2px var(--slate) }
+.hero.mention { --signal: #365c89 }
+.mention .strike { display: none }
+.mention .stop { fill: var(--signal) }
+.mention .amount { font-size: 42px }
 #luminar-note { font-size: 15px; color: var(--slate) }
 #luminar-note blockquote, #luminar-note p { margin: 12px 0 }
 #luminar-note blockquote { font-size: 17px }
@@ -308,6 +326,13 @@ dialog p { margin-block: 14px }
 #response ul { padding: 0; list-style: none; max-height: 300px; overflow: auto; font-size: 14px; overflow-wrap: anywhere; margin-top: 8px }
 #response li { padding: 9px 0; border-bottom: 1px solid var(--edge) }
 @media (max-width: 620px) {
+  .workspace { padding-top: 18px }
+  .workspace .split { gap: 11px }
+  #ticker-form { grid-template-columns: minmax(0,1fr) 90px auto; gap: 5px }
+  select { grid-column: auto; padding-inline: 6px; min-width: 0 }
+  #ticker-input, #ticker-form button { padding-inline: 7px }
+  #account { font-size: 15px }
+  #draft-text { min-height: 225px }
   #topics button { padding: 7px; font-size: 13px }
   #claims button { padding-inline: 13px }
   .actions { gap: 14px; flex-wrap: wrap }

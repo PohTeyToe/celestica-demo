@@ -28,7 +28,7 @@ async function call(name: string, args: Record<string,string>) {
   return JSON.parse(result.content[0].text);
 }
 
-it("uses the same Mercury mapping on CIK and ticker requests, and rejects a zero via MCP", async () => {
+it("uses the same Mercury mapping on CIK and ticker requests, and compares zero as different via MCP", async () => {
   const c: LiveCompany = snapshot("MRCY").company;
   const revenues = c.facts.filter(f => f.metric === "revenue");
   const usd = revenues.map(f => ({
@@ -52,15 +52,15 @@ it("uses the same Mercury mapping on CIK and ticker requests, and rejects a zero
     expect(page.segmentNote).toBe("our pick");
     expect(live.celesticaSegment).toBe(page.segment.label+" · "+page.segmentNote);
     const result = await call("check_draft", {ticker:"MRCY",text:"FY2025 revenue was $0B. FY2025 revenue was $0.9B."});
-    expect(result.summary).toEqual({numbers:2,verified:1,wrong:0,unsupported:1});
-    expect(result.numbers.map((n: {status:string})=>n.status)).toEqual(["unsupported","verified"]);
+    expect(result.summary).toEqual({figures:2,same:1,different:1,no_cell:0});
+    expect(result.numbers.map((n: {status:string})=>n.status)).toEqual(["different","same"]);
     const draft = "FY2025 revenue was $912.0M\r\nEUR.";
     const mixed = "FY2025 revenue was $912.0M.\n\nResMed:\nFY2025 revenue was $912.0M.";
     const wrapped = await call("check_draft", { ticker: "MRCY", text: draft });
-    expect(wrapped.summary).toEqual({ numbers: 1, verified: 0, wrong: 0, unsupported: 1 });
+    expect(wrapped.summary).toEqual({ figures: 1, same: 0, different: 0, no_cell: 1 });
     const scoped = await call("check_draft", { ticker: "MRCY", text: mixed });
-    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["unsupported", "unsupported"]);
-    expect(scoped.warning).toContain("ResMed");
+    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "same"]);
+    expect(scoped.numbers[1].description).toContain("Mercury Systems · FY2025 Revenue");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

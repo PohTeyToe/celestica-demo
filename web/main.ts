@@ -1,7 +1,7 @@
 import "@fontsource-variable/archivo/standard.css";
 import "./style.css";
 import { buildBrief, cell, draftEmail, fmtMoney, verifyFigure, type Brief, type FigureSpec } from "../src/brief.ts";
-import { checkDraft, comparisonText, MAX_DRAFT, warningText } from "../src/draft-check.ts";
+import { checkDraft, MAX_DRAFT, summaryText } from "../src/draft-check.ts";
 import { TICKER_RE, type LiveCompany, type Mention } from "../src/edgar.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import { $, esc, link, openDetail, read, receipt } from "./ui.ts";
@@ -48,7 +48,7 @@ function display(c: LiveCompany, saved?: Scan) {
   account.value = c.ticker;
   $("market").textContent = `${c.segment.label} · ${c.segmentNote}`;
   $("account-name").textContent = c.name;
-  $("checking").textContent = `Filing check`;
+
   send.textContent = `Run check_draft · ${c.ticker}`;
   history.replaceState(null, "", `?t=${encodeURIComponent(c.ticker)}${location.hash}`);
   if (!unchanged) renderYear(c, same ? brief.fiscalYear : undefined);
@@ -133,24 +133,35 @@ function check() {
   if (!company) return;
   const fy = brief.fiscalYear;
   $("fresh").textContent = `Mock FY${fy}`;
+  $("excerpt").textContent = company.ticker === "CLS" ? "Sample email" : "Brief above";
   $("excerpt").hidden = !excerpts.has(company.ticker);
   $("custom").hidden = !customDrafts.has(company.cik);
   for (const id of ["excerpt", "fresh", "stale", "custom"]) $(id).setAttribute("aria-pressed", String(mode === id));
   $("draft-note").textContent = mode === "stale"
     ? `Mock mix-up · FY${fy-1} figures under an FY${fy} label.`
-    : "Tap to highlight.";
-  const { summary, figures, warning } = checkDraft(draft.value,company);
-  $("review").innerHTML = figures.length ? `
-    <div class="counts"><strong>${esc(company.name)}</strong>${summary.verified || summary.wrong ?
-      `<span class="verified">${summary.verified} equal</span><span class="wrong">${summary.wrong} different</span>` : ""}
-      ${summary.unsupported ? `<span class="unsupported">${summary.unsupported} to review</span>` : ""}</div>
-    ${warning ? `<p class="caution">${esc(warningText(warning))}</p>` : ""}
-    <ul>${figures.map(f => `<li><button class="${f.status}" data-start="${f.start}" data-end="${f.end}">
-      <b>${esc(f.raw)}</b><span>${esc(comparisonText(f))}
-      ${!warning && f.cell && f.status === "unsupported" ? esc(" " + f.note) : ""}</span></button></li>`).join("")}</ul>`
-    : "<p>No amounts or percentages to compare yet.</p>";
+    : "Tap a result to select the number.";
+  const { summary, figures } = checkDraft(draft.value,company);
+  $("checking").textContent = (summary.same + summary.different) + " compared";
+  $("review").innerHTML = `
+    <div class="counts">${summaryText(summary)}</div>
+    <ul>${figures.map((f,i) => `<li><button class="${f.status}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
+      <b>${esc(f.raw)}</b><span>${esc(f.description)}</span></button></li>`).join("")}</ul>`;
+  let at = 0;
+  let html = "";
+  for (const f of figures) {
+    html += esc(draft.value.slice(at,f.start)) + `<mark class="${f.status}">${esc(f.raw)}</mark>`;
+    at = f.end;
+  }
+  $("highlights").innerHTML = html + esc(draft.value.slice(at)) + "\n";
+  syncHighlights();
 }
 
+function syncHighlights() {
+  const layer = $("highlights");
+  layer.style.width = draft.clientWidth + "px";
+  layer.scrollTop = draft.scrollTop;
+  layer.scrollLeft = draft.scrollLeft;
+}
 // Start with an actual Celestica mention. Keep the live account available without replacing a draft.
 async function suppliers(active: LiveCompany, error?: string) {
   const request = ++supplierId;
@@ -231,14 +242,8 @@ async function runTool() {
       response.textContent = reply || msg.error?.message || "No response.";
       return;
     }
-    const { summary, warning, numbers } = JSON.parse(reply);
-    const counts = [
-      summary.verified && summary.verified + " equal",
-      summary.wrong && summary.wrong + " different",
-      summary.unsupported && summary.unsupported + " to review",
-    ].filter(Boolean).join(", ");
-    response.innerHTML = `<p>${esc(company.name)} · ${counts || "No figures to compare"}</p>
-      ${warning ? `<p class="caution">${esc(warning)}</p>` : ""}
+    const { summary, numbers } = JSON.parse(reply);
+    response.innerHTML = `<p>${summary.same + summary.different} compared · ${summaryText(summary)}</p>
       <ul>${numbers.map((n: {written: string; description: string; status: string}) =>
         `<li class="${esc(n.status)}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
       <details><summary>Full response</summary><pre></pre></details>`;
@@ -250,17 +255,13 @@ async function runTool() {
 
 function start() {
   replay((ticker, text, activate) => {
-    excerpts.set(ticker, text);
+    if (text) excerpts.set(ticker, text);
     if (activate && company?.ticker !== ticker) {
       load(ticker);
     } else if (company?.ticker === ticker) {
       if (mode === "excerpt") draft.value = text;
       check();
     }
-  }, () => {
-    picked = "LAZR";
-    if (company) suppliers(company);
-    $("makers").scrollIntoView();
   }).catch(() => {
     $("headline").textContent = "Couldn't read the December drafts.";
     $("trial-board").textContent = "Try reloading the page.";
@@ -277,6 +278,8 @@ function start() {
     if (selected && company) renderYear(company, Number(selected.dataset.year));
   };
   year.oninput = () => company && renderYear(company, brief.years[Number(year.value)]);
+  draft.onscroll = syncHighlights;
+  new ResizeObserver(syncHighlights).observe(draft);
   draft.oninput = () => {
     mode = "custom";
     if (company) customDrafts.set(company.cik, draft.value);
@@ -297,19 +300,24 @@ function start() {
   $("review").onclick = e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
     if (!b) return;
+    const start = Number(b.dataset.start);
     draft.focus();
-    draft.setSelectionRange(Number(b.dataset.start), Number(b.dataset.end));
+    draft.setSelectionRange(start, Number(b.dataset.end));
+    const mark = $("highlights").querySelectorAll("mark")[Number(b.dataset.index)];
+    draft.scrollTop = mark.offsetTop - draft.clientHeight / 2;
+    syncHighlights();
   };
   $("rules").onclick = () => openDetail("How it works", `
     <p>Try “FY2025 revenue was $12.39B.” with Celestica selected.</p>
     <p>Figures come from original annual filings as filed. Amendments and later restatements are excluded.</p>
-    <p>I compare with the selected company’s USD figures, rounded or truncated to the precision you wrote. Margins need percentages. Without a year I use the draft’s sole fiscal year or the latest on file.</p>
-    <p>A warning anywhere turns every figure amber. Review the quoted words, including estimates and bounds. I can miss unusual wording or names.</p>
+    <p>Include the fiscal year and a measure such as revenue, gross margin, net income or inventory. Use dollars for amounts and percentages for ratios. I round or truncate to the digits you give.</p>
+    <p>In lists like “FY2025 revenue: about $12B” or “FY2025 revenue: ~$12B”, I compare the printed number alone.</p>
+    <p>Extra words like "deferred" in "deferred revenue" or "per share" can leave a number without a cell. A heading or separate sentence has no effect.</p>
     <p>Editing stays in this tab. Only Run check_draft sends your text to the server.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>
-    ${["Check each difference against its source.","Read every amber result and review estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}
-    ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/outputs/SOP.md", "Seller checklist")}`);
+    ${["Check each difference against its source.","Look up figures with no cell and review estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}
+    ${link("https://github.com/PohTeyToe/celestica-demo/blob/astra-next/outputs/SOP.md", "Seller checklist")}`);
   $("agent").onclick = () => {
     $("tools").hidden = !$("tools").hidden;
     $("agent").setAttribute("aria-expanded",String(!$("tools").hidden));

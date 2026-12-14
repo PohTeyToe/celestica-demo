@@ -12,7 +12,7 @@ export type FigureSpec = {
   formula: "value" | "change" | "share";
 };
 
-export type Verdict = { status: "verified" | "wrong" | "unverified"; truth?: number; parsed?: number; note: string };
+export type Verdict = { status: "same" | "different" | "no_cell"; truth?: number; parsed?: number; note: string };
 
 export type Row = { metric: Metric; label: string; main?: FigureSpec; mainNote?: string; side?: FigureSpec; sideLabel?: string };
 
@@ -46,14 +46,14 @@ export function truthOf(f: FigureSpec): number | undefined {
 /** Parse the printed figure back and match it, at the precision printed, against its own cells. */
 export function verifyFigure(f: FigureSpec): Verdict {
   const truth = truthOf(f);
-  if (truth === undefined) return { status: "unverified", note: "no filing cell behind it" };
+  if (truth === undefined) return { status: "no_cell", note: "no filing cell behind it" };
   const nums = extractNumbers(f.text);
-  if (nums.length !== 1) return { status: "unverified", truth, note: "could not read the printed number" };
+  if (nums.length !== 1) return { status: "no_cell", truth, note: "could not read the printed number" };
   const n = nums[0];
-  if (n.value === 0 && truth !== 0) return { status: "unverified", truth, parsed: n.value, note: "display precision erased a nonzero value" };
+  if (n.value === 0 && truth !== 0) return { status: "no_cell", truth, parsed: n.value, note: "display precision erased a nonzero value" };
   const kindOk = f.kind === "money" ? n.kind === "money" : n.kind === "percent";
   const ok = kindOk && matchesAtPrecision(n.value, truth, n.decimals, n.explicitSign);
-  return ok ? { status: "verified", truth, parsed: n.value, note: "matches its cell" } : { status: "wrong", truth, parsed: n.value, note: "does not match its cell" };
+  return ok ? { status: "same", truth, parsed: n.value, note: "matches its cell" } : { status: "different", truth, parsed: n.value, note: "does not match its cell" };
 }
 
 function money(id: string, label: string, f: Fact | undefined): FigureSpec | undefined {

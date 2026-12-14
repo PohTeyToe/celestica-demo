@@ -4,7 +4,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { buildBrief, verifyFigure, type FigureSpec } from "../src/brief.ts";
-import { checkDraft, comparisonText, MAX_DRAFT, warningText } from "../src/draft-check.ts";
+import { checkDraft, MAX_DRAFT } from "../src/draft-check.ts";
 import { conceptUrl, type LiveCompany } from "../src/edgar.ts";
 import { loadCompany, loadMentions } from "./_load.ts";
 
@@ -50,19 +50,15 @@ export function buildMcpServer(): McpServer {
   });
 
   server.registerTool("check_draft", {
-    description: "Compare figures at their printed precision with named original annual USD cells, as filed, excluding amendments and later restatements. Verified means numerically equal, wrong means different, unsupported means review. A warning puts the entire draft in review. Does not judge the prose.",
-    inputSchema: z.object({ ticker, text: z.string().min(1).max(MAX_DRAFT) }),
+    description: "Compare numbers with named annual USD filing cells as filed, excluding amendments and later restatements. Give the fiscal year, metric and amount. Each number returns same, different or no_cell. Check the company, year and currency yourself.",
+    inputSchema: z.object({ ticker, text: z.string().max(MAX_DRAFT) }),
   }, async ({ ticker: t, text: draft }) => {
     try {
       const c = await loadCompany({ ticker: t });
-      const { figures, summary, warning } = checkDraft(draft, c);
+      const { figures, summary } = checkDraft(draft, c);
       return text({
-        company: c.name, ticker: c.ticker, warning: warning && warningText(warning),
-        summary: { numbers: summary.figures, verified: summary.verified, wrong: summary.wrong, unsupported: summary.unsupported },
-        numbers: figures.map(f => ({
-          written: f.raw, status: f.status, comparison: f.comparison, cell: f.cell, signedAs: f.signedAs,
-          description: comparisonText(f), note: f.note, sentence: f.context,
-        })),
+        company: c.name, ticker: c.ticker, summary,
+        numbers: figures.map(({raw, status, cell, description}) => ({written: raw, status, cell, description})),
       });
     } catch (e) { return fail(e); }
   });

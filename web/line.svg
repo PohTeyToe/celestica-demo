@@ -79,15 +79,17 @@
       <path d="M0 303h1440v50H0z" fill="#a4c1d6"/>
     </g>
   </defs>
+  <use href="#plant" x="-1440" mask="url(#haze)" opacity=".56"/>
+  <use href="#plant" x="1440" mask="url(#haze)" opacity=".56"/>
   <use href="#plant" mask="url(#haze)" opacity=".56"/>
-  <path d="M0 332h1440v8H0z" fill="#8da3bd"/>
+  <path d="M-1500 332h4440v8H-1500z" fill="#8da3bd"/>
   <g transform="translate(0 335)">
-    <rect width="1440" height="65" fill="url(#rollers)"/>
-    <rect y="52" width="1440" height="49" fill="url(#steel)"/>
-    <rect y="50" width="1440" height="9" fill="url(#chrome)"/>
-    <rect y="83" width="1440" height="5" fill="#132239"/>
-    <rect y="92" width="1440" height="9" fill="url(#chrome)"/>
-    <rect y="60" width="1440" height="22" fill="url(#bolts)"/>
+    <rect x="-1500" width="4440" height="65" fill="url(#rollers)"/>
+    <rect y="52" x="-1500" width="4440" height="49" fill="url(#steel)"/>
+    <rect y="50" x="-1500" width="4440" height="9" fill="url(#chrome)"/>
+    <rect y="83" x="-1500" width="4440" height="5" fill="#132239"/>
+    <rect y="92" x="-1500" width="4440" height="9" fill="url(#chrome)"/>
+    <rect y="60" x="-1500" width="4440" height="22" fill="url(#bolts)"/>
     <path d="M0 62h87v18H0zm1353 0h87v18h-87z" fill="url(#stripe)"/>
   </g>
   <g class="boxes">

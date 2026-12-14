@@ -1,10 +1,10 @@
 # Before you send an account brief
 
-One screen for sellers. The brief comes with a check report: every number is green (matches the filing), red (doesn't) or amber (nothing backs it).
+The editor compares each number with the filing cell named in its row. Green means the amounts match at the precision shown. Red means they differ. Grey means the editor found no cell.
 
-1. Open the brief with its check results. Fix or delete every red number before anything else. The report gives the filing value next to each miss.
-2. Look at the latest year quoted. If a newer 10-K is out, the brief is stale. Rerun it.
-3. Every figure you plan to say out loud needs a citation. Click one at random and confirm it lands on the right filing.
-4. Words like "about" and "roughly" don't make a wrong number safe. The check treats them as the number written.
-5. The check reads numbers, not words. A line like "operating income was modestly positive" gets no check, so read the prose yourself.
-6. Anything the filings don't cover, like who builds their products today, stays in "Check before the meeting" as a question, not a fact.
+1. Check the company, fiscal year and currency in each row. Read the filing before changing a red figure.
+2. Look up any number with no cell. Read estimates, bounds and per-unit amounts in context.
+3. Check whether a newer annual report is available. The editor uses original filings as filed and excludes amendments and later restatements.
+4. Open the source for every figure you plan to quote. Keep its citation with the brief.
+5. Read the words too. "Operating income was modestly positive" has no number to compare. Check whether the company made a profit or a loss.
+6. Turn uncertain supplier relationships into questions. A filing can name a manufacturer without saying who handles assembly today.

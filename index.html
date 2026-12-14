@@ -39,7 +39,7 @@
       </div>
       <div class="actions">
         <button class="primary" id="fix" disabled>Fix the draft</button>
-        <button class="text" id="source" disabled>See the evidence <span aria-hidden="true">↗</span></button>
+        <button class="text" id="source" disabled><span id="source-label">See the evidence</span> <span aria-hidden="true">↗</span></button>
       </div>
     </section>
 
@@ -58,15 +58,16 @@
           </form>
         </div>
         <p id="ticker-status" role="status"></p>
-        <p class="fine" id="basis">Original annual filings as filed. Amendments and later restatements are excluded.</p>
         <div id="desk">
           <article class="editor">
             <div class="toolbar">
               <label for="draft-text">Your draft</label>
               <button class="text" id="clear">Clear</button>
             </div>
-            <p class="fine" id="contract">I compare figures with the filing cells shown, without judging the rest of the sentence.</p>
-            <textarea aria-describedby="contract" id="draft-text" rows="5" spellcheck="false" placeholder="Paste your email or write a line about revenue, margin or inventory."></textarea>
+            <div class="writing">
+              <div id="highlights" aria-hidden="true"></div>
+              <textarea aria-describedby="contract" id="draft-text" rows="5" spellcheck="false" placeholder="Paste your email or write a line about revenue, margin or inventory."></textarea>
+            </div>
             <div class="samples">
               <button id="excerpt" hidden>Brief above</button>
               <button id="fresh">Mock email</button>
@@ -77,8 +78,10 @@
           <article class="results">
             <div class="toolbar"><h3 id="checking">Filing check</h3><button class="text" id="rules">How it works</button></div>
             <div id="review" aria-live="polite"></div>
+            <p class="fine" id="contract">I compare each number with the cell named in its row. Check that the company, year and currency match what your draft means.</p>
           </article>
         </div>
+        <p class="fine" id="basis">Original annual filings as filed. Amendments and later restatements are excluded.</p>
         <div class="beneath">
           <p class="fine" id="draft-note"></p>
           <button class="text" id="sop">Before you send <span aria-hidden="true">↗</span></button>

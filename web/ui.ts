@@ -31,7 +31,7 @@ export function openDetail(title: string, body: string) {
 export function receipt(company: Company, f: FigureSpec) {
   const verdict = verifyFigure(f);
   const formula = f.formula === "value" ? "" : f.formula === "change" ? "Change from the previous year" : "Share of revenue";
-  const status = {verified: "Matches filing", wrong: "Mismatch", unverified: "Unverified"}[verdict.status];
+  const status = {same: "Same as filing", different: "Different", no_cell: "No cell"}[verdict.status];
   return `<p class="verdict ${verdict.status}">${esc(f.label)} · ${esc(f.text)} · ${status}</p>
     ${formula ? `<p class="fine">${formula} · ${truthOf(f)?.toFixed(3)}%</p>` : ""}
     ${f.sources.map(s => {

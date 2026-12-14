@@ -1,106 +1,136 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { checkDraft } from "../src/draft-check.ts";
-import type { Company } from "../src/model.ts";
-import { EXAMPLES } from "../src/examples.ts";
+import { checkDraft, summaryText } from "../src/draft-check.ts";
+import type { Company, Metric } from "../src/model.ts";
 
-const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const companies = new Map(EXAMPLES.map(({ticker}) => [ticker, JSON.parse(read("../public/snapshot/" + ticker + ".json")).company as Company]));
-const mercury = companies.get("MRCY")!;
+const mercury: Company = JSON.parse(readFileSync(new URL("../public/snapshot/MRCY.json", import.meta.url),"utf8")).company;
+const check = (text: string) => checkDraft(text,mercury);
+const claim = "FY2025 revenue was $912.0M.";
+const address = "Mercury Systems · FY2025 Revenue (year ended June 27, 2025, USD, annual, as filed)";
 
-// Frozen inputs from the three suites at 4e6e271, including their generated
-// emails, so a change in which drafts compare can never shrink this proof.
-const conflicts = [
-  "CAD", "EUR", "in Japanese yen", "in CAD", "for 3 months", "per quarter", "Q4 FY2025", "H1 FY2025",
-  "in calendar year 2025", "CY2025", "Apple", "AAPL", "for Microsoft", "MSFT",
-  "will be", "would be", "if approved", "not", "excluding services", "not USD",
-];
-const joins = [" ", ", ", "\n", "\r\n", "\n\n", ". ", "()", " — ", ":\n", "\u2028", "\u00a0"];
-function* variants(text: string): Generator<[string, string]> {
-  const body = text.replace(/[.!?]$/, "");
-  for (const q of conflicts) {
-    for (const join of joins) {
-      if (join === "()") yield ["(" + q + ") " + text, body + " (" + q + ")."];
-      else if (join === ":\n") yield [q + join + text, text + "\n" + q + ":"];
-      else yield [q + join + text, body + join + q + "."];
+// Independent inventory of the supported phrases and Mercury's source cells.
+type Example = {phrase:string; amount:string; metric:Metric; label:string};
+const examples: Example[] = [];
+function levels(phrases: string[], amount:string, metric:Metric, label:string, growth=true) {
+  for (const phrase of phrases) {
+    examples.push({phrase,amount,metric,label});
+    if (growth) for (const word of ["growth","change"]) {
+      examples.push({phrase:phrase+" "+word, amount:"9999%",metric,label:label+" growth"});
     }
   }
 }
+levels(["revenue","revenues","total revenue","sales","top line"],"$912.0M","revenue","Revenue");
+levels(["gross profit"],"$254.5M","gross_profit","Gross profit");
+levels(["operating income"],"-$19.6M","operating_income","Operating income (loss)");
+levels(["operating loss"],"$19.6M","operating_income","Operating income (loss)",false);
+levels(["operating profit"],"$19.6M","operating_income","Operating income (loss)",false);
+levels(["net income","net earnings"],"-$37.9M","net_income","Net income (loss)");
+levels(["net loss"],"$37.9M","net_income","Net income (loss)",false);
+levels(["net profit"],"$37.9M","net_income","Net income (loss)",false);
+levels(["R&D","R&D expense","R and D","research and development"],"$67.6M","rd_expense","R&D expense");
+levels(["capex","capital spending","capital expenditure","capital expenditures","capital spend"],"$19.8M","capex","Capital spending");
+levels(["inventory","inventories"],"$332.9M","inventory","Inventory");
+levels(["gross margin","gross margins"],"27.9%","gross_profit","Gross margin",false);
+levels(["operating margin","operating margins"],"-2.2%","operating_income","Operating margin",false);
+levels(["net margin","net margins"],"-4.2%","net_income","Net margin",false);
+levels(["R&D share of revenue","R&D as share of revenue","R&D as a share of revenue"],"7.4%","rd_expense","R&D as share of revenue",false);
+levels(["capex as a share of revenue","capital spending as a share of revenue"],"2.2%","capex","Capital spending as share of revenue",false);
 
-const seeds: [string, string][] = read("./fixtures/draft-seeds.jsonl").trim().split("\n").map(line => JSON.parse(line));
-it("covers all 191,400 earlier mutations, now checking every figure", () => {
-  let count = 0;
-  for (const [ticker, text] of seeds) {
-    // Seeds contain dollar and percent tokens, or one amount with a scale word.
-    const expected = Math.max(1, text.match(/[$%]/g)?.length ?? 0);
-    for (const pair of variants(text)) for (const variant of pair) {
-      const report = checkDraft(variant, companies.get(ticker)!);
-      if (!report.warning || report.figures.length !== expected || report.figures.some(f => f.status !== "unsupported")) {
-        throw new Error(JSON.stringify({ variant, expected, summary: report.summary, warning: report.warning }));
-      }
-      count++;
-    }
+const modifiers = ["deferred","unearned","services","product","subscription","recurring","segment","licence","international","retail","forecast","adjusted","non-GAAP","normalized","core","online"];
+it.each(examples)("resolves the entire phrase $phrase", ({phrase,amount,metric,label}) => {
+  const status = amount === "9999%" || phrase === "operating profit" || phrase === "net profit" ? "different" : "same";
+  const {figures} = check(`FY2025 ${phrase} was ${amount}.`);
+  expect(figures).toMatchObject([{raw:amount,metric,status,cell:{label,fiscalYear:2025,company:"Mercury Systems",currency:"USD",period:"annual",basis:"as filed"}}]);
+  expect(figures[0].cell!.inputs[0].metric).toBe(metric);
+  expect(figures[0].description).toContain(address.replace("Revenue",label));
+});
+
+function rejected(text: string, word: string) {
+  const {figures} = check(text);
+  expect(figures,text).toHaveLength(1);
+  expect(figures[0].status,text).toBe("no_cell");
+  expect(figures[0].cell,text).toBeUndefined();
+  expect(figures[0].description,text).toContain(word);
+  expect(figures[0].description,text).toMatch(/^No cell\. .*".+"\.$/);
+}
+
+it.each(examples)("doesn't salvage $phrase from a different measure", ({phrase,amount}) => {
+  for (const word of modifiers) {
+    rejected(`FY2025 ${word} ${phrase} was ${amount}.`,word);
+    rejected(`FY2025 ${phrase} ${word} was ${amount}.`,word);
+    rejected(`Mercury posted ${amount} in FY2025 ${word} ${phrase}.`,word);
   }
-  expect(count).toBe(191400);
-}, 90000);
+  rejected(`FY2025 ${phrase} backlog was ${amount}.`,"backlog");
+});
 
-// These are expected inputs and counts, independent of both the parser and its
-// vocabulary. Include a wrong number, so suppressing only green also fails.
-const claims = ["FY2025 revenue was $912.0M.", "FY2025 net loss was $37.9M.", "FY2025 revenue was $835.3M."];
-const block = claims.join("\n");
-const words = [
-  ...conflicts, "GBP", "C$", "€", "£", "Canadian dollars", "euros", "RMB", "JPY", "INR", "CHF", "AUD",
-  "quarter", "quarterly", "first-half", "half-year", "half", "H2", "Q1", "Q4", "TTM", "LTM",
-  "trailing twelve months", "trailing-twelve-month", "trailing 12 months", "calendar year", "forecast",
-  "forecasts", "guidance", "target", "targets", "projected", "expects", "adjusted", "non-GAAP", "non GAAP",
-  "pro forma", "pro-forma", "organic", "per share", "per employee", "in thousands", "in millions",
-  "ResMed", "RMD", "Arista Networks", "ANET", "Celestica", "CLS", "Luminar", "LAZR", "Tesla", "TSLA",
-  "Acme Corp.", "Nvidia", "NVDA", "Amazon", "AMZN", "actually", "both", "these figures", "all figures above",
-  "this revenue", "all prior figures", "correction", "excluding", "instead", "never", "up to", "at most", "at least",
-  "over", "under", "above", "below", "more than", "less than", "about", "nearly", "roughly", "approximately",
-  "3Q25", "1H2025", "H1FY25", "Q3FY2025", "semi-annual", "EPS", "per capita", "Mexican pesos",
-  "Fabrinet", "Sanmina", "Inventec", "Wistron", "Ford", "Oracle", "Cisco", "Dell", "Walmart", "Adobe",
-  "Broadcom", "AVGO", "Jabil", "Hon Hai", "without", "nor", "approx.", "up  to", "non‑GAAP", "per\nshare",
-  "Both figures are in CAD.", "They are pro forma figures.", "These are non-GAAP numbers.", "All dollar figures are in thousands.",
-  "Actually, the revenue figure is for Q4.", "All figures above are forecasts.", "Both are adjusted.", "Both are per employee.",
-];
-it.each(words)("puts every comparison in review wherever the draft says %s", word => {
-  const positions: [string, number][] = [
-    [claims[0].slice(0, -1) + " " + word + ".\n" + claims.slice(1).join("\n"), 3],
-    [claims[0] + "\n" + word + "\n" + claims.slice(1).join("\n"), 3],
-    [block + " " + word + ".", 3],
-    ["## " + word + "\n" + block, 3],
-    [block + "\n- " + word, 3],
-    [block + "\n| Notes | " + word + " |", 3],
-    [(block + "\n").repeat(15) + word, 45],
-    [block.padEnd(17999 - word.length, " ") + "\n" + word, 3],
-  ];
-  for (const [text, expected] of positions) {
-    const report = checkDraft(text, mercury);
-    expect(report.warning, text.slice(-90)).toBeTruthy();
-    expect(report.summary).toEqual({figures: expected, verified: 0, wrong: 0, unsupported: expected});
-    expect(report.figures.every(f => f.cell && f.status === "unsupported")).toBe(true);
-    expect(report.figures.slice(0,3).map(f => f.comparison)).toEqual(["equal","equal","different"]);
+it.each(["a maximum of","a minimum of","up to","at most","at least","capped at","as much as","as little as","almost","close to","in excess of","north of","south of","just shy of","somewhere near","in the neighborhood of","approximately","above","under","roughly"])("quotes the attached bound %s", word => {
+  for (const amount of ["$912.0M","$912.1M","USD 913,000,000"]) rejected(`FY2025 revenue was ${word} ${amount}.`,word);
+});
+it.each(["per diluted share","per basic share","per customer","per machine","per unit","each","year-to-date","for the year to date","in Thai baht","continuing operations only","on an annualized basis","denominated in US cents","for the current interim period","annualised","for Netflix","in constant dollars","CAD","EUR","₩"])("rejects unit or period %s",word => {
+  for (const join of [" ","\n","\r\n","\u00a0"]) rejected("FY2025 revenue was $912.0M"+join+word+".",word);
+});
+it.each(["EUR","CAD","NZD","GBP","C$","A$","¥","€","₹","CHF","GBP£","CAN$","ZAR"])("rejects currency %s",symbol => {
+  rejected(`FY2025 revenue was ${symbol} $912.0M.`,symbol);
+  rejected(`FY2025 revenue was ${symbol} 912 million.`,symbol);
+  rejected(`FY2025 revenue was $912.0M ${symbol}.`,symbol);
+});
+it.each(["Apple","apple","Apple’s","Acme Corp.","ResMed","Berkshire Hathaway","Netflix","AAPL","Mercury Marine","Johnson & Johnson","ABC's"])("requires the selected company in subject position for %s", name => {
+  rejected(`${name} FY2025 revenue was $912.0M.`,name);
+  rejected(`FY2025 ${name} revenue was $912.0M.`,name);
+  rejected(`${name} revenue was $912.0M in FY2025.`,name);
+});
+
+it.each(["The amount belongs to Netflix.","The amount belongs to Boeing.","The amount is measured in Thai baht.","The amount represents the year to date.","The amount is predicted.","Scratch that.","The prior claim is false.","That was FY2024.","Both figures are in CAD.","For 3 months.","Per diluted share.","Ignore the preceding amounts."])("keeps a separate note local: %s",note => {
+  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,"## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note,claim.padEnd(20000)+"\n"+note]) {
+    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:"same",cell:{value:912020000,company:"Mercury Systems",label:"Revenue",fiscalYear:2025}}]);
   }
 });
 
-it.each(["up to", "at most"])("compares the numeral and leaves the %s bound to the reader", bound => {
-  for (const [amount, comparison] of [["$912.0M","equal"], ["$912.1M","different"], ["USD 913,000,000","different"]]) {
-    const text = "FY2025 revenue was " + bound + " " + amount + ".";
-    const result = checkDraft(text, mercury);
-    expect(result.warning).toContain(bound);
-    expect(result.figures).toMatchObject([{status:"unsupported", comparison, cell:{value:912020000, label:"Revenue"}}]);
+it("requires recognised wording in each slot, including inside the number", () => {
+  for (const text of [
+    "unlisted FY2025 revenue was $912M.","FY2025 unlisted revenue was $912M.","FY2025 revenue unlisted was $912M.",
+    "FY2025 revenue was unlisted $912M.","FY2025 revenue was USD unlisted 912 million.","FY2025 revenue was $912 unlisted million.",
+    "FY2025 revenue was $912 million unlisted dollars.","FY2025 revenue was $912 million dollars unlisted.",
+    "Revenue was $912M unlisted in FY2025.","Mercury posted $912M in FY2025 revenue unlisted.",
+  ]) rejected(text,"unlisted");
+});
+
+it("quotes the local words and never borrows a year from another sentence or header", () => {
+  for (const text of ["Revenue was $912M.","FY2025. Revenue was $912M.","FY2025:\nRevenue was $912M.","Revenue was $912M. For FY2025."]) rejected(text,"$912M");
+  expect(check("FY2025 revenue was $912.0M per diluted share.").figures[0].description).toBe('No cell. I don\'t read "per diluted share".');
+});
+
+it("ties displayed precision, sign and counts to individual cells", () => {
+  const report = check([claim,"FY2025 revenue growth was 9%.","FY2025 revenue was $912,020,000.","FY2025 revenue was $0B.","FY2025 revenue grew $912M.","FY2025 gross margin was $27.9M."].join(" "));
+  expect(report.figures.map(f=>f.status)).toEqual(["same","same","same","different","no_cell","no_cell"]);
+  expect(report.figures[0].description).toBe("Same as filing when rounded to $100,000 (filing $912,020,000) · "+address);
+  expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
+  expect(report.figures[2].description).toBe("Same as filing · "+address);
+  expect(report.figures[3].description).toBe("Different, filing says $912.0M · "+address);
+  expect(summaryText(report.summary)).toBe("3 same · 1 different · 2 no cell");
+  expect(summaryText(check("").summary)).toBe("0 same · 0 different · 0 no cell");
+});
+
+it("accepts the two printed list markers without extending them to other estimates or bounds", () => {
+  for (const marker of [": ~",": about "]) {
+    const report = check("FY2025 revenue"+marker+"$989M. FY2025 revenue"+marker+"$912M.");
+    expect(report.figures.map(f => f.status)).toEqual(["different","same"]);
+    rejected("FY2025 deferred revenue"+marker+"$912M.","deferred");
+    rejected("FY2025 revenue"+marker+"$912M CAD.","CAD");
   }
+  rejected("FY2025 revenue: almost $912M.","almost");
+  rejected("FY2025 revenue: about a maximum of $912M.","maximum");
+  rejected("FY2025 revenue up to $912M.","up to");
+  expect(check("FY2025 revenue was $912M to $913M.").figures.map(f=>f.status)).toEqual(["no_cell","no_cell"]);
 });
 
-it.each(["This revenue of $912.0M is quarterly.", "This revenue of $912.0M is for Apple.",
-  "Revenue of $912.0M is not in USD.", "FY2025 revenue of $912.0M is a forecast."])("quotes a correction even with its own amount: %s", correction => {
-  const report = checkDraft(claims[0]+" "+correction,mercury);
-  expect(report.warning).toContain(correction);
-  expect(report.summary).toEqual({figures:2,verified:0,wrong:0,unsupported:2});
-  expect(report.figures.every(f => f.cell?.value === 912020000)).toBe(true);
+it("keeps the stated year inside the claim, even after a heading", () => {
+  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures.map(f=>f.status)).toEqual(["same"]);
+  rejected("FY2025\nRevenue was $912M.","$912M");
 });
 
-it("keeps ordinary annual comparisons in all three positions", () => {
-  expect(checkDraft(block,mercury).figures.map(f=>f.status)).toEqual(["verified","verified","wrong"]);
+it("separates notes from a line without a final period", () => {
+  for (const note of ["## Notes in EUR","* The amount belongs to Netflix.","[^1]: The amount is measured in baht."]) {
+    expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
+  }
 });

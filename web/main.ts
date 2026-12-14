@@ -310,8 +310,9 @@ function start() {
   $("rules").onclick = () => openDetail("How it works", `
     <p>Try “FY2025 revenue was $12.39B.” with Celestica selected.</p>
     <p>Figures come from original annual filings as filed. Amendments and later restatements are excluded.</p>
-    <p>Include the fiscal year and a measure such as revenue, gross margin, net income or inventory. Use dollars for amounts and percentages for ratios. I round or truncate to the digits you give.</p>
-    <p>In lists like “FY2025 revenue: about $12B” or “FY2025 revenue: ~$12B”, I compare the printed number alone.</p>
+    <p>Give a measure such as revenue or gross margin. Without a year, I use the latest filed year and name it in the row. To compare two years, give both. “Last year” and quarters have no cell.</p>
+    <p>Put a personal greeting on its own line. In the same sentence, the greeting must name the selected company.</p>
+    <p>Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” and “~” all mean I compare at the precision you wrote. I round or truncate to those digits. Bounds like “almost” and “at least” have no cell.</p>
     <p>Extra words like "deferred" in "deferred revenue" or "per share" can leave a number without a cell. A heading or separate sentence has no effect.</p>
     <p>Editing stays in this tab. Only Run check_draft sends your text to the server.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `

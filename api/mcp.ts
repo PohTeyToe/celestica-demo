@@ -50,7 +50,7 @@ export function buildMcpServer(): McpServer {
   });
 
   server.registerTool("check_draft", {
-    description: "Compare numbers with named annual USD filing cells as filed, excluding amendments and later restatements. Give the fiscal year, metric and amount. Each number returns same, different or no_cell. Check the company, year and currency yourself.",
+    description: "Compare numbers with named annual USD filing cells as filed, excluding amendments and later restatements. Give the metric and amount. An omitted year uses the latest filed year. State both years for a comparison. Approximate amounts are compared at the written precision. Each number returns same, different or no_cell. Check the company, year and currency yourself.",
     inputSchema: z.object({ ticker, text: z.string().max(MAX_DRAFT) }),
   }, async ({ ticker: t, text: draft }) => {
     try {

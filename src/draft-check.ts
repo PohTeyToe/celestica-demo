@@ -1,7 +1,7 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
-import { addresses, type Reading } from "./draft-grammar.ts";
-import { derivedValues, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
+import { addresses, type Parse, type Reading } from "./draft-grammar.ts";
+import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export const MAX_DRAFT = 25_000;
 export type DraftStatus = "same" | "different" | "no_cell";
@@ -134,7 +134,8 @@ function precision(places: number, percent: boolean) {
 
 // Compare with the ordinary display precision first. Keep finer digits when
 // the draft supplied them, and explain rounding only for a coarser amount.
-function verdict(cell: FilingCell, value: number, places: number, same: boolean) {
+function verdict(cell: FilingCell, value: number, places: number, same: boolean, approximate = false) {
+  const precisionNote = approximate ? " at this precision" : "";
   const printed = parse(cell.display)!;
   const percent = cell.unit === "percent";
   const loss = !percent && cell.value < 0 && (cell.label === METRIC_LABELS.net_income || cell.label === METRIC_LABELS.operating_income);
@@ -144,27 +145,34 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean)
     : cell.value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
   if (!same) {
     const display = printed.value === value && places > printed.places ? exact() : cell.display;
-    return "Different, filing says "+amount(display);
+    return "Different"+precisionNote+", filing says "+amount(display);
   }
   if (places < printed.places && value !== cell.value) {
     const k = 10**places;
     const rounded = Math.round(Math.abs(cell.value)*k) === Math.round(Math.abs(value)*k);
-    return "Same as filing when "+(rounded ? "rounded" : "truncated")+" to "+precision(places,percent)+
+    return "Same as filing"+precisionNote+" when "+(rounded ? "rounded" : "truncated")+" to "+precision(places,percent)+
       " (filing "+amount(cell.display)+")";
   }
   const display = places > printed.places || printed.value !== value ? exact() : cell.display;
-  return "Same as filing ("+amount(display)+")";
+  return "Same as filing"+precisionNote+" ("+amount(display)+")";
 }
 
-function compare(token: Token, context: string, reading: Reading | {unknown:string}, company: Company, derived: Derived[]): DraftFigure {
+function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[]): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
   function none(words: string, message = "I don't read"): DraftFigure {
     return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'".'};
   }
-  if ("unknown" in reading) return none(reading.unknown);
-  const {metric,year,sign,ratio} = reading;
-  if (!year) return none(raw,"No fiscal year for");
+  if ("unknown" in reading) return none(reading.unknown,reading.message);
+  const {metric,sign,ratio,approximate} = reading;
+  const year = reading.year ?? latestYear(company) - (reading.prior ? 1 : 0);
+  let note = "";
+  if (!reading.year) {
+    note = reading.prior
+      ? "No year in the draft. Compared with FY"+year+", the year before the latest filing. "
+      : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
+  }
+  if (approximate) note += "About "+raw+". ";
   const {number} = token;
   if (!number || number.percent !== !!ratio) return none(raw,"No matching unit for");
   if (number.signed && sign && number.value !== 0 && Math.sign(number.value) !== sign) return none(raw,"Conflicting signs for");
@@ -189,7 +197,7 @@ function compare(token: Token, context: string, reading: Reading | {unknown:stri
   }
   const same = !directionNote && matchesAtPrecision(value,cell.value,places,true);
   return {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
-    description:verdict(cell,value,places,same)+directionNote+" · "+cellName(cell)};
+    description:note+verdict(cell,value,places,same,approximate)+directionNote+" · "+cellName(cell)};
 }
 
 // Break at sentences, list items, headings and paragraphs. Keep soft wraps in
@@ -197,7 +205,7 @@ function compare(token: Token, context: string, reading: Reading | {unknown:stri
 export function checkDraft(text: string, company: Company): DraftReport {
   const figures: DraftFigure[] = [];
   let derived: Derived[] | undefined;
-  const breaks = /(?<=:|\bfy\d{4})[ \t]*[\r\n]+|(?<!\binc|\bcorp|\bltd|\bs\.a|\bco)[.!?](?=\s|$)|(?:\r?\n){2,}|[\r\n\u2028\u2029]+(?=\s*(?:[-*•]\s|#+ |\[\^?\d+\]:|fy\s*\d{4}\s+\w|[^\n\r]{1,80}:[ \t]*[\r\n]))|$/gi;
+  const breaks = /(?<=:|\bfy\d{4})[ \t]*[\r\n]+|(?<!\bapprox|\bvs|\binc|\bcorp|\bltd|\bs\.a|\bco)[.!?](?=\s|$)|(?:\r?\n){2,}|[\r\n\u2028\u2029]+(?=\s*(?:[-*•]\s|#+ |\[\^?\d+\]:|fy\s*\d{4}\s+\w|[^\n\r]{1,80}:[ \t]*[\r\n]))|$/gi;
   let start = 0;
   for (const boundary of text.matchAll(breaks)) {
     const block = text.slice(start,boundary.index);

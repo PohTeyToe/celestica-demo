@@ -10,7 +10,7 @@ const mercury = snapshot("MRCY");
 const rows = (text:string) => checkDraft(text,mercury).figures;
 
 it("compares the amount and change separately in a sales email", () => {
-  const draft = "Hi Sam, I saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.";
+  const draft = "Hi Sam,\nI saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.";
   const result = rows(draft);
   expect(result).toMatchObject([
     {raw:"$989M",status:"different",cell:{label:"Revenue",value:912020000}},
@@ -72,7 +72,7 @@ it.each([
 ])("supports seller drafts for %s", (ticker,name,revenue,dir,rate,measure,income,lossResult) => {
   const c = snapshot(ticker);
   const drafts = [
-    `Hi Sam, I saw ${name}'s FY2025 revenue came in at ${revenue}, ${dir} ${rate} on the year. Congrats on the quarter.`,
+    `Hi Sam,\nI saw ${name}'s FY2025 revenue came in at ${revenue}, ${dir} ${rate} on the year. Congrats on the quarter.`,
     `According to your 10-K, FY2025 revenue was ${revenue}, ${dir} ${rate} from FY2024.`,
     `${name} reported FY2025 revenue of ${revenue} and ${measure} of ${income}.`,
   ];
@@ -88,16 +88,16 @@ it.each([
 it.each([
   "I doubt Mercury's FY2025 revenue hit $912M.",
   "I saw Netflix's FY2025 revenue reached $912M.",
-  "Hello Sam, I saw Mercury's FY2025 revenue will hit $912M.",
+  "Hello Sam,\nI saw Mercury's FY2025 revenue will hit $912M.",
   "I noticed that your Q4 FY2025 revenue was $912M.",
   "FY2025 revenue did not reach $912M.",
-  "FY2025 revenue was about $912M.",
+  "FY2025 revenue was almost $912M.",
   "FY2025 revenue was $912M, roughly up 9.2%.",
   "FY2025 revenue was $912M, up as much as 9.2%.",
   "FY2025 revenue was $912M, up 9.2% from FY2023.",
   "FY2025 revenue was $912M, up 9.2% in Q4.",
   "Mercury reported FY2025 revenue of $912M and a net loss per share of $37.9M.",
-  "Hi Sam, Mercury lost $37.9M CAD in FY2025.",
+  "Hi Sam,\nMercury lost $37.9M CAD in FY2025.",
   "Per your annual report, FY2025 revenue came in at EUR $912M.",
   "Your FY2025 net loss was almost $37.9M.",
   "Congrats on your FY2025 product revenue of $912M.",

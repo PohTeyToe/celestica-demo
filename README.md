@@ -9,7 +9,7 @@ An independent demo for people preparing a manufacturing sales call. The saved S
 - The sample email puts the older revenue under FY2025. **Use FY2025** updates the illustration and the sample. **See the evidence** shows both filings. Pause the scan or use reduced motion.
 - Choose **Mercury** for a different problem. The approximate FY2025 revenue in its draft was $989M, about $77M above the filed $912,020,000. Compare growth and net income too. **Luminar** puts a supplier question on the same two sheets. Open the notice and the draft to read both passages.
 - Pick a company or look up a US stock ticker. Paste an email. Select a result to highlight the number in your text. **My text** keeps your edits per company until you reload. **Before you send** opens a [seller checklist](outputs/SOP.md).
-- Choose a fiscal year on the chart. Open any figure for its SEC tag, accession and amount. The mock email follows the year you picked. Include a fiscal year in the draft.
+- Choose a fiscal year on the chart. Open any figure for its SEC tag, accession and amount. The mock email follows the year you picked. Name a fiscal year to use a specific filing.
 - Read the actual sentence about Celestica in Luminar's filing. Switch manufacturers or compare accounts before assuming a relationship is current.
 - Explore both sets of December drafts by company and figure. The [account CSV](public/account-table.csv) opens in Google Sheets. It contains the four historical accounts.
 - Run `check_draft` in Live tools. The page sends the current draft to its HTTP MCP endpoint and displays the result inline.
@@ -30,9 +30,11 @@ The brief keeps the source cells behind each figure. Open a figure for its filin
 - **Different.** Change the number to $9.65B. The row shows the FY2025 filing amount. Click it to select the number in your text.
 - **No cell.** Change "revenue" to "deferred revenue" or add "per customer" to the amount. The row quotes the words it cannot use. Dollars cannot stand in for a percentage.
 
-A comparison needs a complete metric phrase, a fiscal year or matching year end, and a supported amount. Directly linked figures can share a year within a sentence. An attached name must match the selected company, its ticker or a supported short form. The recorded lists use "revenue: about $9.65B" and "revenue: ~$989M". The editor compares those printed amounts alone. It skips bounds such as "up to" and "almost".
+Give a complete metric phrase and an amount. With no fiscal year or year end, the row names the latest filed year it used. Directly linked figures can share a year within a sentence. Give both years for “FY2025 revenue was $912.0M, compared with $835.3M in FY2024.” Each amount uses its own year. Relative periods and quarters have no cell.
 
-Try “Hi Sam, I saw Mercury’s FY2025 revenue came in at $912.0M, up 9.2% from FY2024.” with Mercury Systems selected. The editor checks the amount and change separately. It checks direction against the previous year and reads “lost $37.9M” as a loss. Unrecognized words in the same sentence leave its figures without a cell.
+Put a personal greeting on its own line. An inline greeting or attached name must match the selected company, its ticker or a supported short form. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
+
+Try “Hi Mercury, I saw that your FY2025 revenue came in at $912.0M, up 9.2% from FY2024.” with Mercury Systems selected. The editor checks the amount and change separately. It checks direction against the previous year and reads “lost $37.9M” as a loss. Unrecognized words in the same sentence leave its figures without a cell.
 
 The response uses `same`, `different` and `no_cell`. It includes a count of each, the written figures, the same descriptions as the editor and the underlying cells when available. A heading, a footnote or a separate sentence cannot change a result. Check that each row uses the company, year and currency you intended. Read the rest of the draft yourself.
 

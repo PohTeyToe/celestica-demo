@@ -146,7 +146,7 @@ describe("draft check", () => {
   it("binds each number to the year in its own clause", () => {
     expect(statuses("Revenue was $9.65B in FY2025 and $12.39B in FY2024.")).toEqual(["different", "different"]);
     expect(statuses("Revenue was $12.39B in FY2025 and $9.65B in FY2024.")).toEqual(["same", "same"]);
-    expect(statuses("Revenue was $9.65B.")).toEqual(["no_cell"]);
+    expect(statuses("Revenue was $9.65B.")).toEqual(["different"]);
   });
   it("reads direction from the words", () => {
     expect(statuses("Revenue grew 28.5% in FY2025.")).toEqual(["same"]);

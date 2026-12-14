@@ -78,7 +78,7 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
     $("top").classList.toggle("mention",c === luminar);
     $("source-label").textContent = c === luminar ? "Read the draft" : "See the evidence";
     $("topics").hidden = c !== mercury;
-    $("prompt").textContent = `One ${modelName(run.run.model)} draft, written from memory · ${shortDate(run.run.startedAt)}`;
+    $("prompt").textContent = `One ${modelName(run.run.model)} draft from memory · ${shortDate(run.run.startedAt)}`;
     $("paper-title").textContent = edited ? "Revised draft" : "Claude's draft";
     $("draft-label").textContent = left;
     $("actual-label").textContent = right;

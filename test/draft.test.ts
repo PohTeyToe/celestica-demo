@@ -143,7 +143,7 @@ suite("Dates, issuers, currencies and multiple claims", [
   ["In calendar 2025, revenue was $912M.", "U"],
   ["Revenue was $983.6M last year.", "U"],
   ["FY2025 revenue was $983.6M in FY2026.", "U"],
-  ["Revenue was $983.6M.", "U"],
+  ["Revenue was $983.6M.", "V"],
   ["AAPL FY2025 revenue was $912.0M.", "U"],
   ["Apple S.A. FY2025 revenue was $912.0M.", "U"],
   ["Apple Inc. FY2025 revenue was $912.0M.", "U"],

@@ -3,9 +3,9 @@
 import type { Company, Metric } from "./model.ts";
 
 type Measure = { metric: Metric; ratio?: string; sign?: 1 | -1 };
-export type Reading = Measure & { year?: number; end?: string; prior?: boolean; direction?: 1 | -1 };
-type Clause = { left: string; right: string };
-type Parse = Reading | { unknown: string };
+export type Reading = Measure & { year?: number; end?: string; approximate?: boolean; prior?: boolean; direction?: 1 | -1 };
+type Clause = { left: string; right: string; approximate: boolean; comparison?: string };
+export type Parse = Reading | { unknown: string; message?: string };
 
 const measures = new Map<string, Measure>();
 function list(phrases: string, metric: Metric, ratio?: string, sign?: 1 | -1) {
@@ -33,34 +33,36 @@ for (const [phrase, m] of [...measures]) {
 
 const phrases = [...measures.keys()].sort((a,b) => b.length - a.length);
 const year = /^(?:(?:in|for|at the end of) )?(?:fy *|fiscal (?:year )?)((?:19|20)\d\d)\b[,:]? */i;
-const greeting = /^\s*(?:hi|hello|dear)[ \t]+\p{L}+(?:[-’']\p{L}+)*(?:,\s*|[ \t]*\r?\n)/iu;
-const frame = /^(?:i saw|i noticed|i read that|congrats on|according to your 10-k,?|per your annual report,?|please discuss the) /i;
+const greeting = /^\s*(?:hi|hello|dear)[ \t]+([\p{L}\p{N}’'.&-]+(?:[ \t]+[\p{L}\p{N}’'.&-]+)*)[ \t]*(,?[ \t]*[\r\n\u2028\u2029]|,)/iu;
+const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|according to your 10-k,?|per your annual report,?|please discuss the) /i;
+const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
 const growthPeriod = /^(?:year over year|on the year|over the prior year)$/i;
 const rising = /^(?:rose|grew|increased|climbed|up|an increase of)\b/i;
 const direction = /^(?:(?:rose|grew|increased|climbed|fell|declined|decreased|dropped)(?: (by|to|from))?|up|down)$/i;
-// The recorded lists use two explicit estimate markers. Compare the printed
-// number only, never infer a range or a bound.
-const link = /^(?:: *(?:about|~)|was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
+const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
+
+function aliases(c: Company) {
+  const names = [c.legalName,c.name,c.ticker];
+  if (c.ticker === "MRCY") names.push("Mercury");
+  return names.map(name => name.toLowerCase());
+}
 
 function issuer(text: string, c: Company) {
   const pronoun = text.match(/^(?:you|your) /i);
   if (pronoun) return text.slice(pronoun[0].length);
-  const aliases = [c.legalName, c.name, c.ticker];
-  if (c.ticker === "MRCY") aliases.push("Mercury");
-  for (const name of aliases) {
-    const lower = name.toLowerCase();
+  for (const name of aliases(c)) {
     for (const ending of ["'s","’s","’","'",""]) {
-      if (!starts(text, lower + ending)) continue;
+      if (!starts(text, name + ending)) continue;
       const rest = text.slice(name.length + ending.length).trim();
       if (!rest || reporting.test(rest) || year.test(rest) || /^(?:lost$|an? )/i.test(rest) || phrases.some(p => starts(rest,p))) return rest;
     }
   }
 }
 
-function read({left, right}: Clause, company: Company, previous?: Reading): Parse {
+function read({left, right, comparison}: Clause, company: Company, previous?: Reading): Parse {
   let head = clean(left).replace(/^[-*•] +/,"");
   let tail = clean(right);
   let fiscalYear: number | undefined;
@@ -96,10 +98,15 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
       sign:previous.ratio ? undefined : previous.sign, direction:previous.prior ? previous.direction : undefined};
   }
 
-  // Reverse order: "Mercury posted $912M in FY2025 revenue."
-  if (!head && /^(?:in|of) /i.test(tail) && tail.match(year)?.[0] !== tail) {
-    head = fiscal(tail.slice(3));
-    tail = "";
+  // In "$912M in FY2025 revenue" and "a 27.9% gross margin in FY2025"
+  // only the complete metric and a fiscal year can follow the amount.
+  if ((!head || /^an?$/i.test(head)) && tail && tail.match(year)?.[0] !== tail) {
+    const noun = fiscal(tail.replace(/^(?:in|of) /i,""));
+    const phrase = phrases.find(p => starts(noun,p));
+    if (!phrase) return {unknown:noun};
+    tail = fiscal(noun.slice(phrase.length).trim());
+    if (tail) return {unknown:tail};
+    head = phrase;
   }
   const lost = /^lost$/i.test(head);
   const noun = head.replace(/^an? /i,"");
@@ -111,7 +118,7 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
   } else if (phrase) {
     measure = measures.get(phrase)!;
     head = noun.slice(phrase.length).trim().replace(/^, +/,"");
-  } else if (previous && (!head || link.test(head)) && (fiscalYear || year.test(tail))) {
+  } else if (previous && (!head || link.test(head)) && (comparison || fiscalYear || year.test(tail))) {
     measure = previous;
   } else {
     const unknown = head.replace(/ (?:was|were|is|of|totaled)$/i,"").replace(/:$/,"");
@@ -157,7 +164,7 @@ function read({left, right}: Clause, company: Company, previous?: Reading): Pars
     fiscalYear ??= company.facts.find(f => f.periodEnd === iso)?.fiscalYear;
     tail = "";
   }
-  r.year = fiscalYear ?? previous?.year;
+  r.year = fiscalYear ?? (comparison ? undefined : previous?.year);
   if (r.ratio?.endsWith("_growth")) return finishGrowth(r,tail);
   return tail ? {unknown:tail} : r;
 }
@@ -171,12 +178,28 @@ function finishGrowth(r: Reading, tail: string): Parse {
 // Only split *between* two figures, on an explicit coordinating join. An
 // unrecognised gap belongs to both neighbours. A heading never sets a year.
 export function addresses(parts: string[], company: Company, percents: (boolean | undefined)[]): Parse[] {
-  const clauses = parts.slice(1).map((right,i) => ({left:parts[i], right}));
-  clauses[0].left = clean(parts[0].replace(greeting,"")).replace(frame,"");
+  // Only this slot, immediately before each amount, can carry a marker.
+  // Parse the remaining words in full, including every connector.
+  const clauses: Clause[] = parts.slice(1).map((right,i) => {
+    const before = parts[i].trimEnd();
+    const marker = before.match(approximation);
+    return {left:before.slice(0,marker?.index).trimEnd(), right, approximate:!!marker};
+  });
+  const hello = parts[0].match(greeting);
+  // Only a salutation on its own line is independent of the subject.
+  if (hello && hello[2] === "," && !aliases(company).includes(clean(hello[1]).toLowerCase())) {
+    return clauses.map(() => ({unknown:hello[1]}));
+  }
+  clauses[0].left = clean(clauses[0].left.slice(hello?.[0].length ?? 0)).replace(frame,"");
   for (let i=1; i<clauses.length; i++) {
-    const gap = clean(parts[i]);
-    const join = gap.match(/^(.*?)(?:,?\s*\b(?:and|while|with|versus)(?: |$)|, |; | \(|^\()(.*)$/i);
-    if (join) {
+    const gap = clean(clauses[i].left);
+    const comparison = gap.match(/^(.*?)(?:,? |^)(compared with|compared to|versus|vs\.)(?: |$)(.*)$/i);
+    const join = gap.match(/^(.*?)(?:,?\s*\b(?:and|while|with)(?: |$)|, |; | \(|^\()(.*)$/i);
+    if (comparison) {
+      clauses[i-1].right = comparison[1];
+      clauses[i].comparison = comparison[2];
+      clauses[i].left = comparison[3];
+    } else if (join) {
       clauses[i-1].right = join[1];
       clauses[i].left = join[2];
       if (gap.includes("(")) clauses[i].right = clauses[i].right.replace(/^\s*\)/,"");
@@ -193,6 +216,13 @@ export function addresses(parts: string[], company: Company, percents: (boolean 
     // Unknown words leave the sentence outside this grammar. The next
     // sentence starts with its own subject, year and set of readings.
     if ("unknown" in result) return clauses.map(() => result);
+    result.approximate = clause.approximate;
+    // A comparison needs two stated years. Never borrow the first year
+    // or silently choose the latest filing for an omitted comparison base.
+    const join = clause.comparison;
+    if (join && (!prior?.year || !result.year || prior.year === result.year)) {
+      return clauses.map(() => ({unknown:join,message:"Give two different fiscal years for"}));
+    }
     // A move starting at a prior amount needs a destination to compare.
     if (result.prior && result.direction && (percents[i] !== false || !/^to$/i.test(clean(clauses[i+1]?.left ?? "")))) {
       return clauses.map(() => ({unknown:clause.left}));

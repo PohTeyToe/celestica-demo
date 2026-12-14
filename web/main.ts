@@ -47,7 +47,7 @@ function display(c: LiveCompany, saved?: Scan) {
   account.value = c.ticker;
   $("market").textContent = `${c.segment.label} · ${c.segmentNote}`;
   $("account-name").textContent = c.name;
-  $("checking").textContent = `${c.ticker} filing check`;
+  $("checking").textContent = `Filing check`;
   send.textContent = `Send ${c.ticker} draft to check_draft`;
   history.replaceState(null, "", `?t=${encodeURIComponent(c.ticker)}${location.hash}`);
   if (!unchanged) renderYear(c, same ? brief.fiscalYear : undefined);
@@ -71,16 +71,8 @@ async function load(raw: string) {
   try {
     const c = await read<LiveCompany>(`/api/company?${example ? "cik="+example.cik : "ticker="+encodeURIComponent(ticker)}`);
     if (id !== loadId) return;
-    if (example) {
-      c.ticker = example.ticker;
-      c.name = example.name;
-      if (example.segment) {
-        c.segment = example.segment;
-        c.segmentNote = "our pick";
-      }
-    }
     display(c);
-    status.textContent = `SEC EDGAR · ${c.legalName} · Retrieved ${new Date(c.fetchedAt).toLocaleString()}`;
+    status.textContent = `SEC EDGAR · ${c.ticker} · ${new Date(c.fetchedAt).toLocaleDateString()}`;
     if (!c.latest10K) return;
     const query = new URLSearchParams({ cik: String(c.cik), accession: c.latest10K.accession, doc: c.latest10K.documentUrl.split("/").at(-1)! });
     try {
@@ -145,10 +137,10 @@ function check() {
   for (const id of ["excerpt", "fresh", "stale", "custom"]) $(id).setAttribute("aria-pressed", String(mode === id));
   $("draft-note").textContent = mode === "stale"
     ? `Mock mix-up · FY${fy-1} figures under an FY${fy} label.`
-    : `Numbers only. Without a year, the check uses FY${brief.years.at(-1)}. Read the wording yourself.`;
+    : `Annual USD figures only. Missing years default to FY${brief.years.at(-1)}.`;
   const { summary, figures } = checkDraft(draft.value,company);
   $("review").innerHTML = figures.length ? `
-    <div class="counts"><span class="verified">${summary.verified} matched</span><span class="wrong">${summary.wrong} wrong</span><span class="unsupported">${summary.unsupported} unverified</span></div>
+    <div class="counts"><strong>${esc(company.name)}</strong><span class="verified">${summary.verified} matched</span><span class="wrong">${summary.wrong} wrong</span><span class="unsupported">${summary.unsupported} unverified</span></div>
     <ul>${figures.map(f => `<li><button class="${f.status}" data-start="${f.start}" data-end="${f.end}">
       <b>${esc(f.raw)}</b><span>${f.status === "wrong" ? "Filing · " : ""}${esc((f.matched ?? (f.status === "wrong" ? f.expected : null) ?? f.note).replace("Revenue change vs prior year","Revenue growth"))}</span></button></li>`).join("")}</ul>`
     : "<p>No amounts or percentages to check yet.</p>";
@@ -159,7 +151,7 @@ async function suppliers(active: LiveCompany, error?: string) {
   const request = ++supplierId;
   const choices = [active, ...EXAMPLES.filter(e => ["LAZR", "ANET", "ENPH", "CLS"].includes(e.ticker) && e.ticker !== active.ticker)];
   const selected = picked ?? active.ticker;
-  $("scan-note").textContent = `Look for ${MANUFACTURERS.length} contract manufacturers in a company’s annual filing. A name alone doesn't prove a partnership.`;
+  $("scan-note").textContent = `Scanning for ${MANUFACTURERS.length} manufacturers. Mentions alone don’t establish partnerships.`;
   $("picks").innerHTML = choices.map(e =>
     `<button data-company="${esc(e.ticker)}" aria-pressed="${e.ticker === selected}">${esc(e.name)}</button>`).join("");
   $("picks").onclick = ev => {
@@ -204,7 +196,7 @@ function showScan(c: LiveCompany, scan: Scan | undefined, saved: boolean, error?
       passage.innerHTML = `${quote(m.sentences[0])}
         ${m.sentences.length > 1 ? `<details><summary>More excerpts</summary>${m.sentences.slice(1).map(quote).join("")}</details>` : ""}
         ${link(url, c.name+" filing")} ${saved ? " · Saved excerpt" : ""}
-        <p class="question">${m.role === "relationship change" ? "Ask on the call · Who handles assembly today?" : m.role === "supply chain" ? "Ask on the call · Which steps still need a second supplier?" : "Ask on the call · Which parts of production stay in-house?"}</p>`;
+        <p class="question">${m.role === "relationship change" ? "Who handles assembly today?" : m.role === "supply chain" ? "Which steps need a second supplier?" : "What stays in-house?"}</p>`;
     };
     names.append(b);
   }
@@ -232,7 +224,7 @@ async function runTool() {
       return;
     }
     const { summary } = JSON.parse(reply);
-    response.innerHTML = `<p>Server check · ${summary.verified} matched, ${summary.wrong} wrong, ${summary.unsupported} unverified</p>
+    response.innerHTML = `<p>${esc(company.name)} · ${summary.verified} matched, ${summary.wrong} wrong, ${summary.unsupported} unverified</p>
       <details><summary>Full response</summary><pre></pre></details>`;
     response.querySelector("pre")!.textContent = reply;
   } catch {
@@ -286,8 +278,8 @@ function start() {
     draft.setSelectionRange(Number(b.dataset.start), Number(b.dataset.end));
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>Choose the company yourself. The checker reads the measure, direction and fiscal year near each amount. It can't verify company names or prose.</p>
-    <p>It compares the number at the precision shown with the corresponding SEC filing cells. Quarters and unclear claims stay unverified.</p>
+    <p>A claim must fit the selected company, year, measure and unit. Omit the company to use the one selected.</p>
+    <p>Direction requires both years. Forecasts, foreign currencies and unfamiliar wording stay unverified. Read the prose yourself.</p>
     <p>Editing happens in this tab. Only the live tool button sends draft text to the server. No model runs here.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>

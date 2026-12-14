@@ -22,7 +22,9 @@ function motion() {
   sync();
 }
 
-function showInspection(company: Company, record: Trial["companies"][number], onRevision: (text: string) => void) {
+const modelName = (id: string) => id.replace(/^claude-sonnet-(\d+)-(\d+)$/, "Sonnet $1.$2");
+
+function showInspection(company: Company, record: Trial["companies"][number], model: string, onRevision: (text: string) => void) {
   const run = record.briefs.v1;
   const fix = $<HTMLButtonElement>("fix");
   const source = $<HTMLButtonElement>("source");
@@ -57,8 +59,8 @@ function showInspection(company: Company, record: Trial["companies"][number], on
     });
     onRevision(keys.map(k => inspect(company, run, k, revisions.has(k))?.text.replace(/^- /, "") ?? "").join("\n"));
     $("prompt").textContent = keys.length === revisions.size
-      ? "These lines match. Read the rest before the sales call."
-      : "Before the sales call, check this draft written from memory.";
+      ? "These lines match. Read the rest before calling."
+      : `One ${modelName(model)} draft used estimates from memory.`;
     $("paper-title").textContent = edited ? "Revised draft" : "Claude's draft";
     document.querySelectorAll(".paper-metric").forEach(el => el.textContent = data.label);
     $("claimed").textContent = displayed;
@@ -90,10 +92,10 @@ function results(d: Trial, mercury: Company, record: Trial["companies"][number])
   const tools = new Set(d.companies.flatMap(c => c.briefs.v2.toolCalls.map(call => call.tool)));
   const loss = cell(mercury, "operating_income", record.briefs.v1.latestYearQuoted);
   const miss = loss && loss.value < 0 && record.briefs.v1.text.includes("modestly positive")
-    ? `<p class="miss"><strong>What slipped through?</strong> Claude called Mercury's FY${loss.fiscalYear} operating result “modestly positive.” It was a ${fmtMoney(-loss.value)} loss. There was no number in that phrase to check.</p>` : "";
+    ? `<p class="miss">The checker missed “modestly positive” for Mercury’s FY${loss.fiscalYear} operating result. It was a ${fmtMoney(-loss.value)} loss.</p>` : "";
   $("trial-board").innerHTML = `
     <p>From memory, Claude got ${v1.wrong} of ${v1.figures} figures wrong. With filing tools, ${v2.verified} of ${v2.figures} matched.</p>
-    <p class="fine">One run per draft, one company per Celestica ATS market. Choose a company to inspect its results.</p>
+    <p class="fine">${d.companies.length === 4 ? "Four" : d.companies.length} saved ${esc(modelName(d.model))} comparisons, scored by the December number checker.</p>
     <table>
       <thead><tr><th scope="col">Company</th><th scope="col">Memory</th><th scope="col">MCP tools</th></tr></thead>
       <tbody>${d.companies.map(c => `<tr><th scope="row"><button data-ticker="${esc(c.ticker)}">${esc(c.name)}</button></th>${bar(c.briefs.v1.report.summary)}${bar(c.briefs.v2.report.summary)}</tr>`).join("")}</tbody>
@@ -109,7 +111,7 @@ function results(d: Trial, mercury: Company, record: Trial["companies"][number])
       const c = d.companies.find(x => x.ticker === b.dataset.ticker)!;
       document.querySelectorAll("[data-ticker]").forEach(other => other.setAttribute("aria-pressed",String(other === b)));
       $("sample").innerHTML = `<div><h3>${esc(c.name)}</h3><small>${esc(c.market)} · our pick</small>
-        <p>Latest year quoted from memory · FY${c.briefs.v1.latestYearQuoted}<br>Latest report on file · FY${c.latestFiscalYear}</p></div>
+        <p>Memory · FY${c.briefs.v1.latestYearQuoted}<br>Latest filing · FY${c.latestFiscalYear}</p></div>
         <div><div class="switch" id="versions"><button>Memory</button><button>With tools</button></div>
         <div id="marks"></div><p id="example" aria-live="polite"></p></div>`;
       $("versions").querySelectorAll("button").forEach((button, i) => {
@@ -138,10 +140,10 @@ function results(d: Trial, mercury: Company, record: Trial["companies"][number])
   }
   $("method").onclick = () => openDetail("The December test", `
     <p>${esc(d.ranAt)} · ${esc(d.model)} · One run per draft.</p>
-    <p>Claude wrote a one-page brief for each company from memory. ${behind} of ${d.companies.length} used figures a fiscal year behind the latest report.</p>
+    <p>Claude drafted a brief from memory for one company per Celestica ATS market. ${behind} of ${d.companies.length} used figures a fiscal year behind the latest report.</p>
     <p>For a second draft, Claude could use ${tools.size} MCP tools over saved SEC EDGAR filings.</p>
     <pre>${[...tools].map(esc).join("\n")}</pre>
-    <p>${v2.verified-text} figures matched XBRL cells and ${text} matched the business text. ${v2.citationsResolved} of ${v2.citations} citations traced to a specific value.</p>
+    <p>${v2.verified-text} figures matched XBRL cells and ${text} matched the business text. ${v2.citationsResolved} of ${v2.citations} citations resolved to a saved cell or excerpt.</p>
     <p class="fine">The historical check scored numbers and citations. The live editor uses a separate, stricter check.</p>
     ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/src/server.ts", "December server")}`);
 }
@@ -149,6 +151,6 @@ function results(d: Trial, mercury: Company, record: Trial["companies"][number])
 export async function replay(onRevision: (text: string) => void) {
   const [trial, saved] = await Promise.all([read<Trial>("/experiment.json"), read<{company: Company}>("/snapshot/MRCY.json")]);
   const mercury = trial.companies.find(c => c.ticker === saved.company.ticker)!;
-  showInspection(saved.company, mercury, onRevision);
+  showInspection(saved.company, mercury, trial.model, onRevision);
   results(trial, saved.company, mercury);
 }

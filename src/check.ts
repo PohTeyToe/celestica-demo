@@ -106,16 +106,24 @@ const close = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Ma
 // Does the true value, shown at the writer's precision, equal what was written?
 // decimals can be negative: "$1.33B" is precise to 10^7 dollars, so decimals = -7.
 export function matchesAtPrecision(written: number, actual: number, decimals: number, explicitSign: boolean): boolean {
-  if (explicitSign && Math.sign(written) !== Math.sign(actual) && actual !== 0) return false;
+  if (!Number.isFinite(written) || !Number.isFinite(actual)) return false;
+  // Keep at least one significant digit. A scale choice must never erase the whole amount.
+  if (written === 0 || actual === 0) return written === actual;
+  if (explicitSign && Math.sign(written) !== Math.sign(actual)) return false;
   const k = 10 ** decimals;
   const w = Math.round(Math.abs(written) * k);
   const a = Math.abs(actual) * k;
-  return Math.round(a) === w || Math.trunc(a + 1e-9) === w;
+  return w > 0 && Number.isSafeInteger(w) && (Math.round(a) === w || Math.trunc(a + 1e-9) === w);
 }
 
 const fmtMoney = (v: number) => `${v < 0 ? "-" : ""}$${(Math.abs(v) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
 export const describeFact = (f: Fact) => `FY${f.fiscalYear} ${METRIC_LABELS[f.metric]} ${fmtMoney(f.value)}`;
-export const describeDerived = (d: Derived) => `FY${d.fiscalYear} ${d.label} ${d.percent.toFixed(1)}%`;
+// Increase precision for small, nonzero results such as Mercury's operating margin.
+export function decimal(value: number, places = 1) {
+  while (value !== 0 && places < 15 && Number(value.toFixed(places)) === 0) places++;
+  return value.toFixed(places);
+}
+export const describeDerived = (d: Derived) => `FY${d.fiscalYear} ${d.label} ${decimal(d.percent)}%`;
 
 export type Parsed = { raw: string; start: number; end: number; kind: FigureKind; value: number; decimals: number; explicitSign: boolean; comparator?: string };
 

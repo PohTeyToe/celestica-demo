@@ -129,6 +129,17 @@ describe("checkBrief", () => {
 });
 
 describe("published results", () => {
+  it("preserves the December cell, excerpt and citation breakdown", () => {
+    const reports = loadDataset().companies.map(c =>
+      checkBrief(readFileSync(new URL(`../runs/${c.ticker}/v2.md`, import.meta.url), "utf8"), c));
+    const matches = reports.flatMap(r => r.figures).filter(f => f.status === "verified");
+    const citations = reports.flatMap(r => r.citations).filter(c => c.status === "resolved");
+    expect(matches).toHaveLength(61);
+    expect(matches.filter(f => f.matched?.startsWith("10-K"))).toHaveLength(2);
+    expect(citations.filter(c => c.excerpt)).toHaveLength(5);
+    expect(citations.filter(c => c.facts.length === 1)).toHaveLength(77);
+  });
+
   it("match a fresh run of the checker over the saved briefs", () => {
     const ds = loadDataset();
     const saved = JSON.parse(readFileSync(new URL("../runs/eval.json", import.meta.url), "utf8"));

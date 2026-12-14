@@ -25,7 +25,17 @@ export async function loadCompany(input: { ticker?: string; cik?: string | numbe
   else throw new HttpError(400, "Give a ticker like CLS");
   const [cf, subs] = await Promise.all([secFetch(companyFactsUrl(cik)), secFetch(submissionsUrl(cik))]);
   const company = reduceCompany(cf, subs);
-  if (ticker && !/^\d/.test(ticker)) company.ticker = ticker;
+  // Apply the editorial market assignment only to the corresponding SEC filer.
+  const example = EXAMPLES.find(e => e.cik === company.cik);
+  if (example) {
+    company.ticker = example.ticker;
+    company.name = example.name;
+    if (example.segment) {
+      company.segment = example.segment;
+      company.market = example.segment.label;
+      company.segmentNote = "our pick";
+    }
+  } else if (ticker && !cikText) company.ticker = ticker;
   if (!company.facts.some((f) => f.metric === "revenue")) throw new HttpError(422, `${company.legalName} has no US GAAP revenue in a 10-K. Foreign filers (20-F, 40-F) and funds are out of scope.`);
   return company;
 }

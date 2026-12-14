@@ -14,7 +14,6 @@ for (const ex of EXAMPLES) {
   const res = await company(new Request(`http://x/api/company?cik=${ex.cik}`));
   const c = await res.json();
   if (!res.ok) throw new Error(`${ex.ticker}: ${c.error}`);
-  Object.assign(c, { ticker: ex.ticker, name: ex.name }, ex.segment ? { segment: ex.segment, market: ex.segment.label, segmentNote: "our pick" } : {});
   let m = { url: "", mentions: [] as unknown[] };
   if (c.latest10K) {
     const doc = c.latest10K.documentUrl.split("/").at(-1);

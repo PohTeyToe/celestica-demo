@@ -122,7 +122,8 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 .verified { color: var(--green) }
 .wrong { color: #bf0035 }
 .unsupported, .unverified { color: #785308 }
-.counts { gap: 16px; font-weight: 650; padding-bottom: 10px }
+.counts strong { color: var(--ink); overflow-wrap: anywhere }
+.counts { gap: 12px; font-weight: 650; padding-bottom: 10px }
 #review ul { list-style: none; padding: 0; overflow: auto; max-height: 362px }
 #review li button { color: var(--ink); display: flex; width: 100%; align-items: center; text-align: left; gap: 14px; font-size: 14px; border-top: 1px solid var(--edge); padding: 10px 5px }
 #review b { font-size: 16px; min-width: 95px; max-width: 42%; overflow-wrap: anywhere }
@@ -260,6 +261,7 @@ dialog p { margin-block: 14px }
   .samples button, .picks button, #names button { padding: 8px 7px }
 
   .samples, .counts { font-size: 13px }
+  .counts strong { width: 100% }
   .samples { gap: 5px; font-size: 12px }
   #review li button { gap: 8px }
   #review b { min-width: 67px }

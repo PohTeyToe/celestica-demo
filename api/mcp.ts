@@ -41,7 +41,7 @@ export function buildMcpServer(): McpServer {
       const b = buildBrief(c, fiscal_year);
       if (fiscal_year !== undefined && b.fiscalYear !== fiscal_year) return fail(new Error(`No FY${fiscal_year} 10-K figures for ${c.ticker}. Years on file: ${b.years.join(", ")}.`));
       return text({
-        company: c.legalName, ticker: c.ticker, sic: `${c.sic} ${c.sicDescription}`, celesticaSegment: `${c.segment.label} (${c.segmentNote})`,
+        company: c.legalName, ticker: c.ticker, sic: `${c.sic} ${c.sicDescription}`, celesticaSegment: `${c.segment.label} · ${c.segmentNote}`,
         fiscalYear: b.fiscalYear, yearsOnFile: b.years, filing: b.filing?.documentUrl,
         headline: { text: b.headline.text, figures: b.headline.figures.map((f) => figureOut(c, f)) },
         figures: [...b.rows.flatMap((r) => [r.main, r.side])].filter((x): x is FigureSpec => !!x).map((f) => figureOut(c, f)),
@@ -50,13 +50,13 @@ export function buildMcpServer(): McpServer {
   });
 
   server.registerTool("check_draft", {
-    description: "Check every number in a draft (an email, a brief, a slide note) against the company's 10-K cells. Each number is read against the metric, fiscal year and direction its own clause names (the latest year if none) and passes only if it matches that cell. Returns each number as verified, wrong (with what the filing says) or unsupported (can't check, not a pass).",
+    description: "Check historical USD amounts and percentages against annual 10-K cells. Omitted issuer and year default to the selected company and its latest year. Unrecognized claims are unsupported. Returns each number as verified, wrong (with what the filing says) or unsupported (can't check, not a pass).",
     inputSchema: z.object({ ticker, text: z.string().min(1).max(20000) }),
   }, async ({ ticker: t, text: draft }) => {
     try {
       const c = await loadCompany({ ticker: t });
       const r = checkDraft(draft, c);
-      return text({ summary: { numbers: r.summary.figures, verified: r.summary.verified, wrong: r.summary.wrong, unsupported: r.summary.unsupported }, numbers: r.figures.map((f) => ({ written: f.raw, status: f.status, read_as: f.metric ? `${f.metric} FY${f.fiscalYear}` : undefined, matched: f.matched, filingSays: f.expected, note: f.note, sentence: f.context })) });
+      return text({ company: c.name, ticker: c.ticker, summary: { numbers: r.summary.figures, verified: r.summary.verified, wrong: r.summary.wrong, unsupported: r.summary.unsupported }, numbers: r.figures.map((f) => ({ written: f.raw, status: f.status, read_as: f.metric ? `${f.metric} FY${f.fiscalYear}` : undefined, matched: f.matched, filingSays: f.expected, note: f.note, sentence: f.context })) });
     } catch (e) { return fail(e); }
   });
 

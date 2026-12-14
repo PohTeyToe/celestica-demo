@@ -274,7 +274,7 @@ function sentencesOf(text: string): string[] {
     if (prev && line && !/[.!?:;]["')\]\u201d]?$/.test(prev) && (/^[a-z]/.test(line) || (midPhrase(prev) && startsWithName(line)))) lines[lines.length - 1] = `${prev} ${line}`;
     else lines.push(line);
   }
-  return lines.flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z(])/)).map((s) => s.trim()).filter((s) => s.length > 20 && /^["'(\u201c]?[A-Z0-9$]/.test(s) && /[.!?]["')\]\u201d]?$/.test(s)); // whole sentences only, no line-break fragments
+  return lines.flatMap((line) => line.split(/(?<=[.!?])(?!(?<=\bCo\.)\s+(?:Ltd|Limited)\b)\s+(?=[A-Z(])/)).map((s) => s.trim()).filter((s) => s.length > 20 && /^["'(\u201c]?[A-Z0-9$]/.test(s) && /[.!?]["')\]\u201d]?$/.test(s)); // whole sentences only, no line-break fragments
 }
 
 /**

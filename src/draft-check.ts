@@ -1,23 +1,7 @@
-// Checks a free-text draft (an email, a brief, an agent's answer) against one company's 10-K cells.
-//
-// The rule: a number turns green or red only when its sentence has a shape this checker fully
-// understands. Everything else is "unsupported" (grey), never a pass. Supported shapes:
-//   a dollar level      "Revenue was $12.39B in FY2025", "net loss of $19.6M", "up from $9.65B"
-//   a margin or share   "Gross margin was 12.1%", "R&D ran at 1.0% of revenue"
-//   a year-on-year %    "Revenue grew 28.5%", "a change of +28.5% on the year"
-// each optionally with a comparison ("more than", "at least", "no less than", "under").
-// Grey on purpose: dollar changes ("an increase of $2.7B"), margin changes (points or percent?), %
-// changes in a loss, a base year other than the year before, quarters and part-years, numbers with
-// no currency, ranges and amounts shared by several metrics ("between", "both", "respectively"),
-// negated claims, up and down words at once, and a citation that doesn't resolve to that number's
-// own cells.
-//
-// Binding: each sentence is cut into clauses at commas, semicolons and joining words. A number reads
-// its metric, year and direction from its own clause: the metric nearest before it ("$12.39B in
-// inventory" names it after), the year right after it, else elsewhere in its clause, else the
-// sentence, else the latest year. "From $X" or "vs $X" means the year before.
-import { CITATION, describeDerived, describeFact, extractNumbers, matchesAtPrecision, METRIC_WORDS, parseCitation, sentences } from "./check.ts";
-import { derivedValues, type Company, type Fact, type Metric } from "./model.ts";
+// The live checker accepts a small grammar of annual filing claims. Only a complete
+// parse can reach the comparison step. The recorded December scorer is separate.
+import { CITATION, describeDerived, describeFact, extractNumbers, matchesAtPrecision, type Parsed } from "./check.ts";
+import { derivedValues, latestYear, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export type DraftStatus = "verified" | "wrong" | "unsupported";
 export type DraftFigure = {
@@ -34,169 +18,325 @@ export type DraftFigure = {
 };
 export type DraftReport = { figures: DraftFigure[]; summary: { figures: number; verified: number; wrong: number; unsupported: number } };
 
-const YEAR = /(?<![\d$.,-])(?:FY\s?|fiscal (?:year )?)?((?:19|20)\d{2})(?![\d%-])/gi;
-const DOWN = /\b(fell|fall(s|ing)?|declin\w*|decreas\w*|dropp?\w*|down|lower|shrank|shrunk|contract(ed|ion)|slipp?\w*|slid|dipp?\w*|plung\w*)\b/i;
-const UP = /\b(rose|rise[sn]?|grew|grow(s|th)?|increas\w*|up|higher|gain(ed|s)?|expand\w*|climb\w*|jump\w*|surg\w*|soar\w*)\b/i;
-const CHANGE = new RegExp(`${DOWN.source}|${UP.source}|\\b(change[ds]?|y\\/y|yoy|year[- ]over[- ]year|on the year)\\b`, "i");
-const SHARE = /\b(of (revenue|sales)|share|intensity)\b|% of/i;
-const PERIOD = /\b(Q[1-4]|quarter(ly|s)?|half[- ]year|H[12]|(first|second) half|month(ly|s)?|year[- ]to[- ]date|YTD|TTM|trailing|run[- ]rate)\b/i;
-const BOUNDARY = /;|,(?!\d)|\s(?:and|while|but|whereas|vs\.?|versus|compared (?:with|to))\s/gi;
-const PRIOR = /\b(from|compared (?:with|to)|vs\.?|versus)\s*$/i;
-const BASE_YEAR = /\b(from|compared (?:with|to)|vs\.?|versus|since|over|relative to)\s+(?:the\s+|a\s+)?$/i;
-const GREY_SENTENCE = /\b(between|both|each|respectively|combined|together)\b/i; // ranges and shared amounts
-const LEVEL_LEAD = /\b(to|from|at)\s*$/i; // "rose to $12.39B" names a level, not a change
-const NEGATIVE_WORD = /\b(negative|minus)\s*$/i;
-const MARGIN_KEY: Partial<Record<Metric, string>> = { gross_profit: "gross_margin", operating_income: "operating_margin", net_income: "net_margin" };
-const SHARE_KEY: Partial<Record<Metric, string>> = { rd_expense: "rd_share", capex: "capex_share" };
-const INCOME: Metric[] = ["gross_profit", "operating_income", "net_income"];
-
-type Hit = { metric: Metric; at: number; end: number; text: string };
-type Span = { start: number; end: number };
+type Sign = 1 | -1;
 type Op = ">" | ">=" | "<" | "<=";
+type Measure = { metric: Metric; ratio?: string; sign?: Sign };
+type Reading = Measure & {
+  year?: number;
+  previous?: boolean;
+  direction?: Sign;
+  op?: Op;
+  magnitude?: boolean;
+  currency?: "USD";
+  qualifier?: { metric: Metric; direction: Sign };
+};
+type Amount = Parsed & { refs: string[] };
+type Claim = Reading & { company: Company; year: number; amount: Amount; value: number };
 
-function metricHits(text: string): Hit[] {
-  return METRIC_WORDS.flatMap(([metric, re]) =>
-    [...text.matchAll(new RegExp(re.source, "gi"))].map((m) => ({ metric, at: m.index!, end: m.index! + m[0].length, text: m[0].toLowerCase() })),
-  ).sort((a, b) => a.at - b.at);
+const measures: [RegExp, Measure][] = [
+  [/^gross margin\b/, { metric: "gross_profit", ratio: "gross_margin" }],
+  [/^operating margin\b/, { metric: "operating_income", ratio: "operating_margin" }],
+  [/^net margin\b/, { metric: "net_income", ratio: "net_margin" }],
+  [/^gross profit\b/, { metric: "gross_profit" }],
+  [/^operating income\b/, { metric: "operating_income" }],
+  [/^operating loss\b/, { metric: "operating_income", sign: -1 }],
+  [/^operating profit\b/, { metric: "operating_income", sign: 1 }],
+  [/^net (?:income|earnings)\b/, { metric: "net_income" }],
+  [/^net loss\b/, { metric: "net_income", sign: -1 }],
+  [/^net profit\b/, { metric: "net_income", sign: 1 }],
+  [/^r&d(?: expense| spending)?\b/, { metric: "rd_expense" }],
+  [/^(?:capex|capital (?:spending|expenditures?|spend))\b/, { metric: "capex" }],
+  [/^(?:revenue|sales|top line)\b/, { metric: "revenue" }],
+  [/^inventory\b/, { metric: "inventory" }],
+];
+
+const operators: Record<string, Op> = {
+  "at least": ">=", "no less than": ">=", "not below": ">=", "not under": ">=",
+  "at most": "<=", "no more than": "<=", "not above": "<=", "not over": "<=",
+  "under": "<", "below": "<", "less than": "<", "above": ">", "over": ">", "more than": ">",
+};
+const period = /^(?:(?:in|for|at the end of) )?(?:fy ?|fiscal (?:year )?)?((?:19|20)\d\d)\b/;
+const yearEnd = / (?:in |for )?(?:fy ?|fiscal (?:year )?)?((?:19|20)\d\d)(?=$|, (?:up|down) from @$)/;
+const share = /^(?:as (?:a )?(?:share|percentage) )?of (?:revenue|sales)\b/;
+const upward = /^(?:rose|grew|increased|climbed|up)\b/;
+const downward = /^(?:fell|declined|decreased|dropped|down)\b/;
+const exactMeasure = (text: string) => measures.find(([re]) => text.match(re)?.[0] === text)?.[1];
+
+// An issuer token can only come from an exact name or ticker of the selected filer.
+function companyName(c: Company) {
+  const names = [c.legalName, c.name, c.ticker].filter(Boolean)
+    .sort((a,b) => b.length - a.length).map(s => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"));
+  return new RegExp("\\b(?:" + names.join("|") + ")(?:['’]s|['’])?(?=\\s|$)", "gi");
 }
 
-// Clause spans of one sentence. A boundary inside a metric phrase ("research and development") is skipped.
-function clausesOf(text: string, hits: Hit[]): Span[] {
-  const cuts = [...text.matchAll(BOUNDARY)].map((m) => m.index!).filter((i) => !hits.some((h) => i > h.at && i < h.end));
-  return [0, ...cuts].map((start, i) => ({ start, end: cuts[i] ?? text.length }));
+// Consume from the left. Every word, unit and amount (@) must fit the same
+// construction. Unknown modifiers never disappear in a search for a metric.
+function parseClause(input: string, prior?: Reading): Reading[] | undefined {
+  let rest = input;
+  function take(pattern: RegExp) {
+    const match = rest.match(pattern);
+    if (match) rest = rest.slice(match[0].length).trimStart();
+    return match;
+  }
+
+  const issuer = take(/^~company\b/);
+  const prefix = take(period);
+  if (!issuer) take(/^~company\b/);
+  const relative = rest.match(/ (?:from|vs\.?|versus|compared (?:with|to)) (?:the )?(?:fy ?|fiscal (?:year )?)?((?:19|20)\d\d)(?: level)?$/);
+  if (relative) rest = rest.slice(0, relative.index);
+  const suffix = rest.match(yearEnd);
+  if (suffix) rest = rest.replace(yearEnd, "");
+  const extra = rest.match(/ despite (higher|lower) (.+)$/);
+  let qualifier: Reading["qualifier"];
+  if (extra) {
+    const measure = exactMeasure(extra[2]);
+    if (!measure || measure.ratio || measure.sign) return;
+    qualifier = { metric: measure.metric, direction: extra[1] === "higher" ? 1 : -1 };
+    rest = rest.slice(0, extra.index);
+  }
+  take(/^(?:booked|reported)\b/);
+  const named = measures.find(([re]) => re.test(rest));
+  if (named) take(named[0]);
+  const middle = take(period);
+  const years = [prefix, middle, suffix].filter(Boolean);
+  if (years.length > 1) return;
+  const year = years.length ? Number(years[0]![1]) : undefined;
+
+  // Only parallel periods and an attached change may omit a measure.
+  let basis = named?.[1];
+  if (!basis) {
+    const reverse = rest.match(/^@ (?:in|of) (.+)$/);
+    if (reverse) {
+      basis = exactMeasure(reverse[1]);
+      rest = "@";
+    } else if (prior && (year || /^(?:a change of|growth|change)\b/.test(rest))) {
+      basis = { metric: prior.metric, ratio: prior.ratio, sign: prior.sign };
+    }
+  }
+  if (!basis) return;
+  const reading: Reading = { ...basis, year, qualifier };
+  const shareBefore = take(share);
+  const growth = take(/^(?:growth|(?:a )?change)\b/);
+  if (!reading.year) {
+    const when = take(period);
+    if (when) reading.year = Number(when[1]);
+  }
+  take(/^(?:was|were|is|of|came to|stood at|ran at|reached|totaled|totalled|amounted to)\b|^:/);
+  const direction = take(upward) ? 1 : take(downward) ? -1 : undefined;
+  if (relative && (!(growth || direction) || Number(relative[1]) !== (reading.year ?? 0) - 1)) return;
+  if (direction) {
+    if (basis.ratio || growth || shareBefore || reading.sign) return;
+    const level: Reading = { ...reading, direction };
+    if (rest === "to @") return [level];
+    if (rest === "from @ to @") return [{ ...level, previous: true }, level];
+    if (rest === "@ from @ to @") {
+      return [{ ...level, ratio: basis.metric + "_growth" }, { ...level, previous: true }, level];
+    }
+    take(/^by\b/);
+  }
+  const signText = take(/^(?:a )?(?:profit|loss) of\b/);
+  const op = Object.keys(operators).find(word => rest.startsWith(word + " "));
+  if (op) {
+    reading.op = operators[op];
+    rest = rest.slice(op.length + 1);
+  }
+  take(/^(?:about|roughly|approximately)\b|^~/);
+  const negative = take(/^(?:negative|minus)\b/);
+  const usd = take(/^usd\b/);
+  if (!take(/^@/)) return;
+  if (usd || take(/^usd\b/)) reading.currency = "USD";
+  const signAfter = take(/^(?:profit|loss)\b/);
+  if (signText || signAfter) {
+    if (basis.ratio || direction || growth || !["net_income","operating_income"].includes(basis.metric)) return;
+    for (const word of [signText,signAfter]) {
+      if (!word) continue;
+      const sign = word[0].includes("loss") ? -1 : 1;
+      if (reading.sign && reading.sign !== sign) return;
+      reading.sign = sign;
+    }
+    take(reading.sign === 1 ? /^, not a loss$/ : /^, not a profit$/);
+  }
+  reading.magnitude = !negative && Boolean(reading.sign || direction);
+  if (negative) {
+    if (reading.sign === 1 || direction === 1) return;
+    reading.sign = -1;
+  }
+  if (shareBefore || take(share)) {
+    if (growth || direction) return;
+    if (basis.metric === "rd_expense") reading.ratio = "rd_share";
+    else if (basis.metric === "capex") reading.ratio = "capex_share";
+    else return;
+  } else if (growth || direction) {
+    if (basis.ratio || basis.sign) return;
+    reading.ratio = basis.metric + "_growth";
+    reading.direction = direction;
+    take(/^on the year$/);
+  }
+  if (!reading.ratio && !reading.sign && !reading.op && /^(?:, )?(?:up|down) from @$/.test(rest)) {
+    reading.direction = rest.includes("up") ? 1 : -1;
+    return [reading, { ...reading, previous: true }];
+  }
+  if (rest) return;
+  return [reading];
 }
 
-function comparatorOf(before: string): Op | undefined {
-  if (/\b(no|not)\s+(less|fewer)\s+than\s*$/i.test(before) || /\bnot\s+(under|below)\s*$/i.test(before) || /\bat least\s*$/i.test(before)) return ">=";
-  if (/\b(no|not)\s+(more|greater)\s+than\s*$/i.test(before) || /\bnot\s+(over|above|exceed\w*)\s*$/i.test(before) || /\b(at most|up to)\s*$/i.test(before)) return "<=";
-  if (/\b(under|below|less than|fewer than)\s*$/i.test(before)) return "<";
-  if (/\b(more than|greater than|over|above|exceed\w*)\s*$/i.test(before)) return ">";
-  return undefined;
+// Preserve offsets in the original editor text. Citations never supply years
+// or numbers to the claim itself, and must later identify that claim's inputs.
+function tokenize(text: string, offset: number) {
+  const masked = text.replace(CITATION, s => " ".repeat(s.length));
+  // Preserve qualifiers in the grammar while isolating the numeric spans.
+  // A prefix like CAD$ still has a dollar amount; /26 in FY2025/26 isn't one.
+  const numeric = masked.replace(/[a-z](?=\$)/gi, " ")
+    .replace(/\b(?:fy\s*)?\d{4}\s*[/–-]\s*\d{2}\b/gi, s => " ".repeat(s.length));
+  const amounts: Amount[] = extractNumbers(numeric, offset).map(n => ({
+    ...n, start: n.end - n.raw.length, refs: [],
+  }));
+  let pattern = "";
+  let at = 0;
+  for (const [i, n] of amounts.entries()) {
+    pattern += masked.slice(at, n.start - offset) + "@";
+    at = n.end - offset;
+    const following = text.slice(at, (amounts[i+1]?.start ?? offset + text.length) - offset);
+    n.refs = [...following.matchAll(CITATION)].flatMap(m => m[0].slice(1,-1).split(";").map(s => s.trim()));
+  }
+  pattern += masked.slice(at);
+  if (/[@]|~company/i.test(text) || (amounts.length && text.slice(0, amounts[0].start-offset).match(CITATION))) pattern = "";
+  return { amounts, pattern };
 }
-const holds = (a: number, op: Op, b: number) => (op === ">" ? a > b : op === ">=" ? a >= b : op === "<" ? a < b : a <= b);
+
+function parseSentence(pattern: string, company: Company, issuer: RegExp): Reading[][] {
+  const text = pattern.trim().replace(/^[-*•]\s+/, "").replace(/\.$/, "").trimEnd()
+    .replace(issuer, "~company").toLowerCase().replace(/\s+/g, " ")
+    .replace(/\b(?:research and development|r and d)\b/g, "r&d")
+    .replace(/^((?:(?:in|for) )?(?:fy ?|fiscal (?:year )?)?\d{4}), /, "$1 ");
+  const clauses = text.split(/, (?!up from |down from |not a )(?:and |while |but )?|; *| (?:and|while|but|whereas|with|versus|vs\.?) (?!the |fy ?\d{4}$)/);
+  const groups: Reading[][] = [];
+  for (const clause of clauses) {
+    const group = parseClause(clause, groups.at(-1)?.at(-1));
+    if (!group) return [];
+    groups.push(group);
+  }
+  const readings = groups.flat();
+  const years = new Set(readings.map(r => r.year).filter(y => y !== undefined));
+  if (years.size > 1 && readings.some(r => !r.year)) return [];
+  const fallback = years.values().next().value ?? latestYear(company);
+  for (const r of readings) r.year = (r.year ?? fallback) - (r.previous ? 1 : 0);
+  return groups;
+}
+
+function bind(company: Company, r: Reading, n: Amount): Claim | undefined {
+  if (!r.year || !Number.isFinite(n.value)) return;
+  if (n.kind !== (r.ratio ? "percent" : "money") || (r.currency && r.ratio)) return;
+  // Reject mixed units, incomplete parentheses and ambiguous double signs.
+  if (r.ratio && !/^[-+−]?\s*[\d,.]+\s*(?:%|percent)$/i.test(n.raw)) return;
+  if (n.kind === "money" && /[()]/.test(n.raw) && !/^(?:\(\$[^()]+\)|\$\([^()]+\)(?:[KMBT])?)$/i.test(n.raw)) return;
+  const sign = r.sign ?? (r.ratio ? r.direction : undefined);
+  if (n.explicitSign && sign && sign !== Math.sign(n.value)) return;
+  if (n.value === 0 && (n.explicitSign || sign)) return;
+  const value = sign ? sign * Math.abs(n.value) : n.value;
+  return { ...r, company, amount: n, year: r.year, value, currency: r.ratio ? undefined : "USD" };
+}
+
+function cited(ref: string, inputs: Fact[]) {
+  const parts = ref.match(/^FY\s?(\d{4}),\s*([^,]+),\s*(\d{10}-\d{2}-\d{6})$/i);
+  if (!parts) return false;
+  const [, year, tag, accession] = parts;
+  return inputs.some(f => f.accession === accession && f.fiscalYear === Number(year) &&
+    (tag === f.tag || tag === f.tag.replace(/^us-gaap:/, "") || tag === f.metric.replace("_", " ")));
+}
+
+function compare(actual: number, op: Op, bound: number) {
+  if (op === ">") return actual > bound;
+  if (op === ">=") return actual >= bound;
+  if (op === "<") return actual < bound;
+  return actual <= bound;
+}
+
+function check(claim: Claim, ratios: Derived[], base: DraftFigure): DraftFigure {
+  const { company, year, amount, metric, ratio, direction, qualifier, value, op } = claim;
+  const unknown = (note: string) => ({ ...base, note });
+  const cell = (m: Metric, y: number) => company.facts.find(f => f.metric === m && f.fiscalYear === y && f.unit === "USD");
+  const source = cell(metric, year);
+  if (!source) return unknown("No annual USD figure for this measure and year.");
+  let actual = source.value;
+  let inputs = [source];
+  let label = describeFact(source);
+  if (ratio) {
+    const d = ratios.find(x => x.key === ratio && x.fiscalYear === year);
+    if (!d || !d.inputs.every(f => f.unit === "USD")) return unknown("Missing figures for this percentage.");
+    if (ratio.endsWith("_growth") && d.inputs.some(f => f.value < 0)) return unknown("Change across a loss is ambiguous.");
+    actual = d.percent;
+    inputs = d.inputs;
+    label = describeDerived(d);
+  }
+  if (!amount.refs.every(ref => cited(ref, inputs))) return unknown("Citation doesn't identify the source figures.");
+  if (!op && value === 0 && actual !== 0) return unknown("A nonzero filing value cannot be reported as zero.");
+
+  // Direction modifies the entire comparison, including both endpoints of a
+  // from/to pair. Never pass an endpoint merely because its dollar value fits.
+  const checks = [];
+  if (direction) checks.push({metric, direction});
+  if (qualifier) checks.push(qualifier);
+  const endYear = year + (claim.previous ? 1 : 0);
+  for (const test of checks) {
+    const now = cell(test.metric,endYear), then = cell(test.metric,endYear-1);
+    if (!now || !then) return unknown("Both years are required to check direction.");
+    if (Math.sign(now.value - then.value) !== test.direction) {
+      const trend = now.value > then.value ? "rose" : now.value < then.value ? "fell" : "was unchanged";
+      return { ...base, status: "wrong", expected: test.metric.replace("_"," ") + " " + trend, note: "Direction disagrees with the filings." };
+    }
+  }
+  const magnitude = claim.magnitude && !amount.explicitSign;
+  const matches = !op ? matchesAtPrecision(value, actual, amount.decimals, true)
+    : magnitude ? Math.sign(actual) === Math.sign(value) && compare(Math.abs(actual),op,Math.abs(value))
+    : compare(actual,op,value);
+  return matches ? { ...base, status: "verified", matched: label, note: "Matches filing." }
+    : { ...base, status: "wrong", expected: label, note: "Disagrees with filing." };
+}
 
 export function checkDraft(text: string, c: Company): DraftReport {
-  const latest = Math.max(...c.facts.map((f) => f.fiscalYear));
-  const derived = derivedValues(c);
-  // Blank out citations so their digits aren't read as figures; keep them to test against later.
-  const cites = [...text.matchAll(CITATION)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, raw: m[0] }));
-  const masked = cites.reduce((t, ci) => t.slice(0, ci.start) + " ".repeat(ci.end - ci.start) + t.slice(ci.end), text);
-
   const figures: DraftFigure[] = [];
-  for (const s of sentences(masked)) {
-    const t = s.text;
-    const nums = extractNumbers(t, s.start).map((n) => ({ ...n, at: n.start - s.start, to: n.end - s.start }));
-    const hits = metricHits(t);
-    const years = [...t.matchAll(YEAR)].map((m) => ({ at: m.index!, fy: Number(m[1]), base: BASE_YEAR.test(t.slice(Math.max(0, m.index! - 30), m.index!)) }));
-    const baseYear = years.find((y) => y.base)?.fy;
-    const clauses = clausesOf(t, hits);
-    const clauseOf = (i: number) => clauses.findIndex((cl) => i >= cl.start && i < cl.end);
-    const context = t.replace(/\s+/g, " ").trim();
-    const partYear = PERIOD.test(t);
-    const greySentence = GREY_SENTENCE.test(t);
-
-    nums.forEach((n, i) => {
-      const ci = clauseOf(n.at);
-      const cl = clauses[ci];
-      const inClause = (x: { at: number }) => x.at >= cl.start && x.at < cl.end;
-      const prevInClause = i > 0 && clauseOf(nums[i - 1].at) === ci ? nums[i - 1] : undefined;
-      const nextInClause = i < nums.length - 1 && clauseOf(nums[i + 1].at) === ci ? nums[i + 1] : undefined;
-      const before = t.slice(prevInClause ? prevInClause.to : cl.start, n.at);
-      const after = t.slice(n.to, nextInClause ? nextInClause.at : cl.end);
-      const local = `${before} ${after}`;
-
-      // Metric: "$12.39B in inventory" names it right after; else the nearest before; else later in
-      // the clause; else the last one named in an earlier clause.
-      const named = n.kind === "money" ? hits.find((h) => h.at >= n.to && /^\s*(?:of|in)\s+(?:\w+\s+)?$/i.test(t.slice(n.to, h.at))) : undefined;
-      const hit =
-        named ??
-        hits.filter((h) => inClause(h) && h.at < n.at).at(-1) ??
-        hits.find((h) => inClause(h) && h.at > n.at) ??
-        hits.filter((h) => h.at < cl.start).at(-1);
-      const metric = hit?.metric;
-      // A base year ("grew 28.5% versus FY2023") is not the year a % change is claimed for.
-      const claimYears = n.kind === "percent" ? years.filter((y) => !y.base) : years;
-      const ownYear = claimYears.find((y) => y.at >= n.to && y.at < (nextInClause?.at ?? cl.end))?.fy;
-      const contextYear =
-        claimYears.filter((y) => inClause(y) && y.at < n.at).at(-1)?.fy ??
-        claimYears.find((y) => inClause(y))?.fy ??
-        claimYears.filter((y) => y.at < cl.start).at(-1)?.fy ??
-        claimYears.find((y) => y.at >= cl.end)?.fy ??
-        (baseYear !== undefined ? baseYear + 1 : latest);
-      const fy = ownYear ?? (PRIOR.test(before) ? contextYear - 1 : contextYear);
-      const base = { raw: n.raw, start: n.start, end: n.end, context, metric, fiscalYear: fy };
-      const out = (status: DraftStatus, note: string, extra: Partial<DraftFigure> = {}) => figures.push({ ...base, status, note, ...extra });
-
-      // Shapes left grey on purpose.
-      if (n.kind === "number") return out("unsupported", "no currency or % written; a count or a figure in units this checker can't read");
-      if (partYear) return out("unsupported", "names a quarter or part of a year; the cells are annual 10-K figures");
-      if (greySentence) return out("unsupported", "a range or an amount shared by several metrics");
-      if (/\b(not|never|no)\b|n't\b/i.test(before) && !comparatorOf(before)) return out("unsupported", "a negated claim");
-      if (!hit || !metric) return out("unsupported", "its clause names no metric this checker reads");
-      const changeWord = CHANGE.test(local) && !LEVEL_LEAD.test(before);
-      const lossWord = /\bloss(es)?\b/i.test(hit.text) || /\bloss(es)?\b/i.test(local);
-
-      // Which cell or ratio this number claims.
-      let truth: number;
-      let label: string;
-      let inputs: Fact[];
-      let isChange = false;
-      if (n.kind === "percent") {
-        const level = (/margin/.test(hit.text) ? MARGIN_KEY[metric] : undefined) ?? (SHARE_KEY[metric] && SHARE.test(local) ? SHARE_KEY[metric] : undefined);
-        if (level && changeWord) return out("unsupported", "a change in a margin or share: points or percent is unclear");
-        isChange = !level && CHANGE.test(local);
-        const key = level ?? (isChange ? `${metric}_growth` : undefined);
-        if (!key) return out("unsupported", "a percentage with no margin, share or change named");
-        if (isChange && baseYear !== undefined && baseYear !== fy - 1) return out("unsupported", `compares FY${fy} with FY${baseYear}; only the year before is on the sheet`);
-        const d = derived.find((x) => x.key === key && x.fiscalYear === fy);
-        if (!d) return out("unsupported", `no FY${fy} cells to compute it from`);
-        if (isChange && INCOME.includes(metric) && (lossWord || d.inputs.some((f) => f.value < 0))) return out("unsupported", "a % change in a loss; up or down is unclear");
-        truth = d.percent;
-        label = isChange && d.percent > 0 ? describeDerived(d).replace(/ ([\d.]+%)$/, " +$1") : describeDerived(d);
-        inputs = d.inputs;
-      } else {
-        if (changeWord) return out("unsupported", "a change in dollars; this checks levels");
-        const f = c.facts.find((x) => x.metric === metric && x.fiscalYear === fy);
-        if (!f) return out("unsupported", `no FY${fy} ${metric.replace("_", " ")} cell`);
-        truth = f.value;
-        label = describeFact(f);
-        inputs = [f];
+  const ratios = derivedValues(c);
+  const issuer = companyName(c);
+  // Keep corporate abbreviations attached so "Another Co. FY..." cannot
+  // lose the issuer. Lines and complete sentences have independent scopes.
+  const breaks = /\n|(?<=[.!?])(?<!\b(?:Inc|Corp|Ltd|Co|Plc|[A-Z](?:\.[A-Z])+)\.)[ \t]+|$/gi;
+  let start = 0;
+  for (const boundary of text.matchAll(breaks)) {
+    const sentence = text.slice(start, boundary.index);
+    const { amounts, pattern } = tokenize(sentence, start);
+    start = boundary.index + boundary[0].length;
+    if (!amounts.length) continue;
+    const groups = parseSentence(pattern, c, issuer);
+    let i = 0;
+    function evaluate(reading?: Reading): DraftFigure {
+      const amount = amounts[i++];
+      const { raw, start, end } = amount;
+      const claim = reading && bind(c, reading, amount);
+      const base: DraftFigure = {
+        raw, start, end, context: sentence.trim(), metric: reading?.metric, fiscalYear: reading?.year,
+        status: "unsupported", note: reading ? "Check the unit, sign or wording." : "Couldn’t verify the whole claim.",
+      };
+      return claim ? check(claim, ratios, base) : base;
+    }
+    if (groups.reduce((n, group) => n + group.length, 0) !== amounts.length) {
+      figures.push(...amounts.map(() => evaluate()));
+      continue;
+    }
+    for (const group of groups) {
+      // A from/to comparison is one claim. A separate clause stands on its own.
+      const checked = group.map(evaluate);
+      const complete = checked.every(f => f.status === "verified");
+      for (const f of checked) {
+        if (!complete && f.status === "verified") {
+          delete f.matched;
+          f.status = "unsupported";
+          f.note = "Another figure in this comparison could not be confirmed.";
+        }
+        figures.push(f);
       }
-
-      // Sign. Changes take it from their words ("fell"); a loss is negative; any other level written
-      // without a sign is positive, so a 118.5% margin never matches a -118.5% one.
-      // Direction words before the number win ("fell 28.5% despite higher inventory"); both at once is grey.
-      const dirOf = (x: string) => (DOWN.test(x) && UP.test(x) ? NaN : DOWN.test(x) ? -1 : UP.test(x) ? 1 : 0);
-      const lead = dirOf(before);
-      const dir = lead === 0 ? dirOf(after) : lead;
-      if (isChange && Number.isNaN(dir)) return out("unsupported", "both up and down words around it", { expected: label });
-      const wordSign = isChange ? dir : INCOME.includes(metric) && lossWord ? -1 : 0;
-      const written = NEGATIVE_WORD.test(before) ? -1 : n.explicitSign ? Math.sign(n.value) : 0;
-      if (wordSign && written && wordSign !== written) return out("unsupported", "the written sign conflicts with the wording", { expected: label });
-      const sign = written || wordSign || 1;
-      const value = sign * Math.abs(n.value) || n.value;
-      const op = comparatorOf(before);
-      let ok: boolean;
-      if (!op) ok = matchesAtPrecision(value, truth, n.decimals, n.value !== 0); // "0.0%" carries no sign
-      else if (wordSign && !written) ok = Math.sign(truth) === wordSign && holds(Math.abs(truth), op, Math.abs(value)); // "fell by more than 30%", "a loss of over $10M": the size
-      else ok = holds(truth, op, value);
-
-      // Citations after the number (one or several brackets, up to the next number) must each
-      // resolve, and only to this number's cells.
-      const nextAt = i < nums.length - 1 ? nums[i + 1].at : t.length;
-      const parts = cites
-        .filter((x) => x.start >= n.end && x.start - s.start < nextAt)
-        .flatMap((x) => x.raw.slice(1, -1).split(";"))
-        .filter((p) => /\d{10}-\d{2}-\d{6}/.test(p))
-        .map((p) => parseCitation(p.trim(), c));
-      const bad = parts.find((p) => p.status !== "resolved");
-      if (bad) return out("unsupported", `its citation does not resolve: ${bad.note}`, { expected: label });
-      if (parts.some((p) => p.facts.some((f) => !inputs.includes(f)))) return out("unsupported", "its citation points to a different cell", { expected: label });
-
-      if (ok) out("verified", "matches its cell", { matched: label });
-      else out("wrong", "does not match its cell", { expected: label });
-    });
+    }
   }
-  const count = (st: DraftStatus) => figures.filter((f) => f.status === st).length;
+  const count = (status: DraftStatus) => figures.filter(f => f.status === status).length;
   return { figures, summary: { figures: figures.length, verified: count("verified"), wrong: count("wrong"), unsupported: count("unsupported") } };
 }

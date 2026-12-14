@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { GET as company } from "../api/company.ts";
+import { POST as mcp } from "../api/mcp.ts";
+import * as sec from "../api/_sec.ts";
+import { findMentions, type LiveCompany } from "../src/edgar.ts";
+
+const snapshot = (ticker: string) =>
+  JSON.parse(readFileSync(new URL(`../public/snapshot/${ticker}.json`,import.meta.url),"utf8"));
+
+it("keeps a corporate suffix together in the saved and live Enphase excerpts", () => {
+  const sentence = snapshot("ENPH").mentions.mentions[0].sentences
+    .find((s: {text: string}) => s.text.includes("Sunwoda Electric Co.")).text;
+  expect(sentence).toContain("Co. Ltd. to assemble and test");
+  const scan = findMentions(sentence + " Prices are negotiated quarterly.", "Enphase Energy");
+  expect(scan[0].sentences[0].text).toBe(sentence);
+});
+
+async function call(name: string, args: Record<string,string>) {
+  const res = await mcp(new Request("http://localhost/api/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: {name, arguments: args} }),
+  }));
+  const raw = await res.text();
+  const result = JSON.parse(raw.startsWith("{") ? raw : raw.split("\n").find(l => l.startsWith("data: "))!.slice(6)).result;
+  expect(result.isError).toBeFalsy();
+  return JSON.parse(result.content[0].text);
+}
+
+it("uses the same Mercury mapping on CIK and ticker requests, and rejects a zero via MCP", async () => {
+  const c: LiveCompany = snapshot("MRCY").company;
+  const revenues = c.facts.filter(f => f.metric === "revenue");
+  const usd = revenues.map(f => ({
+    accn: f.accession, start: String(f.fiscalYear-1)+"-07-01", end: f.periodEnd,
+    val: f.value, form: "10-K", fy: f.fiscalYear, fp: "FY", filed: c.filings.find(a => a.accession === f.accession)!.filed,
+  }));
+  const recent = {
+    accessionNumber: usd.map(r => r.accn), reportDate: usd.map(r => r.end), form: usd.map(r => r.form),
+    filingDate: usd.map(r => r.filed), primaryDocument: c.filings.map(f => f.documentUrl.split("/").at(-1)),
+  };
+  const mock = vi.spyOn(sec, "secFetch").mockImplementation(async url => {
+    if (url.endsWith("company_tickers.json")) return [{ ticker: "MRCY", cik_str: c.cik }];
+    if (url.includes("submissions")) return { cik:c.cik, name:c.legalName, sic:c.sic, filings:{recent} };
+    if (url.includes("companyfacts")) return { cik:c.cik, facts:{"us-gaap":{Revenues:{units:{USD:usd}}}} };
+    throw new Error("Unexpected SEC URL");
+  });
+  try {
+    const page = await (await company(new Request("http://localhost/api/company?cik="+c.cik))).json();
+    const live = await call("get_account_brief", {ticker:"MRCY"});
+    expect(page.segment.label).toBe("ATS: Aerospace and Defense");
+    expect(page.segmentNote).toBe("our pick");
+    expect(live.celesticaSegment).toBe(page.segment.label+" · "+page.segmentNote);
+    const result = await call("check_draft", {ticker:"MRCY",text:"FY2025 revenue was $0B. FY2025 revenue was $0.9B."});
+    expect(result.summary).toEqual({numbers:2,verified:1,wrong:0,unsupported:1});
+    expect(result.numbers.map((n: {status:string})=>n.status)).toEqual(["unsupported","verified"]);
+  } finally {
+    mock.mockRestore();
+  }
+});

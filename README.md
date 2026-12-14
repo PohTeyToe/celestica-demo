@@ -1,6 +1,6 @@
 # Account Briefs with Receipts
 
-An independent demo for people preparing a manufacturing sales call. Claude's saved Mercury Systems brief put FY2025 revenue near $989M. The report lists $912,020,000. The $77M headline is the rounded overstatement in the draft. It says nothing about lost sales.
+An independent demo for people preparing a manufacturing sales call. One saved Sonnet 5.5 draft from memory put Mercury Systems’ FY2025 revenue near $989M. The report lists $912,020,000. The $77M headline is the rounded overstatement in the draft. It says nothing about lost sales.
 
 [Public site](https://celestica-demo.vercel.app) · [Mercury draft](runs/MRCY/v1.md) · [FY2025 filing](https://www.sec.gov/Archives/edgar/data/1049521/000104952125000024/mrcy-20250627.htm)
 
@@ -23,14 +23,17 @@ An independent demo for people preparing a manufacturing sales call. Claude's sa
 
 ## How the checks decide
 
-- **Brief figures.** Each figure keeps the one or two cells it was printed from. `verifyFigure` parses the printed text, recomputes the true value from the cells (a ratio or a change for percentages), and requires a match at the printed precision: "$12.39B" matches $12,390,900,000, "$12.38B" doesn't. A written sign must match. A figure with no cell behind it is grey, never green.
-- **Drafts** (`src/draft-check.ts`). A number turns green or red only when its sentence has a shape the checker fully reads: a dollar level ("revenue was $12.39B", "a net loss of $19.6M"), a margin or share ("gross margin was 12.1%"), or a year-on-year change ("revenue grew 28.5%"), each with an optional comparison ("more than", "no less than"). Each sentence is cut into clauses; a number takes its metric, year and direction from its own clause, and "up from $9.65B" means the year before. It must match that one cell, or the ratio built from two cells, sign included: an unsigned 118.5% margin does not match -118.5%. "$12.39B" said of inventory is wrong even though it is Celestica's revenue. Every citation after a number must resolve, and only to that number's cells. Examples left unverified include dollar changes ("rose by $2.7B"), margin changes (points or percent?), % changes in a loss, a base year other than the year before, quarters, numbers with no currency. Contradictory signs and directions remain unverified. The numeric comparison accepts rounding or truncation to the displayed precision. It cannot judge the prose or infer whether you chose the right company.
+- **Brief figures.** Each figure keeps the one or two cells it was printed from. `verifyFigure` parses the printed text, recomputes the true value from the cells (a ratio or a change for percentages), and requires a match at the printed precision: "$12.39B" matches $12,390,900,000, "$12.38B" doesn't. A written sign must match. A missing cell leaves the figure unverified.
+- **Drafts.** The editor and `check_draft` share a parser. It reads an entire annual claim before comparing its figures. A named issuer must match the selected company’s name, legal name or ticker. When the issuer or year is omitted, the checker uses the selected company or its latest fiscal year.
+- **Evidence.** Dollar levels require USD cells. Margins and shares require percentages computed from the matching cells. A direction such as “fell to” requires both years. Linked amounts in a comparison can only pass together. A supplied citation must identify a source cell by year, tag and accession.
+- **Precision.** A figure may be rounded or truncated at the precision shown. Neither can turn a nonzero value into a matched zero. The brief adds decimal places for small values.
+- **Limits.** Unknown wording, contradictory signs, unsupported periods, foreign currencies and predictions stay unverified. A supported claim that disagrees with the filing is wrong. Each sentence or line is checked separately. Someone still needs to read the prose and check which company the draft concerns.
 - **Years.** Each fiscal year's value comes from that year's own 10-K, for the period that 10-K reports, so later restatements and prior-year comparatives are not used. Changes compare two years' own 10-Ks. The reporting period comes from SEC's filing index; for older 10-Ks a heavy filer's index no longer lists, the filing's latest period counts only if it ended within 300 days of the filing date, else that year is left out. Revenue uses the tag that reaches the latest period, tax-exclusive first on a tie; a goods-only tag is used only when the company tags no total.
 - **Scope.** US GAAP 10-K filers. Foreign filers (20-F, 40-F) get a plain error. Celestica itself switched to 10-K for FY2024, so it has two years on file.
 
 ## The December test
 
-In the recorded experiment, Claude (`claude-sonnet-5-5` through the Claude Code CLI) wrote a brief on each of four public companies twice, once from memory and once through an MCP server over saved filings, and the checker scored both. One run per draft.
+In the recorded experiment, Claude (`claude-sonnet-5-5` through the Claude Code CLI) wrote a brief on each of four public companies twice, once from memory and once through an MCP server over saved filings, and the checker scored both. Each draft ran once. The December number checker scores these historical comparisons separately from the live editor.
 
 | Company | Market (my pick) | From memory, figures matched | Through MCP tools, figures matched |
 |-|-|-|-|
@@ -40,7 +43,7 @@ In the recorded experiment, Claude (`claude-sonnet-5-5` through the Claude Code 
 | ResMed (RMD) | HealthTech | 8 of 14 | 15 of 15 |
 | **Total** | | **23 of 43** | **61 of 61** |
 
-All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 61 tool-backed matches, 59 matched an XBRL cell and 2 (Enphase unit and country counts) matched the 10-K business text. 82 of 85 citations traced to a specific value. Full results: `runs/eval.json`; drafts and tool calls: `runs/`. This was a single comparison on four companies. A limitation shows up in Mercury’s draft. The words “modestly positive” went unchecked even though the operating result was a $19.6M loss.
+All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 61 tool-backed matches, 59 matched an XBRL cell and 2 (Enphase unit and country counts) matched the 10-K business text. 82 of 85 citations resolved to a saved cell or excerpt. Of those, 77 pointed to financial cells and five to excerpts. Full results: `runs/eval.json`; drafts and tool calls: `runs/`. This was a single comparison on four companies. A limitation shows up in Mercury’s draft. The words “modestly positive” went unchecked even though the operating result was a $19.6M loss.
 
 ## Pieces
 

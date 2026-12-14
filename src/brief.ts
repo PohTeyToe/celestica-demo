@@ -1,6 +1,6 @@
 // Builds the account brief from filing cells, and checks each figure against the cells it came from.
 // Pure code, no model. Every figure keeps its source cells, so the page can show them on hover.
-import { extractNumbers, matchesAtPrecision } from "./check.ts";
+import { decimal, extractNumbers, matchesAtPrecision } from "./check.ts";
 import { type Company, type Fact, type Metric } from "./model.ts";
 
 export type FigureSpec = {
@@ -26,10 +26,10 @@ export type Brief = {
 
 export function fmtMoney(v: number): string {
   const a = Math.abs(v);
-  const s = a >= 1e9 ? `$${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : `$${(a / 1e3).toFixed(0)}K`;
+  const s = a >= 1e9 ? `$${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : `$${decimal(a / 1e3, 0)}K`;
   return v < 0 ? `-${s}` : s;
 }
-export const fmtPct = (p: number, signed = false) => `${signed && p > 0 ? "+" : ""}${p.toFixed(1)}%`;
+export const fmtPct = (p: number, signed = false) => `${signed && p > 0 ? "+" : ""}${decimal(p)}%`;
 
 export const yearsOf = (c: Company) => [...new Set(c.facts.filter((f) => f.metric === "revenue").map((f) => f.fiscalYear))].sort((a, b) => a - b);
 export const cell = (c: Company, m: Metric, fy: number) => c.facts.find((f) => f.metric === m && f.fiscalYear === fy);
@@ -50,6 +50,7 @@ export function verifyFigure(f: FigureSpec): Verdict {
   const nums = extractNumbers(f.text);
   if (nums.length !== 1) return { status: "unverified", truth, note: "could not read the printed number" };
   const n = nums[0];
+  if (n.value === 0 && truth !== 0) return { status: "unverified", truth, parsed: n.value, note: "display precision erased a nonzero value" };
   const kindOk = f.kind === "money" ? n.kind === "money" : n.kind === "percent";
   const ok = kindOk && matchesAtPrecision(n.value, truth, n.decimals, n.explicitSign);
   return ok ? { status: "verified", truth, parsed: n.value, note: "matches its cell" } : { status: "wrong", truth, parsed: n.value, note: "does not match its cell" };

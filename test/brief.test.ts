@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { POST as mcpRoute } from "../api/mcp.ts";
 import { GET as mentionsRoute } from "../api/mentions.ts";
 import { buildBrief, draftEmail, fmtMoney, headline, verifyFigure, wordCount, type FigureSpec } from "../src/brief.ts";
-import { checkDraft } from "../src/draft-check.ts";
+import { checkWithScope as checkDraft } from "./scope.ts";
 import { annualFacts, findMentions, htmlToText, reduceCompany, roleOf, shortName, type XbrlFact } from "../src/edgar.ts";
 
 const load = (t: string) => {

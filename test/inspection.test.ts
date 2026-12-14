@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { wordCount } from "../src/brief.ts";
-import { checkDraft } from "../src/draft-check.ts";
+import { checkWithScope as checkDraft } from "./scope.ts";
 import type { Company } from "../src/model.ts";
 import { inspect, topics, type Topic, type Trial } from "../web/inspection.ts";
 

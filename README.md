@@ -27,7 +27,7 @@ An independent demo for people preparing a manufacturing sales call. One saved S
 - **Drafts.** The editor and `check_draft` share a parser. It reads an entire annual claim before comparing its figures. A named issuer must match the selected company’s name, legal name or ticker. When the issuer or year is omitted, the checker uses the selected company or its latest fiscal year.
 - **Evidence.** Dollar levels require USD cells. Margins and shares require percentages computed from the matching cells. A direction such as “fell to” requires both years. Linked amounts in a comparison can only pass together. A supplied citation must identify a source cell by year, tag and accession.
 - **Precision.** A figure may be rounded or truncated at the precision shown. Neither can turn a nonzero value into a matched zero. The brief adds decimal places for small values.
-- **Limits.** Unknown wording, contradictory signs, unsupported periods, foreign currencies and predictions stay unverified. A supported claim that disagrees with the filing is wrong. Each sentence or line is checked separately. Someone still needs to read the prose and check which company the draft concerns.
+- **Limits.** Unknown wording, contradictory signs, unsupported periods, foreign currencies and predictions stay unverified. A supported claim that disagrees with the filing is wrong. Line wraps stay inside a sentence. Headings carry forward, and a trailing qualifier can change the preceding verdict. Unresolved headings block matches. Write amounts as digits with a dollar sign, USD or a scale word such as “million”. A year-end date has to match the filing cell. Check the surrounding prose yourself.
 - **Years.** Each fiscal year's value comes from that year's own 10-K, for the period that 10-K reports, so later restatements and prior-year comparatives are not used. Changes compare two years' own 10-Ks. The reporting period comes from SEC's filing index; for older 10-Ks a heavy filer's index no longer lists, the filing's latest period counts only if it ended within 300 days of the filing date, else that year is left out. Revenue uses the tag that reaches the latest period, tax-exclusive first on a tie; a goods-only tag is used only when the company tags no total.
 - **Scope.** US GAAP 10-K filers. Foreign filers (20-F, 40-F) get a plain error. Celestica itself switched to 10-K for FY2024, so it has two years on file.
 
@@ -61,7 +61,7 @@ All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 6
 | `src/server.ts` | The MCP server from the December test: `list_companies`, `get_financials`, `get_filing_excerpt` over `data/sec-subset.json`. |
 | `scripts/snapshot.ts` | Saves the example companies through the same API code into `public/snapshot/`. |
 | `scripts/evaluate.ts` | Re-scores the December drafts into `runs/eval.json` and `public/experiment.json`. |
-| `test/` | Vitest: checker rules, the December results reproduce, the MCP server over stdio, the brief and draft checks on saved EDGAR fixtures, the manufacturer scan. |
+| `test/` | Vitest checks the saved December results, the MCP tools, the brief and the manufacturer scan. The draft tests add conflicting qualifiers on both sides of accepted claims across 11 separators. Run `SCOPE_COUNTS=1 npm test -- --reporter=verbose` for the generated counts. |
 
 ## Run it
 

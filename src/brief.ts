@@ -116,6 +116,9 @@ export function headline(c: Company, fy: number): { text: string; figures: Figur
 
 export const wordCount = (s: string) => s.trim().split(/\s+/).length;
 
+export const draftIntro = "Hi Dana,\n\nAhead of Thursday, here are the numbers I'd open with.";
+export const draftClosing = "Happy to walk through where Celestica fits.";
+
 /**
  * A short email draft a seller might send, one metric per sentence, each sentence naming its year.
  * stale=true writes last year's numbers under this year's label: the mistake every memory-only
@@ -141,5 +144,5 @@ export function draftEmail(c: Company, fy: number, stale = false): string {
   if (rd) lines.push(`R&D in FY${fy} ran at ${rd} of revenue.`);
   const inv = at("inventory");
   if (inv) lines.push(`Inventory at the end of FY${fy} stood at ${fmtMoney(inv.value)}.`);
-  return `Hi Dana,\n\nAhead of Thursday, here are the numbers I'd open with.\n\n${lines.join(" ")}\n\nHappy to walk through where Celestica fits.`;
+  return [draftIntro, lines.join(" "), draftClosing].join("\n\n");
 }

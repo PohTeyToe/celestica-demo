@@ -278,9 +278,10 @@ function start() {
     draft.setSelectionRange(Number(b.dataset.start), Number(b.dataset.end));
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>A claim must fit the selected company, year, measure and unit. Omit the company to use the one selected.</p>
-    <p>Direction requires both years. Forecasts, foreign currencies and unfamiliar wording stay unverified. Read the prose yourself.</p>
-    <p>Editing happens in this tab. Only the live tool button sends draft text to the server. No model runs here.</p>`);
+    <p>The checker uses the selected company. With no date, it uses the latest fiscal year on file.</p>
+    <p>Write annual amounts in US dollars and margins as percentages. A rise or fall needs both years.</p>
+    <p>Headings and nearby words can change a result. Check forecasts, other currencies and unfamiliar wording yourself.</p>
+    <p>Editing stays in this tab. Only the live tool button sends your draft to the server.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>
     ${["Fix or remove every wrong number.","Look up unverified claims, even rough estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}

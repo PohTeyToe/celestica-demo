@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildBrief, draftEmail, verifyFigure } from "../src/brief.ts";
 import { matchesAtPrecision } from "../src/check.ts";
-import { checkDraft, type DraftStatus } from "../src/draft-check.ts";
+import type { DraftStatus } from "../src/draft-check.ts";
+import { checkWithScope as checkDraft, probe } from "./scope.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import type { Company } from "../src/model.ts";
 
@@ -18,6 +19,7 @@ function suite(name: string, cases: [string, string][]) {
   describe(name, () => {
     it.each(cases)("%s", (sentence, expected) => {
       const report = checkDraft(sentence, mercury);
+      if (/^V+$/.test(expected)) probe(sentence, mercury);
       expect(report.figures.map(f => f.status)).toEqual([...expected].map(code => verdict[code]));
       for (const f of report.figures) expect(sentence.slice(f.start, f.end)).toBe(f.raw);
     });
@@ -188,3 +190,122 @@ it.each(EXAMPLES)("represents even small nonzero amounts faithfully for $ticker"
     expect(report.summary.figures).toBeGreaterThan(0);
   }
 });
+
+suite("Soft wraps, headings and trailing qualifications", [
+  ["FY2025 revenue was $912.0M\nCAD.", "U"],
+  ["FY2025 revenue was $912.0M\r\nEUR.", "U"],
+  ["FY2025 revenue was $912.0M\nper quarter.", "U"],
+  ["FY2025 revenue was $912.0M\nfor Apple.", "U"],
+  ["FY2025 revenue was $912.0M\nin calendar year 2025.", "U"],
+  ["FY2025 revenue was $912.0M\nwill be.", "U"],
+  ["Apple.\nFY2025 revenue was $912.0M.", "U"],
+  ["FY2025 revenue was $912.0M.\n\nResMed:\nFY2025 revenue was $912.0M.", "VU"],
+  ["FY2025 revenue was $912.0M. Not USD.", "U"],
+  ["FY2025 revenue was $912.0M. Excluding services.", "U"],
+  ["FY2025 net income was $37.9M\nloss.", "V"],
+  ["FY2025 net income was $37.9M\nprofit.", "W"],
+  ["FY2025 revenue was nine hundred and twelve million dollars.", "U"],
+  ["FY2025 gross margin was twenty-seven percent.", "U"],
+  ["Unknown division:\nFY2025 revenue was $912M. FY2025 gross margin was 27.9%.", "UU"],
+  ["Apple:\nFY2025 revenue was $912M. FY2025 net loss was $37.9M.\nMRCY:\nFY2025 revenue was $912M.", "UUV"],
+  ["CAD:\nFY2025 revenue was $912M. FY2025 net loss was $37.9M.\nUSD:\nFY2025 revenue was $912M.", "UUV"],
+  ["FY2025:\nRevenue was $912M. Net loss was $37.9M.", "VV"],
+  ["FY2025:\nRevenue was $983.6M. Net loss was $37.9M.", "WV"],
+  ["Q1 FY2025:\nRevenue was $912M. Net loss was $37.9M.\nFY2025:\nRevenue was $912M.", "UUV"],
+  ["FY2025 revenue was $912M. Not USD. FY2025 net loss was $37.9M.", "UU"],
+  ["FY2025 revenue was $912M. FY2025 gross margin was 27.9%. Excluding services.", "VU"],
+  ["MRCY:\nFY2025 revenue was $912M. FY2025 net loss was $37.9M.", "VV"],
+  ["FY2025 revenue was $912M\nCAD\nFY2025 gross margin was 27.9%.", "UU"],
+  ["FY2025 revenue was $912M. Apple.\nFY2025 revenue was $912M.", "UU"],
+  ["FY2025 revenue was $912M\nFY2025 net income was $37.9M\nloss.", "VV"],
+]);
+
+suite("Ordinary annual statements and their twins", [
+  ["MRCY reported FY2025 revenue of $912.0M.", "V"],
+  ["AAPL reported FY2025 revenue of $912.0M.", "U"],
+  ["MRCY reported FY2025 revenue of $835.3M.", "W"],
+  ["FY2025 revenue totaled US$912.0M.", "V"],
+  ["FY2025 revenue totaled US$912.0B.", "W"],
+  ["FY2025 revenue was USD 912 million.", "V"],
+  ["FY2025 revenue was EUR 912 million.", "U"],
+  ["FY2025 revenue was USD 912 billion.", "W"],
+  ["FY2025 revenue was USD 912,020,000.", "V"],
+  ["FY2025 revenue was USD 912,020,001.", "W"],
+  ["FY2025 revenue was 912 million.", "V"],
+  ["FY2025 revenue was 912 billion.", "W"],
+  ["In FY2025, Mercury Systems generated $912.0M in revenue.", "V"],
+  ["In FY2025, Mercury Systems generated $912.0M in inventory.", "W"],
+  ["In FY2025, Mercury Systems generated $835.3M in revenue.", "W"],
+  ["In FY2025, Apple generated $912.0M in revenue.", "U"],
+  ["FY2025 revenue was $912.0M, an increase of 9.2%.", "VV"],
+  ["FY2025 revenue was $912.0M, an increase of 8.2%.", "UW"],
+  ["FY2025 revenue was $912.0M, a decrease of 9.2%.", "UW"],
+  ["FY2025 revenue was $1.2B, an increase of 9.2%.", "WU"],
+  ["FY2024 revenue was $835.3M, a decrease of 14.2%.", "VV"],
+  ["FY2025 revenue was $912.0M!", "V"],
+  ["FY2025 revenue was $913.0M!", "W"],
+  ["FY2025 net loss was 37.9 million dollars.", "V"],
+  ["FY2025 net loss was 37.9 billion dollars.", "W"],
+  ["FY2025 net profit was 37.9 million dollars.", "W"],
+  ["Please discuss the FY2025 gross margin of 27.9%.", "V"],
+  ["Please discuss the FY2025 gross margin of 28.9%.", "W"],
+  ["Mercury Systems posted FY2025 revenue of $912M.", "V"],
+  ["Mercury Systems posted FY2024 revenue of $912M.", "W"],
+  ["FY2025 revenue came in at $912M.", "V"],
+  ["FY2025 revenue came in at $912B.", "W"],
+  ["FY2025 gross margin came in at USD 27.9%.", "U"],
+  ["FY2025 revenue was $912M for the year ended 2025-06-27.", "V"],
+  ["FY2025 revenue was $912M for the year ended 2025-12-31.", "U"],
+]);
+
+it.each(EXAMPLES)("checks the actual period end for $ticker", ({ ticker }) => {
+  const c = snapshot(ticker);
+  const f = c.facts.find(f => f.metric === "revenue" && f.fiscalYear === 2025)!;
+  const sentence = "FY2025 revenue was $" + f.value.toLocaleString("en-US") + " for the year ended ";
+  const correct = sentence + f.periodEnd + ".";
+  probe(correct, c);
+  expect(checkDraft(correct, c).figures.map(f => f.status)).toEqual(["verified"]);
+  expect(checkDraft(sentence + "2025-01-01.", c).figures.map(f => f.status)).toEqual(["unsupported"]);
+});
+
+suite("A qualifier cannot be hidden by whitespace, a numeral or a citation", [
+  ["FY2025 revenue was USD 912\r\nmillion.", "V"],
+  ["FY2025 revenue was US$\r\n912 million.", "V"],
+  ["FY2025 revenue was USD 912\r\nbillion.", "W"],
+  ["FY2025 revenue was 912\nmillion\ndollars.", "V"],
+  ["FY2025 revenue was USD 912 million dollars.", "V"],
+  ["FY2025 revenue was USD 912 million euros.", "U"],
+  ["FY2025 revenue was USD912 million.", "V"],
+  ["FY2025 revenue was USD912 billion.", "W"],
+  ["FY2025 revenue was $912M [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] USD.", "U"],
+  ["FY2025 revenue was USD [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] $912M.", "U"],
+  ["FY2025 revenue was $912M. For 3 months.", "U"],
+  ["FY2025 revenue was $912M. For 6 months.", "U"],
+  ["FY2025 revenue was $912M. Not USD 1.", "UU"],
+  ["FY2025 revenue was $912M. Quarterly. FY2025 net loss was $37.9M.", "UU"],
+  ["FY2025 revenue was $912M. Projected. FY2025 net loss was $37.9M.", "UU"],
+  ["FY2025 revenue was $912M. NOT. FY2025 net loss was $37.9M.", "UU"],
+  ["FY2025\nRevenue was $912M. Net loss was $37.9M.", "VV"],
+  ["FY2025 revenue was $912M\nApple:\nFY2025 net loss was $37.9M.", "VU"],
+  ["Acme 123:\nFY2025 revenue was $912M. FY2025 net loss was $37.9M.", "UUU"],
+  ["CAD:\nFY2025 revenue was $912M.\nMRCY:\nUSD:\nFY2025 net loss was $37.9M.", "UV"],
+  ["CAD:\nFY2025 revenue was $912M.\nMRCY:\nFY2025 net loss was $37.9M.", "UU"],
+  ["Apple:\nFY2025 revenue was $912M.\nUSD:\nFY2025 net loss was $37.9M.", "UU"],
+  ["Q1:\nFY2025 revenue was $912M.\nMRCY:\nFY2025 net loss was $37.9M.", "UU"],
+  ["FY2025 revenue was $912M, an increase of -9.2%.", "UU"],
+  ["FY2025 revenue was $912M, an increase of $9.2M.", "UU"],
+  ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "UU"],
+]);
+
+suite("Scope changes are specific to the qualifier", [
+  ["FY2025 revenue was $0B. FY2025 revenue was $0.9B.", "UV"],
+  ["In CAD:\nFY2025 revenue was $912M.\nMercury Systems:\nFY2025 net loss was $37.9M.", "UU"],
+  ["First half:\nFY2025 revenue was $912M.\nMRCY:\nFY2025 net loss was $37.9M.", "UU"],
+  ["USD:\nFY2025 revenue was $912M.\nFY2024:\nRevenue was $835.3M.", "VV"],
+  ["FY2025 revenue was $912M. USD.", "V"],
+  ["FY2025 revenue was $912M. FY2024.", "U"],
+  ["FY2025 revenue was $912M. FY2025.", "V"],
+  ["FY2025 revenue was $912M. MRCY.", "V"],
+  ["FY2025 revenue was $912M. Q4.", "U"],
+  ["FY2025 revenue was $912M. CAD.\nFY2025 gross margin was 27.9%.", "UU"],
+]);

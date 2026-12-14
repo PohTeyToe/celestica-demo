@@ -2,8 +2,12 @@
   "name": "celestica-demo",
   "private": true,
   "type": "module",
-  "description": "Account briefs with receipts: an agent drafts account briefs from SEC filings through an MCP server, and a code check verifies every number.",
+  "description": "Account brief, checked against the filing: type a ticker, get a seller's brief built from SEC EDGAR where every number is matched to the XBRL cell it came from.",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "snapshot": "node scripts/snapshot.ts",
     "fetch": "node scripts/fetch-sec.ts",
     "mcp": "node src/server.ts",
     "agent": "node scripts/run-agent.ts",
@@ -21,6 +25,9 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vite": "^8.4.2",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1"
   }
 }

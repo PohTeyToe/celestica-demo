@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Account brief, checked against the filing</title>
+  <meta name="description" content="Type a ticker. Get the account brief a Celestica seller wants, built from SEC EDGAR, with every number matched to the filing cell it came from.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23262a3d'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5' stroke='%2373d49b' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="bar">
+    <p class="mark"><span class="mark-box" aria-hidden="true"></span>Account brief <span class="mark-sub">for Celestica sellers</span></p>
+    <nav aria-label="Page">
+      <a href="#draft">Check a draft</a>
+      <a href="#agents">For agents</a>
+      <a href="#how">How it checks</a>
+      <a href="https://github.com/PohTeyToe/celestica-demo">Code</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="Account brief">
+      <form class="ticker" id="ticker-form" role="search">
+        <label for="ticker-input">Ticker</label>
+        <input id="ticker-input" name="t" autocomplete="off" spellcheck="false" maxlength="10" value="CLS" aria-describedby="ticker-status">
+        <button type="submit">Brief it</button>
+        <p class="status" id="ticker-status" aria-live="polite"></p>
+      </form>
+      <div class="chips" id="chips" aria-label="Example accounts"></div>
+
+      <div class="grid">
+        <article class="sheet" id="sheet" aria-live="polite">
+          <p class="eyebrow" id="eyebrow"></p>
+          <h1 id="headline"></h1>
+          <p class="src" id="src"></p>
+          <dl class="rows" id="rows"></dl>
+        </article>
+
+        <aside class="filing" aria-label="The filing">
+          <div class="filing-head">
+            <p>The filing, cell by cell</p>
+            <button type="button" class="pause" id="pause" aria-pressed="false">Pause</button>
+          </div>
+          <svg class="chart" id="chart" viewBox="0 0 600 180" role="img" aria-label="Revenue by fiscal year"></svg>
+          <div class="years">
+            <label for="year" class="sr">Fiscal year</label>
+            <input type="range" id="year" min="0" max="0" step="1" value="0">
+            <div class="year-ticks" id="year-ticks"></div>
+          </div>
+          <div class="receipt" id="receipt"></div>
+          <p class="fine" id="filing-fine">Cells from SEC EDGAR via a small keyless proxy. Each year comes from its own 10-K.</p>
+        </aside>
+      </div>
+
+      <section class="named" id="named" aria-labelledby="named-h">
+        <h2 id="named-h">Manufacturers its latest 10-K names</h2>
+        <p class="fine">Found by name in the 10-K text. The tag is a keyword rule, so read the sentence.</p>
+        <ul id="named-list"></ul>
+      </section>
+    </section>
+
+    <section class="draft" id="draft" aria-labelledby="draft-h">
+      <div class="draft-head">
+        <h2 id="draft-h">Check a draft before it goes out</h2>
+        <p id="draft-lede"></p>
+        <div class="seg" role="group" aria-label="Draft written from">
+          <button type="button" id="draft-fresh" aria-pressed="true"></button>
+          <button type="button" id="draft-stale" aria-pressed="false"></button>
+        </div>
+        <p class="fine" id="draft-fine"></p>
+      </div>
+      <div class="draft-grid">
+        <div>
+          <label for="draft-text" class="draft-label">Draft (edit anything, or paste your own)</label>
+          <textarea id="draft-text" spellcheck="false" rows="10" maxlength="20000"></textarea>
+        </div>
+        <div>
+          <p class="draft-label" id="draft-count"></p>
+          <div class="draft-out" id="draft-out" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="sop">
+        <h3>Before you send a brief</h3>
+        <ol>
+          <li>Fix or delete every red number first.</li>
+          <li>Check the latest year quoted. If a newer 10-K is out, the brief is stale.</li>
+          <li>Tap one figure at random and confirm its cell is the right filing.</li>
+          <li>"About" and "roughly" don't make a wrong number safe; the check reads the number written.</li>
+          <li>The check reads numbers, not words. Read the sentences yourself.</li>
+        </ol>
+        <p class="fine">The same one-screen SOP is in the repo as <a href="https://github.com/PohTeyToe/celestica-demo/blob/main/outputs/SOP.md">outputs/SOP.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="agents" id="agents" aria-labelledby="agents-h">
+      <div class="agents-copy">
+        <h2 id="agents-h">Give your agent the same checked cells</h2>
+        <p>An agent doing account research should quote numbers that carry their cell, then have its draft checked before a seller sends it. The checks on this page are also a live MCP server, so Claude Code, Gemini CLI or any MCP client can call them.</p>
+        <pre class="cmd"><code id="mcp-cmd">claude mcp add --transport http account-brief https://celestica-demo.vercel.app/api/mcp</code></pre>
+        <ul class="tools">
+          <li><code>get_account_brief</code> the figures above, each with its cells and a citation</li>
+          <li><code>check_draft</code> the draft check, for text the agent wrote</li>
+          <li><code>find_manufacturers</code> the 10-K sentences naming contract manufacturers</li>
+        </ul>
+        <button type="button" class="run" id="mcp-run">Send the draft above to check_draft</button>
+        <p class="fine">Keyless and read-only. No model runs on this site; the agent is yours.</p>
+      </div>
+      <pre class="mcp-out" id="mcp-out" aria-live="polite">The tool's reply shows here.</pre>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-h">
+      <h2 id="how-h">How it checks</h2>
+      <ol class="how-list">
+        <li><strong>Brief numbers.</strong> Each one is printed from one or two XBRL cells, read back from the printed text, and matched at the precision printed. Green only on a match. A year's cells must come from that year's own 10-K, for the period it reports.</li>
+        <li><strong>Drafts.</strong> Each number is read against the metric, fiscal year and direction its own clause names ("grew", "net loss"), or the latest year if none. It must match that one cell. Digits that happen to appear elsewhere in the filing don't count. Shapes it can't read for sure, like "rose by $2.7B" or a quarter, stay grey.</li>
+        <li><strong>Grey</strong> means it couldn't be checked. It is never counted as a pass.</li>
+        <li><strong>Source.</strong> SEC's companyfacts and submissions JSON, forwarded by <code>/api/company</code> because SEC blocks browser requests. SEC's answers are cached for up to an hour. No key, no model, and nothing you type is saved.</li>
+        <li><strong>Manufacturers.</strong> <code>/api/mentions</code> reads the latest 10-K and looks for 14 contract manufacturers by name.</li>
+        <li><strong>Agents.</strong> <code>/api/mcp</code> serves the same code as three MCP tools. Drafts sent to it are checked, not saved.</li>
+      </ol>
+
+      <div class="dec" id="dec">
+        <h3>Before this: the December test</h3>
+        <p id="dec-lede"></p>
+        <div class="dec-table-wrap"><table class="dec-table" id="dec-table"></table></div>
+        <p class="fine" id="dec-fine"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Built by Abdallah Safi from two Celestica job postings and public SEC filings. Not made with or for Celestica. <a href="https://github.com/PohTeyToe/celestica-demo">Source on GitHub</a>.</p>
+  </footer>
+
+  <script type="module" src="/web/main.ts"></script>
+</body>
+</html>

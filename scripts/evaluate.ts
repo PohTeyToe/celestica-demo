@@ -59,13 +59,14 @@ const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` 
 const results = evaluateAll();
 const sum = totals(results);
 mkdirSync(join(root, "outputs"), { recursive: true });
+mkdirSync(join(root, "public"), { recursive: true });
 writeFileSync(join(root, "runs/eval.json"), JSON.stringify({ totals: sum, results }, null, 2) + "\n");
 
 const rows = ds.companies.map((c) => tableRow(c, checkBrief(read(`runs/${c.ticker}/v2.md`), c)));
 const header = Object.keys(rows[0]);
 const csv = [header.join(","), ...rows.map((r) => header.map((h) => csvCell(String(r[h as keyof typeof r]))).join(","))].join("\n") + "\n";
 writeFileSync(join(root, "outputs/account-table.csv"), csv);
-writeFileSync(join(root, "site/account-table.csv"), csv);
+writeFileSync(join(root, "public/account-table.csv"), csv);
 
 // Latest fiscal year a brief gives a figure for, to spot briefs written from stale memory.
 const yearsQuoted = (text: string) => [...text.matchAll(/FY\s?(\d{4})/g)].map((m) => Number(m[1]));
@@ -100,7 +101,7 @@ const site = {
     };
   }),
 };
-writeFileSync(join(root, "site/data.json"), JSON.stringify(site) + "\n");
+writeFileSync(join(root, "public/experiment.json"), JSON.stringify(site) + "\n");
 
 for (const v of VERSIONS) {
   const t = sum[v];

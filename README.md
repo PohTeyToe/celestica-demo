@@ -1,88 +1,80 @@
-# Account briefs with receipts
+# Account brief, checked against the filing
 
-An agent drafts a one-page account brief for a public company from SEC filings, pulling every figure through an MCP server. Then plain code checks every number in the brief against the filings before anyone reads it.
+Type a ticker. The page pulls that company's 10-K figures live from SEC EDGAR and builds the short brief a Celestica seller would want before a first call: revenue and growth, margins, R&D and capital spending as a share of revenue, inventory, and which contract manufacturers its 10-K names (Celestica, Jabil, Flex, Sanmina and ten others), with the sentence that names them.
+
+Every number in the brief lights green only after it is read back from the printed text and matched, at the precision printed, against the XBRL cell it came from. Tap a number to see that cell: tag, fiscal year, exact value, accession number, filing date, and links to the filing and to that tag's history at SEC (the row with the same accession is the cell).
 
 Live page: https://celestica-demo.vercel.app
 
-Built from two Celestica job postings and public SEC filings. Not made with or for Celestica, and Celestica isn't involved. The four companies are public companies I picked, one per market Celestica's ATS segment names. They aren't Celestica's accounts or customers.
+Built from two Celestica job postings and public SEC filings. Not made with or for Celestica, and Celestica isn't involved.
 
-## Results from the saved run
+## What to try
 
-Same brief template, same model (`claude-sonnet-5-5` through the Claude Code CLI), one run per draft. v1 had no tools. v2 had only the MCP tools and had to cite each figure.
+- Celestica (CLS) loads first. Its headline is computed from its FY2025 10-K.
+- Tap Luminar (LAZR). Its 10-K says Celestica ran final assembly of its LiDAR sensors, then sent a notice of termination on November 1, 2025.
+- Tap Arista (ANET). Its 10-K names Jabil, Sanmina and Foxconn as its primary manufacturing partners.
+- Type any US-listed ticker that files a 10-K.
+- Drag the year slider. The brief rebuilds for that year and every number re-checks.
+- In "Check a draft", change a number in the email or paste your own. Flip "Written from last year's 10-K" to see the stale-year mistake go red.
+- Point your own agent at `/api/mcp` (see "For agents" on the page) and it gets the same checked cells and the same draft check as tools.
 
-| Company | Market | v1 figures matched | v1 wrong | v2 figures matched | v2 citations traced |
-|-|-|-|-|-|-|
-| Enphase Energy (ENPH) | Industrial and Smart Energy | 6 of 6 | 0 | 17 of 17 | 18 of 21 |
-| Mercury Systems (MRCY) | Aerospace and Defense | 4 of 9 | 5 | 15 of 15 | 21 of 21 |
-| FormFactor (FORM) | Semiconductor Capital Equipment | 5 of 14 | 9 | 14 of 14 | 22 of 22 |
-| ResMed (RMD) | HealthTech | 8 of 14 | 6 | 15 of 15 | 21 of 21 |
-| **Total** | | **23 of 43** | **20** | **61 of 61** | **82 of 85** |
+## What's real and what isn't
 
-What stood out:
+- Real and live: every figure, from SEC's companyfacts and submissions JSON through the proxy, which caches SEC's answers for up to an hour. The example companies paint first from a copy saved by `npm run snapshot` (same code, same data) and then refresh live; the status line says which.
+- Real: the manufacturer sentences, read from the latest 10-K document through the proxy (results cached for up to an hour).
+- Ours, and labelled as ours: the Celestica segment shown beside each company is a rough map from its SEC industry code. The role tag on each manufacturer sentence (supply chain, competitor, peer group, people link, relationship change) is a keyword rule.
+- Simulated, and labelled: the "Written from last year's 10-K" draft puts last year's real numbers under this year's label.
+- Example email: written by code from the cells, addressed to a made-up "Dana".
+- No model runs on this site, and no key. Nothing a visitor types is saved.
 
-- The memory-only Enphase brief got all six of its numbers right. The other three missed between 5 and 9 each. Mercury's said FY2025 revenue was about $989M and growth about 18%. The 10-K says $912.0M and 9.2%. FormFactor's put FY2023 net income at about $23M. The 10-K says $82.4M.
-- All four memory-only briefs stopped one fiscal year before the latest 10-K on file. To be fair to the model, all four said so and called their figures approximate. Three still carried wrong numbers a seller could paste into an email.
-- The tool-backed briefs matched on every figure. Three Enphase citations dropped the XBRL tag (`[FY2025, …0001463101-26-000013]`), so they name the filing but not the value. The checker counts those as partial, not traced.
-- The check reads numbers only. The Mercury memory draft calls FY2025 operating income "modestly positive". The 10-K shows a $19.6M loss. No number, no flag.
+## How the checks decide
 
-Full per-figure results: `runs/eval.json`. Briefs: `runs/{TICKER}/v1.md` and `v2.md`. Tool calls with their responses: `runs/{TICKER}/v2.tool-calls.json`. Prompts and run metadata: `runs/manifest.json`.
+- **Brief figures.** Each figure keeps the one or two cells it was printed from. `verifyFigure` parses the printed text, recomputes the true value from the cells (a ratio or a change for percentages), and requires a match at the printed precision: "$12.39B" matches $12,390,900,000, "$12.38B" doesn't. A written sign must match. A figure with no cell behind it is grey, never green.
+- **Drafts** (`src/draft-check.ts`). A number turns green or red only when its sentence has a shape the checker fully reads: a dollar level ("revenue was $12.39B", "a net loss of $19.6M"), a margin or share ("gross margin was 12.1%"), or a year-on-year change ("revenue grew 28.5%"), each with an optional comparison ("more than", "no less than"). Each sentence is cut into clauses; a number takes its metric, year and direction from its own clause, and "up from $9.65B" means the year before. It must match that one cell, or the ratio built from two cells, sign included: an unsigned 118.5% margin does not match -118.5%. "$12.39B" said of inventory is wrong even though it is Celestica's revenue. Every citation after a number must resolve, and only to that number's cells. Grey on purpose: dollar changes ("rose by $2.7B"), margin changes (points or percent?), % changes in a loss, a base year other than the year before, quarters, numbers with no currency. Grey is never a pass.
+- **Years.** Each fiscal year's value comes from that year's own 10-K, for the period that 10-K reports, so later restatements and prior-year comparatives are not used. Changes compare two years' own 10-Ks. The reporting period comes from SEC's filing index; for older 10-Ks a heavy filer's index no longer lists, the filing's latest period counts only if it ended within 300 days of the filing date, else that year is left out. Revenue uses the tag that reaches the latest period, tax-exclusive first on a tie; a goods-only tag is used only when the company tags no total.
+- **Scope.** US GAAP 10-K filers. Foreign filers (20-F, 40-F) get a plain error. Celestica itself switched to 10-K for FY2024, so it has two years on file.
 
-## How the check decides
+## The December test, kept below the fold
 
-- It pulls every money amount, percentage and count out of the brief. It skips years, dates, form names like "10-K", list markers and standard numbers like "ISO 13485".
-- **Tolerance.** A figure matches when the filing value, rounded or truncated to the digits written, equals it. "$1.33B" matches $1,330,383,000. "$102M" matches $102,658,000. "$836M" does not match $835,300,000. Words like "about" or "~" get no extra room.
-- **Signs.** A written minus sign must match. Unsigned figures compare by size, so "net loss of $29.7M" matches -$29.7M.
-- **Which value.** It matches against the fiscal year and metric named in the same sentence. Percentages are checked against values computed from the filings: year-over-year change, gross, operating and net margin, and R&D as a share of revenue. Counts like "160 countries" are checked against the 10-K text excerpt.
-- **Results.** *Verified* means a filing value matches. *Wrong* means the sentence names a year and metric and the number doesn't match it. *No source* means nothing in the saved data backs it, which can also mean it's outside the four saved years.
-- **Citations.** A citation is traced when its fiscal year, accession number and XBRL tag (or a plain metric name) point at exactly one saved value. A figure is citation-backed when its citation points at the very value(s) behind it.
+Before this version, Claude (`claude-sonnet-5-5` through the Claude Code CLI) wrote a brief on each of four public companies twice, once from memory and once through an MCP server over saved filings, and the checker scored both. One run per draft.
+
+| Company | Market (my pick) | From memory, figures matched | Through MCP tools, figures matched |
+|-|-|-|-|
+| Enphase Energy (ENPH) | Industrial and Smart Energy | 6 of 6 | 17 of 17 |
+| Mercury Systems (MRCY) | Aerospace and Defense | 4 of 9 | 15 of 15 |
+| FormFactor (FORM) | Semiconductor Capital Equipment | 5 of 14 | 14 of 14 |
+| ResMed (RMD) | HealthTech | 8 of 14 | 15 of 15 |
+| **Total** | | **23 of 43** | **61 of 61** |
+
+All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 61 tool-backed matches, 59 matched an XBRL cell and 2 (Enphase unit and country counts) matched the 10-K business text. 82 of 85 citations traced to a specific value. Full results: `runs/eval.json`; drafts and tool calls: `runs/`. The four drafts are a demo, not a benchmark.
 
 ## Pieces
 
 | Path | What it is |
 |-|-|
-| `scripts/fetch-sec.ts` | Pulls XBRL company facts, filing metadata and the opening of 10-K Item 1 from SEC EDGAR. Writes `data/sec-subset.json`. |
-| `data/sec-subset.json` | The saved data: 4 fiscal years x 5 metrics per company, each with its XBRL tag and accession number, plus filing and source URLs. |
-| `src/server.ts` | MCP server (official TypeScript SDK, stdio). Tools: `list_companies`, `get_financials(ticker, metrics?, years?)`, `get_filing_excerpt(ticker, section)`. |
-| `agent/account-brief.md` | The brief template both drafts share. |
-| `scripts/run-agent.ts` | Runs `claude -p` once per draft from an empty temp folder, saves the brief and every tool call. |
-| `src/check.ts` | The checker. No model involved. |
-| `scripts/evaluate.ts` | Checks every brief, writes `runs/eval.json`, `outputs/account-table.csv` and the page data. |
-| `outputs/account-table.csv` | One row per company: market, latest revenue, growth, gross margin, R&D share, brief figures verified. Pastes into Google Sheets. |
-| `outputs/SOP.md` | One-screen checklist: how a seller reads a brief before sending it. |
-| `site/` | Static page that replays the saved runs. No secrets, no API calls. |
-| `test/` | Vitest: checker rules, the published results reproduce, and the MCP server over stdio. |
+| `index.html`, `web/` | The page (Vite, plain TypeScript, no framework). |
+| `api/company.ts` | `GET /api/company?ticker=CLS`. Resolves the ticker, fetches companyfacts and submissions from SEC with a generic User-Agent, returns the reduced cells. SEC blocks browser requests to these endpoints, hence the route. |
+| `api/mentions.ts` | `GET /api/mentions?cik=&accession=&doc=`. Reads one 10-K document and returns the contract manufacturers it names. Inputs are pattern-checked before any fetch. |
+| `src/edgar.ts` | Picks one annual value per fiscal year per metric, the segment map, and the manufacturer scan. |
+| `src/brief.ts` | Builds the brief, the headline and the example email; `verifyFigure` checks each figure against its cells. |
+| `src/draft-check.ts` | The draft checker used by the page and the MCP `check_draft` tool. |
+| `src/check.ts` | The December test's checker, kept as published so its results reproduce. |
+| `api/mcp.ts` | `POST /api/mcp`. The same code as three MCP tools: `get_account_brief`, `check_draft`, `find_manufacturers`. Stateless and keyless. |
+| `src/server.ts` | The MCP server from the December test: `list_companies`, `get_financials`, `get_filing_excerpt` over `data/sec-subset.json`. |
+| `scripts/snapshot.ts` | Saves the example companies through the same API code into `public/snapshot/`. |
+| `scripts/evaluate.ts` | Re-scores the December drafts into `runs/eval.json` and `public/experiment.json`. |
+| `test/` | Vitest: checker rules, the December results reproduce, the MCP server over stdio, the brief and draft checks on saved EDGAR fixtures, the manufacturer scan. |
 
 ## Run it
 
-Needs Node 23.6 or newer (it runs the TypeScript directly).
+Needs Node 23.6 or newer.
 
 ```sh
 npm install
-npm test               # 27 tests
-npm run fetch          # refresh data/sec-subset.json from EDGAR
-npm run agent          # rerun the agent (needs a signed-in Claude Code CLI)
-npm run eval           # recheck the briefs, rebuild the CSV and page data
+npm test           # all tests
+npm run dev        # page and /api on http://localhost:5173
+npm run build      # static page into dist/
+npm run snapshot   # refresh the saved example companies from EDGAR
 ```
 
-## Connect the MCP server to Claude Code or another client
-
-Claude Code:
-
-```sh
-claude mcp add sec-filings -- node /absolute/path/to/celestica-demo/src/server.ts
-```
-
-Then ask: "Use sec-filings to get FormFactor's revenue and R&D for FY2024 and FY2025."
-
-Any client that reads an `mcpServers` JSON config (Claude Desktop, Cursor, others): copy `mcp.example.json` and set the path. For a one-off run:
-
-```sh
-claude -p "Draft a brief on ResMed" --mcp-config mcp.json --strict-mcp-config --allowedTools mcp__sec-filings
-```
-
-## What's real and what isn't
-
-- Real: the SEC data, the agent runs, the tool calls and the check results. Nothing on the page is edited by hand.
-- Picked by me: the four companies and their market labels.
-- Not claimed: four companies and one run per draft make a demo, not a benchmark. A rerun can give different drafts.
-- Data source: SEC EDGAR companyfacts and submissions APIs and the filed 10-K documents, retrieved with a generic User-Agent. URLs and accession numbers for every value are in `data/sec-subset.json`.
+Connect an agent to the live tools: `claude mcp add --transport http account-brief https://celestica-demo.vercel.app/api/mcp`. The December MCP server over saved data still runs over stdio: `claude mcp add sec-filings -- node /absolute/path/to/celestica-demo/src/server.ts`.

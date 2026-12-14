@@ -4,7 +4,7 @@
 // digits shown. "$1.33B" matches $1,330,383,000; "$102M" matches $102,658,000 (truncated);
 // "10.7%" matches a computed 10.72%. A written minus sign must match the filing's sign; unsigned
 // figures compare by size, so "net loss of $29.7M" matches -29,700,000.
-import { derivedValues, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./data.ts";
+import { derivedValues, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export type FigureKind = "money" | "percent" | "number";
 export type Status = "verified" | "wrong" | "unsupported";
@@ -45,23 +45,25 @@ export type Report = {
 };
 
 const ACCN = /\d{10}-\d{2}-\d{6}/;
-const CITATION = /\[[^\][]*?\d{10}-\d{2}-\d{6}[^\][]*?\]/g;
+export const CITATION = /\[[^\][]*?\d{10}-\d{2}-\d{6}[^\][]*?\]/g;
 const SCALE: Record<string, number> = { thousand: 1e3, k: 1e3, million: 1e6, mn: 1e6, m: 1e6, billion: 1e9, bn: 1e9, b: 1e9, trillion: 1e12, t: 1e12 };
 const MONTH = /(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*$/i;
 
-// sign, dollar, digits, optional decimals, optional scale word, optional percent
-// "(19.6)" in accounting style means negative.
-const NUMBER = /(?<![\w.,$\-−(])([-−+]?)\s?(\$?)\s?(\(?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\)?(?:\s?(thousand|million|billion|trillion|bn|mn|[KMBT])(?![A-Za-z]))?(\s?%|\s?percent\b)?(?![\w\-])/g;
+// sign, dollar, digits, optional decimals, optional scale word, optional percent.
+// Accounting parentheses mean negative for money only: "$(19.6)M" and "($19.6M)". "(28.5%)" is just an aside.
+const NUMBER = /(?<![\w.,$\-−(])([-−+]?)(\(?)\s?(\$?)\s?(\(?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(\)?)(?:\s?(thousand|million|billion|trillion|bn|mn|[KMBT])(?![A-Za-z]))?(\)?)(\s?%|\s?percent\b)?(?![\w\-])/g;
 
-const METRIC_WORDS: [Metric, RegExp][] = [
+export const METRIC_WORDS: [Metric, RegExp][] = [
   ["revenue", /\b(revenue|sales|top line)/i],
   ["gross_profit", /\bgross (profit|margin)/i],
   ["operating_income", /\boperating (income|loss|profit|margin)/i],
   ["net_income", /\bnet (income|loss|profit|margin|earnings)/i],
   ["rd_expense", /\b(R&D|research and development|R\s?and\s?D)\b/i],
+  ["capex", /\b(capex|capital (spending|expenditures?|spend))/i],
+  ["inventory", /\binventor(y|ies)\b/i],
 ];
 const GROWTH_WORDS = /(?<![-\w])(growth|grew|grow|change|changed|decline[ds]?|fell|fall|down|drop(ped)?|decrease[ds]?|increase[ds]?|rose|up|y\/y|yoy|year[- ]over[- ]year)(?![-\w])/i;
-const COMPARATOR = /\b(under|below|less than|more than|over|above|at least|exceed(?:ed|s|ing)?)\s*$/i;
+export const COMPARATOR = /\b(under|below|less than|more than|over|above|at least|exceed(?:ed|s|ing)?)\s*$/i;
 
 // One bracket can hold several sources separated by ";". A source resolves when it pins down exactly one
 // saved fact: fiscal year + accession + an XBRL tag (or a plain metric name such as "revenue").
@@ -112,17 +114,17 @@ export function matchesAtPrecision(written: number, actual: number, decimals: nu
 }
 
 const fmtMoney = (v: number) => `${v < 0 ? "-" : ""}$${(Math.abs(v) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
-const describeFact = (f: Fact) => `FY${f.fiscalYear} ${METRIC_LABELS[f.metric]} ${fmtMoney(f.value)}`;
-const describeDerived = (d: Derived) => `FY${d.fiscalYear} ${d.label} ${d.percent.toFixed(1)}%`;
+export const describeFact = (f: Fact) => `FY${f.fiscalYear} ${METRIC_LABELS[f.metric]} ${fmtMoney(f.value)}`;
+export const describeDerived = (d: Derived) => `FY${d.fiscalYear} ${d.label} ${d.percent.toFixed(1)}%`;
 
-type Parsed = { raw: string; start: number; end: number; kind: FigureKind; value: number; decimals: number; explicitSign: boolean; comparator?: string };
+export type Parsed = { raw: string; start: number; end: number; kind: FigureKind; value: number; decimals: number; explicitSign: boolean; comparator?: string };
 
 // Every checkable number in a stretch of text (citations already blanked out).
 export function extractNumbers(text: string, offset = 0): Parsed[] {
   const out: Parsed[] = [];
   for (const m of text.matchAll(NUMBER)) {
-    const [raw, sign, dollar, paren, int, frac = "", scaleWord, pct] = m;
-    const start = m.index! + raw.indexOf(raw.trimStart());
+    const [raw, sign, openOut, dollar, openIn, int, frac = "", closeIn, scaleWord, closeOut, pct] = m;
+    const start = m.index! + raw.search(/[-−+$\d]/);
     const before = text.slice(0, m.index);
     const digits = Number(int.replace(/,/g, "") + frac);
     const isPlainYear = !dollar && !pct && !scaleWord && !frac && /^(19|20)\d{2}$/.test(int);
@@ -131,7 +133,8 @@ export function extractNumbers(text: string, offset = 0): Parsed[] {
     if (/item\s*$/i.test(before)) continue; // "Item 1"
     if (!dollar && !pct && !scaleWord && /\b[A-Z]{2,}[\s/-]?$/.test(before)) continue; // identifiers such as "ISO 13485"
     if (/^\s*$/.test(before.slice(before.lastIndexOf("\n") + 1)) && /^\d+\.\s/.test(text.slice(m.index!))) continue; // numbered list marker
-    const neg = sign === "-" || sign === "−" || paren === "(";
+    const accountingNegative = !!dollar && !pct && !!(openOut || openIn) && !!(closeIn || closeOut);
+    const neg = sign === "-" || sign === "−" || accountingNegative;
     const decimals = frac.length > 0 ? frac.length - 1 : 0;
     let kind: FigureKind = "number";
     let value = digits;
@@ -149,7 +152,7 @@ export function extractNumbers(text: string, offset = 0): Parsed[] {
   return out;
 }
 
-function yearsIn(text: string): number[] {
+export function yearsIn(text: string): number[] {
   return [...new Set([...text.matchAll(/(?<![\d-])(?:FY\s?|fiscal (?:year )?)?((?:19|20)\d{2})(?![\d-])/gi)].map((m) => Number(m[1])))];
 }
 
@@ -164,11 +167,12 @@ function allowedDerivedKeys(text: string, metrics: Metric[]): Set<string> | null
   if (/operating margin/i.test(text)) keys.add("operating_margin");
   if (/net margin/i.test(text)) keys.add("net_margin");
   if (metrics.includes("rd_expense") && /(share|of revenue|of sales|intensity|% of)/i.test(text)) keys.add("rd_share");
+  if (metrics.includes("capex") && /(share|of revenue|of sales|intensity|% of)/i.test(text)) keys.add("capex_share");
   return keys.size ? keys : null;
 }
 
 // Split into sentences, keeping offsets. Bullets and lines are hard breaks.
-function sentences(text: string): { text: string; start: number }[] {
+export function sentences(text: string): { text: string; start: number }[] {
   const out: { text: string; start: number }[] = [];
   let offset = 0;
   for (const line of text.split("\n")) {
@@ -224,7 +228,8 @@ export function checkBrief(text: string, c: Company): Report {
         const latest = pool.filter((x) => x.fiscalYear === fy);
         if (latest.length) {
           const below = /under|below|less/.test(n.comparator);
-          const ok = latest.every((x) => (below ? x.v < n.value : x.v > n.value));
+          const inclusive = n.comparator === "at least";
+          const ok = latest.every((x) => (below ? x.v < n.value : inclusive ? x.v >= n.value : x.v > n.value));
           status = ok ? "verified" : "wrong";
           (ok ? (matched = latest.map((x) => x.d).join("; ")) : (expected = latest.map((x) => x.d).join("; ")));
         }

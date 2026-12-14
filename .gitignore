@@ -11,3 +11,7 @@ __pycache__/
 .venv/
 venv/
 *.log
+BRIEF.md
+PRODUCT.md
+REVIEW.md
+_review_screenshots/

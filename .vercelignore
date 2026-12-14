@@ -1,3 +1,11 @@
-/*
-!site
-!vercel.json
+node_modules
+dist
+.playwright-cli
+_review_screenshots
+BRIEF.md
+PRODUCT.md
+REVIEW.md
+runs
+agent
+outputs
+test

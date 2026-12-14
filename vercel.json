@@ -1,8 +1,12 @@
 {
-  "framework": null,
-  "installCommand": "echo static site, no install",
-  "buildCommand": "echo static site, no build",
-  "outputDirectory": "site",
+  "framework": "vite",
+  "installCommand": "npm install",
+  "buildCommand": "vite build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/mentions.ts": { "maxDuration": 30 },
+    "api/company.ts": { "maxDuration": 20 }
+  },
   "headers": [
     { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
   ]

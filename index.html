@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Account Briefs with Receipts | Celestica sales demo</title>
-  <meta name="description" content="Catch a mistake in Claude's sales brief, then check your own draft against a company's annual filing.">
+  <meta name="description" content="See which year Claude missed at Celestica, then compare your own draft with an annual filing.">
   <link rel="icon" href="/mark.svg">
   <link rel="preload" as="fetch" href="/experiment.json" crossorigin>
-  <link rel="preload" as="fetch" href="/snapshot/MRCY.json" crossorigin>
+  <link rel="preload" as="fetch" href="/follow-up.json" crossorigin>
+  <link rel="preload" as="fetch" href="/snapshot/CLS.json" crossorigin>
 </head>
 <body>
   <header>
@@ -27,7 +28,8 @@
         <p class="kicker" id="setup">Before the sales call</p>
         <h1 id="headline" aria-live="polite">Checking the sales brief…</h1>
         <p id="prompt">Checking the saved estimates…</p>
-        <div class="switch" id="claims" role="group" aria-label="Inspect a figure"></div>
+        <div class="switch" id="claims" role="group" aria-label="Inspect a company"></div>
+        <div id="topics" hidden></div>
       </div>
       <div class="floor">
         <div id="line"></div>
@@ -45,8 +47,7 @@
       <div class="wrap">
         <div class="split">
           <div>
-            <p class="kicker">Sales call prep</p>
-            <h2>Check your own draft</h2>
+            <h2>Check a draft</h2>
           </div>
           <form id="ticker-form" role="search">
             <label class="sr" for="account">Choose an example company</label>
@@ -57,13 +58,15 @@
           </form>
         </div>
         <p id="ticker-status" role="status"></p>
+        <p class="fine" id="basis">Original annual filings as filed. Amendments and later restatements are excluded.</p>
         <div id="desk">
           <article class="editor">
             <div class="toolbar">
-              <label for="draft-text">Edit or paste text</label>
+              <label for="draft-text">Your draft</label>
               <button class="text" id="clear">Clear</button>
             </div>
-            <textarea id="draft-text" rows="5" spellcheck="false" maxlength="20000" placeholder="Paste your email or write a line about revenue, margin or inventory."></textarea>
+            <p class="fine" id="contract">I compare figures with the filing cells shown, without judging the rest of the sentence.</p>
+            <textarea aria-describedby="contract" id="draft-text" rows="5" spellcheck="false" placeholder="Paste your email or write a line about revenue, margin or inventory."></textarea>
             <div class="samples">
               <button id="excerpt" hidden>Brief above</button>
               <button id="fresh">Mock email</button>
@@ -109,9 +112,9 @@
     <section id="makers" aria-labelledby="makers-title">
       <div class="wrap factory">
         <div>
-          <p class="kicker">Manufacturers</p>
           <h2 id="makers-title">Who does the filing name?</h2>
           <p id="scan-note"></p>
+          <details id="luminar-note" hidden></details>
           <div class="picks" id="picks"></div>
         </div>
         <div class="quotes">
@@ -125,32 +128,32 @@
     <section class="wrap trial" id="dec" aria-labelledby="trial-title">
       <div class="split">
         <div><p class="kicker">The December test</p>
-          <h2 id="trial-title">What changed with filings?</h2>
+          <h2 id="trial-title">Did filings help?</h2>
         </div>
         <a class="text" href="/account-table.csv" download>Google Sheets CSV ↓</a>
       </div>
+      <div id="sets" class="switch" role="group" aria-label="Recorded comparisons"></div>
       <div id="trial-board"></div>
       <div class="beneath">
-        <button class="text" id="method">How Claude used the tools ↗</button>
-        <a href="https://github.com/PohTeyToe/celestica-demo/tree/main/runs" target="_blank" rel="noopener">Drafts and tool calls ↗</a>
+        <button class="text" id="method">How it worked ↗</button>
+        <a href="https://github.com/PohTeyToe/celestica-demo/tree/0bee9cd/runs" target="_blank" rel="noopener">Drafts and tool calls ↗</a>
       </div>
     </section>
     <section class="connect" id="agents">
       <div class="wrap">
         <div class="split">
-          <div><p class="kicker">Live tools</p><h2>Check your agent’s draft</h2></div>
-          <button class="ink" id="agent" aria-expanded="false" aria-controls="tools">Try the tools ↗</button>
+          <div><p class="kicker">Live tools</p><h2>Run the checker</h2></div>
+          <button class="ink" id="send" disabled>Compare draft</button>
         </div>
+        <div id="response" role="status" hidden></div>
+        <button class="text" id="agent" aria-expanded="false" aria-controls="tools">Connect via MCP</button>
         <div id="tools" hidden>
-          <p>Connect an MCP client, or send the text in the editor to this site's check tool.</p>
           <pre id="command"></pre>
           <div class="tool-list">
             <p><code>get_account_brief</code> Company figures with sources</p>
             <p><code>check_draft</code> Numbers from your draft</p>
             <p><code>find_manufacturers</code> Quotes from the latest filing</p>
           </div>
-          <button class="primary" id="send">Send draft</button>
-          <div id="response" role="status" hidden></div>
         </div>
       </div>
     </section>

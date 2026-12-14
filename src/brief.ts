@@ -117,7 +117,7 @@ export function headline(c: Company, fy: number): { text: string; figures: Figur
 export const wordCount = (s: string) => s.trim().split(/\s+/).length;
 
 export const draftIntro = "Hi Dana,\n\nAhead of Thursday, here are the numbers I'd open with.";
-export const draftClosing = "Happy to walk through where Celestica fits.";
+export const draftClosing = "Happy to walk through the details.";
 
 /**
  * A short email draft a seller might send, one metric per sentence, each sentence naming its year.

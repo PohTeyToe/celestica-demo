@@ -7,6 +7,7 @@ type Run = {
   report: Pick<Report, "summary" | "figures">;
   text: string;
   latestYearQuoted: number;
+  run: { startedAt: string; model: string };
   toolCalls: { tool: string }[];
 };
 export type Trial = {
@@ -43,8 +44,8 @@ export function inspect(company: Company, run: Run, topic: Topic, edited: boolea
   const report = checkDraft(text, company);
   const result = report.figures[0];
   if (report.figures.length !== 1 || result.fiscalYear !== year || result.metric !== source.sources[0].metric ||
-      result.status === "unsupported" || result.raw !== (edited ? source.text : claim.raw)) return;
-  const match = result.status === "verified";
+      !result.comparison || result.raw !== (edited ? source.text : claim.raw)) return;
+  const match = result.comparison === "equal";
   const gap = claim.value - actual;
   const delta = topic === "rev_g" ? `${Math.abs(gap).toFixed(1)} points` :
     fmtMoney(Math.abs(gap)).replace(".0M", "M");
@@ -63,4 +64,24 @@ export function inspect(company: Company, run: Run, topic: Topic, edited: boolea
     end = ".";
   }
   return { source, year, claim, match, title, highlight, end, text, actual, label, displayed: result.raw };
+}
+
+// A correct figure for an older year needs an update, never a red strike.
+export function inspectLatest(company: Company, run: Run) {
+  const current = buildBrief(company);
+  const prior = buildBrief(company,run.latestYearQuoted);
+  const previous = prior.rows[0].main;
+  const revenue = current.rows[0].main;
+  const growth = current.rows[0].side;
+  const claim = run.report.figures.find(f => f.context.includes(`FY${prior.fiscalYear} revenue:`));
+  const omission = run.text.match(/FY\d{4} results should now be published and are not included here\./)?.[0];
+  if (!claim || !previous || !revenue || !growth || !current.filing || !omission ||
+      current.fiscalYear !== prior.fiscalYear + 1 || run.latestYearQuoted !== prior.fiscalYear ||
+      !omission.startsWith("FY" + current.fiscalYear) || claim.status !== "verified" ||
+      run.text.slice(claim.start,claim.end) !== claim.raw ||
+      [previous,revenue,growth].some(f => verifyFigure(f).status !== "verified")) return;
+  const revision = `FY${current.fiscalYear} revenue was ${revenue.text}.`;
+  return {previous, revenue, growth, claim, omission, revision, filing: current.filing,
+    previousYear: prior.fiscalYear, year: current.fiscalYear,
+    increase: fmtMoney(truthOf(revenue)! - truthOf(previous)!)};
 }

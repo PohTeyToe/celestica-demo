@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { wordCount } from "../src/brief.ts";
-import { checkWithScope as checkDraft } from "./scope.ts";
+import { checkDraft } from "../src/draft-check.ts";
 import type { Company } from "../src/model.ts";
 import { inspect, topics, type Topic, type Trial } from "../web/inspection.ts";
 
@@ -28,7 +28,10 @@ describe("Inspecting the December Mercury draft", () => {
     const keys = Object.keys(topics) as Topic[];
     for (let fixed = 0; fixed <= keys.length; fixed++) {
       const text = keys.map((key, i) => inspect(mercury, original, key, i < fixed)!.text).join("\n");
-      expect(checkDraft(text, mercury).summary).toEqual({ figures: keys.length, verified: fixed, wrong: keys.length-fixed, unsupported: 0 });
+      const report = checkDraft(text,mercury);
+      expect(report.figures.map(f => f.comparison)).toEqual(keys.map((_,i) => i < fixed ? "equal" : "different"));
+      // The original approximation marks turn the whole excerpt amber.
+      expect(report.summary.unsupported).toBe(fixed < keys.length ? keys.length : 0);
     }
   });
 

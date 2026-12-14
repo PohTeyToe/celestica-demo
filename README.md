@@ -1,21 +1,22 @@
 # Account Briefs with Receipts
 
-An independent demo for people preparing a manufacturing sales call. One saved Sonnet 5.5 draft from memory put Mercury Systems’ FY2025 revenue near $989M. The report lists $912,020,000. The $77M headline is the rounded overstatement in the draft. It says nothing about lost sales.
+An independent demo for people preparing a manufacturing sales call. The saved Sonnet 5.5 brief correctly estimated Celestica’s FY2024 revenue at $9.65B. It explicitly left out FY2025. Celestica filed that year’s 10-K on February 27, 2026, with $12.39B in revenue.
 
-[Public site](https://celestica-demo.vercel.app) · [Mercury draft](runs/MRCY/v1.md) · [FY2025 filing](https://www.sec.gov/Archives/edgar/data/1049521/000104952125000024/mrcy-20250627.htm)
+[Public site](https://celestica-demo.vercel.app) · [Celestica draft](runs/CLS/v1.md) · [FY2025 filing](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000011/cls-20251231.htm)
 
 ## Try it
 
-- On the inspection line, choose revenue, growth or net income. **See the evidence** opens the exact filing cells. **Fix this line** checks a rewritten sentence and updates the editor's **Brief above** sample. Undo any correction. The pause button stops the scan, and reduced motion keeps the illustration still.
+- **Use FY2025** updates the opening draft. **See the evidence** shows both filings. Pause the scan or use reduced motion.
+- Choose **Mercury** for a different problem. The approximate FY2025 revenue in its draft was $989M, about $77M above the filed $912,020,000. Compare growth and net income too. **Luminar** opens the filing passage naming Celestica.
 - Pick a company or look up a US stock ticker. Paste an email. Select a result to highlight the number in your text. **My text** keeps your edits per company until you reload. **Before you send** opens a [seller checklist](outputs/SOP.md).
 - Choose a fiscal year on the chart. Open any figure for its SEC tag, accession and amount. The mock email follows the year you picked. A draft with no year uses the latest available fiscal year.
 - Read the actual sentence about Celestica in Luminar's filing. Switch manufacturers or compare accounts before assuming a relationship is current.
 - Explore both sets of December drafts by company and figure. The [account CSV](public/account-table.csv) opens in Google Sheets. It contains the four historical accounts.
-- Expand the live tools to run the editor contents through the HTTP MCP endpoint and inspect its response.
+- Run `check_draft` in Live tools. The page sends the current draft to its HTTP MCP endpoint and displays the result inline.
 
 ## Data boundaries
 
-- The robot and paper documents are an illustration. The opening comparison uses the recorded Claude run in `public/experiment.json` and the corresponding Mercury filing cells in `public/snapshot/MRCY.json`. It stays on the year the draft quoted. The live brief starts on the latest year available.
+- The robot and paper documents are an illustration. The scene uses saved drafts and original filing cells in `public/snapshot` for Celestica and Mercury. The live brief starts on the latest year available.
 - The selected account uses public SEC submissions and company facts. Examples open from saved data while the API refreshes them. The SEC proxy caches responses for up to an hour. Ticker and year coverage depend on the SEC's index and available US GAAP tags.
 - The selected company's manufacturer scan reads the latest 10-K. The other examples in the folder use saved excerpts. Industry assignments and suggested questions are editorial choices. A keyword rule guesses the role of a named manufacturer. A mention alone cannot establish who currently builds a product.
 - The mock email and mock year mix-up use a template with real figures. The latter deliberately labels prior-year figures with the selected year.
@@ -24,10 +25,10 @@ An independent demo for people preparing a manufacturing sales call. One saved S
 ## How the checks decide
 
 - **Brief figures.** Each figure keeps the one or two cells it was printed from. `verifyFigure` parses the printed text, recomputes the true value from the cells (a ratio or a change for percentages), and requires a match at the printed precision: "$12.39B" matches $12,390,900,000, "$12.38B" doesn't. A written sign must match. A missing cell leaves the figure unverified.
-- **Drafts.** The editor and `check_draft` share a parser. It reads an entire annual claim before comparing its figures. A named issuer must match the selected company’s name, legal name or ticker. When the issuer or year is omitted, the checker uses the selected company or its latest fiscal year.
-- **Evidence.** Dollar levels require USD cells. Margins and shares require percentages computed from the matching cells. A direction such as “fell to” requires both years. Linked amounts in a comparison can only pass together. A supplied citation must identify a source cell by year, tag and accession.
-- **Precision.** A figure may be rounded or truncated at the precision shown. Neither can turn a nonzero value into a matched zero. The brief adds decimal places for small values.
-- **Limits.** Unknown wording, contradictory signs, unsupported periods, foreign currencies and predictions stay unverified. A supported claim that disagrees with the filing is wrong. Line wraps stay inside a sentence. Headings carry forward, and a trailing qualifier can change the preceding verdict. Unresolved headings block matches. Write amounts as digits with a dollar sign, USD or a scale word such as “million”. A year-end date has to match the filing cell. Check the surrounding prose yourself.
+- **Drafts.** The editor and `check_draft` compare each figure with a named cell for the selected company. They do not verify the surrounding sentence. Try “FY2025 revenue was $12.39B.” for Celestica. Each comparison shows the metric, fiscal year, period end, annual USD basis and filing figure. Ratios use the two stated inputs. Original annual filings are used as filed. Amendments and later restatements are excluded.
+- **Precision.** Equality means the value rounded or truncated to the precision written. A nonzero cell never equals zero. Dollar figures cannot stand in for margins or shares. The checker uses the only year named in the draft or the latest year on file when a figure has no year of its own.
+- **Review.** A recognized qualifier anywhere in the draft puts all its figures in amber. One quote explains the caution. Numerical comparisons stay visible. For example, “up to” marks a bound, and the tool compares the number alone. The vocabulary covers currencies, periods, forecasts, bounds, corrections, other issuers and changes of basis. It can miss names and unusual wording, or flag an unrelated phrase. Read the draft yourself.
+- **MCP.** Both interfaces accept up to 25,000 characters. In the response, `verified` and `wrong` mean numerical equality and difference. `unsupported` means review. When a cell is available, `comparison` retains the numerical result even in amber. The response includes the source cells, the interpretation of an unsigned loss and any document warning.
 - **Years.** Each fiscal year's value comes from that year's own 10-K, for the period that 10-K reports, so later restatements and prior-year comparatives are not used. Changes compare two years' own 10-Ks. The reporting period comes from SEC's filing index; for older 10-Ks a heavy filer's index no longer lists, the filing's latest period counts only if it ended within 300 days of the filing date, else that year is left out. Revenue uses the tag that reaches the latest period, tax-exclusive first on a tie; a goods-only tag is used only when the company tags no total.
 - **Scope.** US GAAP 10-K filers. Foreign filers (20-F, 40-F) get a plain error. Celestica itself switched to 10-K for FY2024, so it has two years on file.
 
@@ -45,6 +46,21 @@ In the recorded experiment, Claude (`claude-sonnet-5-5` through the Claude Code 
 
 All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 61 tool-backed matches, 59 matched an XBRL cell and 2 (Enphase unit and country counts) matched the 10-K business text. 82 of 85 citations resolved to a saved cell or excerpt. Of those, 77 pointed to financial cells and five to excerpts. Full results: `runs/eval.json`; drafts and tool calls: `runs/`. This was a single comparison on four companies. A limitation shows up in Mercury’s draft. The words “modestly positive” went unchecked even though the operating result was a $19.6M loss.
 
+Today’s editor compares 102 of those 104 figures with financial cells. The two Enphase text counts have no financial cell. For Mercury’s “under 30%”, the December checker tested a bound. The editor compares the numeral with 28.6% instead. All eight drafts contain wording that triggers review, so their comparisons appear in amber.
+
+## Follow-up on December 14, 2026
+
+The same scorer ran separately over three more pairs of Sonnet 5.5 drafts. Each ran once, using the saved public snapshots for the tool runs. The business excerpt tool returned errors for all three companies.
+
+| Company | Memory matches | Tool matches |
+| --- | --- | --- |
+| Celestica | 3 of 8 | 17 of 17 |
+| Luminar | 7 of 10 | 18 of 19 |
+| Arista Networks | 8 of 14 | 19 of 19 |
+| **Total** | **18 of 32** | **54 of 55** |
+
+Seven memory figures were wrong and seven were unsupported. Luminar’s tool draft gave +8.1% FY2024 revenue growth. The filed amounts give 8.0% to one decimal place. See [follow-up scores](runs/eval-2026-12-14.json). The original four-account CSV and totals remain separate.
+
 ## Pieces
 
 | Path | What it is |
@@ -60,8 +76,8 @@ All four memory drafts quoted a fiscal year one behind the latest 10-K. Of the 6
 | `api/mcp.ts` | `POST /api/mcp`. The same code as three MCP tools: `get_account_brief`, `check_draft`, `find_manufacturers`. Stateless and keyless. |
 | `src/server.ts` | The MCP server from the December test: `list_companies`, `get_financials`, `get_filing_excerpt` over `data/sec-subset.json`. |
 | `scripts/snapshot.ts` | Saves the example companies through the same API code into `public/snapshot/`. |
-| `scripts/evaluate.ts` | Re-scores the December drafts into `runs/eval.json` and `public/experiment.json`. |
-| `test/` | Vitest checks the saved December results, the MCP tools, the brief and the manufacturer scan. The draft tests add conflicting qualifiers on both sides of accepted claims across 11 separators. Run `SCOPE_COUNTS=1 npm test -- --reporter=verbose` for the generated counts. |
+| `scripts/evaluate.ts` | Reproduces the original scores and CSV, plus the dated follow-up scores and `public/follow-up.json`. |
+| `test/` | Vitest checks the saved December results, the MCP tools, the brief and the manufacturer scan. The draft tests cover 191,400 mutations of the original inputs and add independent tests of every position in a multi-figure draft. |
 
 ## Run it
 
@@ -71,6 +87,7 @@ Needs Node 23.6 or newer.
 npm ci
 npm run typecheck
 npm test           # all tests
+npm run eval       # rescore both saved batches without generating drafts
 npm run dev        # page and /api on http://localhost:5173
 npm run build      # static page into dist/
 npm run preview    # serve dist/ and the API routes locally

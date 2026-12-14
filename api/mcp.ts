@@ -4,7 +4,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { buildBrief, verifyFigure, type FigureSpec } from "../src/brief.ts";
-import { checkDraft } from "../src/draft-check.ts";
+import { checkDraft, comparisonText, MAX_DRAFT, warningText } from "../src/draft-check.ts";
 import { conceptUrl, type LiveCompany } from "../src/edgar.ts";
 import { loadCompany, loadMentions } from "./_load.ts";
 
@@ -50,13 +50,20 @@ export function buildMcpServer(): McpServer {
   });
 
   server.registerTool("check_draft", {
-    description: "Check historical USD amounts and percentages against annual 10-K cells. Omitted issuer and year default to the selected company and its latest year. Unrecognized claims are unsupported. Returns each number as verified, wrong (with what the filing says) or unsupported (can't check, not a pass).",
-    inputSchema: z.object({ ticker, text: z.string().min(1).max(20000) }),
+    description: "Compare figures at their printed precision with named original annual USD cells, as filed, excluding amendments and later restatements. Verified means numerically equal, wrong means different, unsupported means review. A warning puts the entire draft in review. Does not judge the prose.",
+    inputSchema: z.object({ ticker, text: z.string().min(1).max(MAX_DRAFT) }),
   }, async ({ ticker: t, text: draft }) => {
     try {
       const c = await loadCompany({ ticker: t });
-      const r = checkDraft(draft, c);
-      return text({ company: c.name, ticker: c.ticker, summary: { numbers: r.summary.figures, verified: r.summary.verified, wrong: r.summary.wrong, unsupported: r.summary.unsupported }, numbers: r.figures.map((f) => ({ written: f.raw, status: f.status, read_as: f.metric ? `${f.metric} FY${f.fiscalYear}` : undefined, matched: f.matched, filingSays: f.expected, note: f.note, sentence: f.context })) });
+      const { figures, summary, warning } = checkDraft(draft, c);
+      return text({
+        company: c.name, ticker: c.ticker, warning: warning && warningText(warning),
+        summary: { numbers: summary.figures, verified: summary.verified, wrong: summary.wrong, unsupported: summary.unsupported },
+        numbers: figures.map(f => ({
+          written: f.raw, status: f.status, comparison: f.comparison, cell: f.cell, signedAs: f.signedAs,
+          description: comparisonText(f), note: f.note, sentence: f.context,
+        })),
+      });
     } catch (e) { return fail(e); }
   });
 

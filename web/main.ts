@@ -1,8 +1,8 @@
 import "@fontsource-variable/archivo/standard.css";
 import "./style.css";
 import { buildBrief, cell, draftEmail, fmtMoney, verifyFigure, type Brief, type FigureSpec } from "../src/brief.ts";
-import { checkDraft } from "../src/draft-check.ts";
-import { MANUFACTURERS, TICKER_RE, type LiveCompany, type Mention } from "../src/edgar.ts";
+import { checkDraft, comparisonText, MAX_DRAFT, warningText } from "../src/draft-check.ts";
+import { TICKER_RE, type LiveCompany, type Mention } from "../src/edgar.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import { $, esc, link, openDetail, read, receipt } from "./ui.ts";
 import { replay } from "./trial.ts";
@@ -21,7 +21,8 @@ let brief: Brief;
 let loadId = 0;
 let toolId = 0;
 let mode: "excerpt" | "fresh" | "stale" | "custom" = "fresh";
-let excerpt = "";
+const excerpts = new Map<string,string>();
+draft.maxLength = MAX_DRAFT;
 let scan: Scan | undefined;
 let picked: string | undefined;
 let supplierId = 0;
@@ -31,8 +32,8 @@ function display(c: LiveCompany, saved?: Scan) {
   const same = c.cik === company?.cik;
   const unchanged = same && JSON.stringify(company?.facts) === JSON.stringify(c.facts);
   if (!same) {
-    picked = c.ticker === "MRCY" ? "LAZR" : c.ticker;
-    mode = customDrafts.has(c.cik) ? "custom" : c.ticker === "MRCY" ? "excerpt" : "fresh";
+    picked = "LAZR";
+    mode = customDrafts.has(c.cik) ? "custom" : ["CLS","MRCY"].includes(c.ticker) ? "excerpt" : "fresh";
     draft.value = customDrafts.get(c.cik) ?? "";
     scan = saved;
   }
@@ -48,7 +49,7 @@ function display(c: LiveCompany, saved?: Scan) {
   $("market").textContent = `${c.segment.label} · ${c.segmentNote}`;
   $("account-name").textContent = c.name;
   $("checking").textContent = `Filing check`;
-  send.textContent = `Send ${c.ticker} draft to check_draft`;
+  send.textContent = `Run check_draft · ${c.ticker}`;
   history.replaceState(null, "", `?t=${encodeURIComponent(c.ticker)}${location.hash}`);
   if (!unchanged) renderYear(c, same ? brief.fiscalYear : undefined);
   suppliers(c);
@@ -120,7 +121,7 @@ function renderYear(c: LiveCompany, fy?: number) {
   };
   stale.disabled = !years.includes(fiscalYear - 1);
   if (mode === "stale" && stale.disabled) mode = "fresh";
-  if (mode === "excerpt") draft.value = excerpt;
+  if (mode === "excerpt") draft.value = excerpts.get(c.ticker) ?? "";
   else if (mode !== "custom") draft.value = draftEmail(c, fiscalYear, mode === "stale");
   check();
 }
@@ -132,18 +133,22 @@ function check() {
   if (!company) return;
   const fy = brief.fiscalYear;
   $("fresh").textContent = `Mock FY${fy}`;
-  $("excerpt").hidden = !excerpt || company.ticker !== "MRCY";
+  $("excerpt").hidden = !excerpts.has(company.ticker);
   $("custom").hidden = !customDrafts.has(company.cik);
   for (const id of ["excerpt", "fresh", "stale", "custom"]) $(id).setAttribute("aria-pressed", String(mode === id));
   $("draft-note").textContent = mode === "stale"
     ? `Mock mix-up · FY${fy-1} figures under an FY${fy} label.`
-    : `Annual USD figures only. Missing years default to FY${brief.years.at(-1)}.`;
-  const { summary, figures } = checkDraft(draft.value,company);
+    : "Tap to highlight.";
+  const { summary, figures, warning } = checkDraft(draft.value,company);
   $("review").innerHTML = figures.length ? `
-    <div class="counts"><strong>${esc(company.name)}</strong><span class="verified">${summary.verified} matched</span><span class="wrong">${summary.wrong} wrong</span><span class="unsupported">${summary.unsupported} unverified</span></div>
+    <div class="counts"><strong>${esc(company.name)}</strong>${summary.verified || summary.wrong ?
+      `<span class="verified">${summary.verified} equal</span><span class="wrong">${summary.wrong} different</span>` : ""}
+      ${summary.unsupported ? `<span class="unsupported">${summary.unsupported} to review</span>` : ""}</div>
+    ${warning ? `<p class="caution">${esc(warningText(warning))}</p>` : ""}
     <ul>${figures.map(f => `<li><button class="${f.status}" data-start="${f.start}" data-end="${f.end}">
-      <b>${esc(f.raw)}</b><span>${f.status === "wrong" ? "Filing · " : ""}${esc((f.matched ?? (f.status === "wrong" ? f.expected : null) ?? f.note).replace("Revenue change vs prior year","Revenue growth"))}</span></button></li>`).join("")}</ul>`
-    : "<p>No amounts or percentages to check yet.</p>";
+      <b>${esc(f.raw)}</b><span>${esc(comparisonText(f))}
+      ${!warning && f.cell && f.status === "unsupported" ? esc(" " + f.note) : ""}</span></button></li>`).join("")}</ul>`
+    : "<p>No amounts or percentages to compare yet.</p>";
 }
 
 // Start with an actual Celestica mention. Keep the live account available without replacing a draft.
@@ -151,7 +156,7 @@ async function suppliers(active: LiveCompany, error?: string) {
   const request = ++supplierId;
   const choices = [active, ...EXAMPLES.filter(e => ["LAZR", "ANET", "ENPH", "CLS"].includes(e.ticker) && e.ticker !== active.ticker)];
   const selected = picked ?? active.ticker;
-  $("scan-note").textContent = `Scanning for ${MANUFACTURERS.length} manufacturers. Mentions alone don’t establish partnerships.`;
+  $("scan-note").textContent = `A mention doesn’t prove a partnership.`;
   $("picks").innerHTML = choices.map(e =>
     `<button data-company="${esc(e.ticker)}" aria-pressed="${e.ticker === selected}">${esc(e.name)}</button>`).join("");
   $("picks").onclick = ev => {
@@ -172,7 +177,8 @@ async function suppliers(active: LiveCompany, error?: string) {
 }
 
 function showScan(c: LiveCompany, scan: Scan | undefined, saved: boolean, error?: string) {
-  $("folder-tab").textContent = c.ticker;
+  $("luminar-note").hidden = c.ticker !== "LAZR";
+  $("folder-tab").textContent = c.name + " · 10-K";
   const names = $("names");
   const passage = $("passage");
   names.replaceChildren();
@@ -200,7 +206,9 @@ function showScan(c: LiveCompany, scan: Scan | undefined, saved: boolean, error?
     };
     names.append(b);
   }
-  names.querySelector("button")!.click();
+  const buttons = [...names.querySelectorAll("button")];
+  const focus = c.ticker === "LAZR" && buttons.find(b => b.textContent === "Celestica");
+  (focus || buttons[0]).click();
 }
 
 async function runTool() {
@@ -223,8 +231,16 @@ async function runTool() {
       response.textContent = reply || msg.error?.message || "No response.";
       return;
     }
-    const { summary } = JSON.parse(reply);
-    response.innerHTML = `<p>${esc(company.name)} · ${summary.verified} matched, ${summary.wrong} wrong, ${summary.unsupported} unverified</p>
+    const { summary, warning, numbers } = JSON.parse(reply);
+    const counts = [
+      summary.verified && summary.verified + " equal",
+      summary.wrong && summary.wrong + " different",
+      summary.unsupported && summary.unsupported + " to review",
+    ].filter(Boolean).join(", ");
+    response.innerHTML = `<p>${esc(company.name)} · ${counts || "No figures to compare"}</p>
+      ${warning ? `<p class="caution">${esc(warning)}</p>` : ""}
+      <ul>${numbers.map((n: {written: string; description: string; status: string}) =>
+        `<li class="${esc(n.status)}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
       <details><summary>Full response</summary><pre></pre></details>`;
     response.querySelector("pre")!.textContent = reply;
   } catch {
@@ -233,11 +249,18 @@ async function runTool() {
 }
 
 function start() {
-  replay(text => {
-    if (excerpt === text) return;
-    excerpt = text;
-    if (mode === "excerpt") draft.value = text;
-    check();
+  replay((ticker, text, activate) => {
+    excerpts.set(ticker, text);
+    if (activate && company?.ticker !== ticker) {
+      load(ticker);
+    } else if (company?.ticker === ticker) {
+      if (mode === "excerpt") draft.value = text;
+      check();
+    }
+  }, () => {
+    picked = "LAZR";
+    if (company) suppliers(company);
+    $("makers").scrollIntoView();
   }).catch(() => {
     $("headline").textContent = "Couldn't read the December drafts.";
     $("trial-board").textContent = "Try reloading the page.";
@@ -268,7 +291,7 @@ function start() {
     if (!company) return;
     mode = id;
     draft.value = id === "custom" ? customDrafts.get(company.cik) ?? ""
-      : id === "excerpt" ? excerpt : draftEmail(company, brief.fiscalYear, id === "stale");
+      : id === "excerpt" ? excerpts.get(company.ticker) ?? "" : draftEmail(company, brief.fiscalYear, id === "stale");
     check();
   };
   $("review").onclick = e => {
@@ -278,23 +301,24 @@ function start() {
     draft.setSelectionRange(Number(b.dataset.start), Number(b.dataset.end));
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>The checker uses the selected company. With no date, it uses the latest fiscal year on file.</p>
-    <p>Write annual amounts in US dollars and margins as percentages. A rise or fall needs both years.</p>
-    <p>Headings and nearby words can change a result. Check forecasts, other currencies and unfamiliar wording yourself.</p>
-    <p>Editing stays in this tab. Only the live tool button sends your draft to the server.</p>`);
+    <p>Try “FY2025 revenue was $12.39B.” with Celestica selected.</p>
+    <p>Figures come from original annual filings as filed. Amendments and later restatements are excluded.</p>
+    <p>I compare with the selected company’s USD figures, rounded or truncated to the precision you wrote. Margins need percentages. Without a year I use the draft’s sole fiscal year or the latest on file.</p>
+    <p>A warning anywhere turns every figure amber. Review the quoted words, including estimates and bounds. I can miss unusual wording or names.</p>
+    <p>Editing stays in this tab. Only Run check_draft sends your text to the server.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>
-    ${["Fix or remove every wrong number.","Look up unverified claims, even rough estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}
+    ${["Check each difference against its source.","Read every amber result and review estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}
     ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/outputs/SOP.md", "Seller checklist")}`);
   $("agent").onclick = () => {
     $("tools").hidden = !$("tools").hidden;
     $("agent").setAttribute("aria-expanded",String(!$("tools").hidden));
-    $("agent").textContent = $("tools").hidden ? "Try the tools ↗" : "Hide tools ↑";
+    $("agent").textContent = $("tools").hidden ? "Connect via MCP" : "Hide connection details";
   };
   $("command").textContent = `claude mcp add --transport http account-brief ${location.origin}/api/mcp`;
   send.onclick = runTool;
   const ticker = new URLSearchParams(location.search).get("t")?.toUpperCase() ?? "";
-  load(TICKER_RE.test(ticker) ? ticker : "MRCY");
+  load(TICKER_RE.test(ticker) ? ticker : "CLS");
 }
 
 start();

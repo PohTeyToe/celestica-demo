@@ -127,7 +127,7 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 #review ul { list-style: none; padding: 0; overflow: auto; max-height: 362px }
 #review li button { color: var(--ink); display: flex; width: 100%; align-items: center; text-align: left; gap: 14px; font-size: 14px; border-top: 1px solid var(--edge); padding: 10px 5px }
 #review b { font-size: 16px; min-width: 95px; max-width: 42%; overflow-wrap: anywhere }
-#review .wrong b { text-decoration: line-through; color: var(--red) }
+#review .wrong b { color: var(--red) }
 #review .verified b { color: var(--green) }
 #review .unsupported b { color: #785308 }
 #review span { font-weight: 520; overflow-wrap: anywhere }
@@ -263,8 +263,8 @@ dialog p { margin-block: 14px }
   .samples, .counts { font-size: 13px }
   .counts strong { width: 100% }
   .samples { gap: 5px; font-size: 12px }
-  #review li button { gap: 8px }
-  #review b { min-width: 67px }
+  #review li button { display: grid; gap: 3px; grid-template-columns: minmax(0,1fr) }
+  #review b { min-width: 0; max-width: 100% }
   #rows div { grid-template-columns: 1.1fr 1fr 1fr; font-size: 14px; gap: 3px }
   #rows small { display: block }
   .figure { padding: 2px 0; font-size: 16px }
@@ -287,4 +287,32 @@ dialog p { margin-block: 14px }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
   .sweep { display: none }
+}
+
+/* The older Celestica figure is accurate for the year on the paper. */
+.hero.stale { --signal: #935109 }
+.stale .strike { display: none }
+.stale #claimed { color: var(--ink) }
+.stale .stop { fill: #ef951a }
+#topics { display: flex; width: fit-content; margin: 8px auto 0 }
+#topics button { font-size: 14px; padding: 7px 14px }
+#basis { margin: -10px 0 20px }
+#contract { margin: -6px 0 14px }
+.caution { padding: 12px; border-radius: 6px; background: #fff3d8; color: #704404; font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere }
+#review .unsupported span { color: #704404 }
+#luminar-note { font-size: 15px; color: var(--slate) }
+#luminar-note blockquote, #luminar-note p { margin: 12px 0 }
+#luminar-note blockquote { font-size: 17px }
+#sets { margin-bottom: 20px }
+#agent { margin-top: 18px; font-size: 14px }
+#response ul { padding: 0; list-style: none; max-height: 300px; overflow: auto; font-size: 14px; overflow-wrap: anywhere; margin-top: 8px }
+#response li { padding: 9px 0; border-bottom: 1px solid var(--edge) }
+@media (max-width: 620px) {
+  #topics button { padding: 7px; font-size: 13px }
+  #claims button { padding-inline: 13px }
+  .actions { gap: 14px; flex-wrap: wrap }
+  #trial-board th button { padding-inline: 1px }
+  #folder-tab { font-size: 11px }
+  #sample { min-width: 0 }
+  #sample > * { min-width: 0 }
 }

@@ -59,7 +59,9 @@ it("uses the same Mercury mapping on CIK and ticker requests, and rejects a zero
     const wrapped = await call("check_draft", { ticker: "MRCY", text: draft });
     expect(wrapped.summary).toEqual({ numbers: 1, verified: 0, wrong: 0, unsupported: 1 });
     const scoped = await call("check_draft", { ticker: "MRCY", text: mixed });
-    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["verified", "unsupported"]);
+    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["unsupported", "unsupported"]);
+    expect(scoped.warning).toContain("ResMed");
+    expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();
   }

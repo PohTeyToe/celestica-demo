@@ -154,7 +154,7 @@
       <g fill="#172638" text-anchor="middle">
         <text x="900" y="166" class="paper-label">Annual report</text>
         <path d="M792 183h216" stroke="#cbd6e1" stroke-width="2"/>
-        <text x="900" y="219" class="paper-metric"></text>
+        <text x="900" y="219" id="actual-label" class="paper-metric"></text>
         <text x="900" y="274" id="actual" class="amount"></text>
       </g>
       <path d="M793 304h112m-112 14h83" stroke="#cad6e1" stroke-width="6" stroke-linecap="round"/>
@@ -173,7 +173,7 @@
         <g fill="#172638" text-anchor="middle">
           <text x="532" y="166" id="paper-title" class="paper-label"></text>
           <path d="M424 183h216" stroke="#cbd6e1" stroke-width="2"/>
-          <text x="532" y="219" class="paper-metric"></text>
+          <text x="532" y="219" id="draft-label" class="paper-metric"></text>
           <text x="532" y="274" id="claimed" class="amount" fill="currentColor"></text>
         </g>
         <g class="stamp">

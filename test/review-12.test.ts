@@ -114,3 +114,16 @@ it.each([
 ])("keeps names, wraps and scope unambiguous in %s",(draft,codes)=>{
   expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));
 });
+
+it.each([
+  ["Hi Vera,\nThanks!\nYour FY25 revenue was $12.39B.", "same"],
+  ["Gina\nYour FY25 revenue was $12.39B.\nBest,\nSandy", "same"],
+  ["Marie Lee\nYour FY25 net income was $832.5M.\nCheers,\nJulia", "same"],
+  ["Non-GAAP,\nYour FY25 revenue was $12.39B.", "no_cell"],
+  ["Adjusted and Organic\n- FY25 revenue: $12.39B", "no_cell"],
+  ["Hi Priya,\nFY25 revenue was $12.39B, up\n28.5%.", "same"],
+  ["Revenue was $12.39B in FY25,\nup 28.5%.", "same"],
+])("retains a figure after a short first line in %s",(draft,status)=>{
+  const result = rows("CLS",draft);
+  expect(result.map(r=>r.status)).toEqual(draft.match(/[$%]/g)!.map(()=>status));
+});

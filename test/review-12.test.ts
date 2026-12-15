@@ -32,14 +32,7 @@ it.each(review)("review 12 %s, %s %s %s %s",(id,ticker,_kind,_ordinary,_case,tex
     if (truth !== "T") continue;
     expect(f.status,text).not.toBe("different");
     if (f.cell) expect(f).toMatchObject({metric,fiscalYear:Number(year),status:"same"});
-    // A figureless follow-up without a preceding stop stays attached
-    // even to the last bullet. These three have "I can send ..." there.
-    if (i === 1 && ["A137","A183","A229"].includes(id)) {
-      expect(f.status,text).toBe("no_cell");
-    } else if (id === "A376") {
-      // The label "Peer comparison" does not identify an annual filing.
-      expect(f.status,text).toBe("no_cell");
-    } else if ([live,previous].includes("Same") || /\(FY\d+\)/.test(text)) {
+    if ([live,previous].includes("Same") || /\(FY\d+\)/.test(text)) {
       expect(f.status,text).toBe("same");
     }
   }

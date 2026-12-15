@@ -144,7 +144,7 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean,
     ? cell.value.toLocaleString("en-US",{maximumFractionDigits:Math.max(4,places+1)})+"%"
     : cell.value.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
   if (!same) {
-    const display = printed.value === value && places > printed.places ? exact() : cell.display;
+    const display = Math.abs(printed.value) === Math.abs(value) ? exact() : cell.display;
     return "Different"+precisionNote+", filing says "+amount(display);
   }
   if (places < printed.places && value !== cell.value) {
@@ -162,10 +162,18 @@ function notice(year: number | undefined, filed: number, approximate: boolean | 
     (approximate ? "About "+raw+". " : "");
 }
 
+function metricName(label: string, loss = false) {
+  return label.replace(" income (loss)",loss ? " loss" : " income").replace(/^[A-Z](?!&)/,c=>c.toLowerCase());
+}
+
+function movementVerb(change: number) {
+  return change > 0 ? "rose" : change < 0 ? "fell" : "was unchanged";
+}
+
 function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, change: number, note: string): DraftFigure {
   const later = row.cell!;
-  const verb = change > 0 ? "rose" : change < 0 ? "fell" : "was unchanged";
-  const name = later.label.replace(" income (loss)",loss ? " loss" : " income").replace(/^[A-Z](?!&)/,c=>c.toLowerCase());
+  const verb = movementVerb(change);
+  const name = metricName(later.label,loss);
   const shown = loss ? earlier.display.replace(/^-/, "") : earlier.display;
   const movement = name+" "+verb+" from "+shown+" in FY"+earlier.fiscalYear+".";
   const description = row.status === "same"
@@ -174,7 +182,7 @@ function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, ch
   return {...row,status:"different",description};
 }
 
-function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], hasYear: boolean): DraftFigure {
+function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], hasYear: boolean, direction?: 1 | -1): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
   function none(words: string, message = "I don't read", suffix = ""): DraftFigure {
@@ -182,7 +190,8 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   }
   if ("unknown" in reading) return none(reading.unknown,reading.message,reading.suffix);
   if (!reading.year && hasYear) return {...base,status:"no_cell",description:"No cell. No fiscal year in this sentence."};
-  const {metric,sign,ratio,approximate} = reading;
+  const {metric,ratio,approximate} = reading;
+  const sign = direction ?? reading.sign;
   const year = reading.year ?? latestYear(company);
   const note = notice(reading.year,year,approximate,raw);
   const {number} = token;
@@ -192,23 +201,45 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   if (!cell) return none(reading.end ?? "FY"+year+" "+METRIC_LABELS[metric],"No filing data for");
   const missing = refs.find(ref => !cited(ref,cell.inputs));
   if (missing !== undefined) return none(missing,"No matching source for");
-  const {places,percent} = number;
+  const {places} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
-  const same = matchesAtPrecision(value,cell.value,places,true);
+  // A verb still asserts a direction at 0%. A signed numeral alone does not.
+  const stated = direction ?? Math.sign(value);
+  const wrongSign = stated !== 0 && stated !== Math.sign(cell.value);
+  const magnitudeMatches = matchesAtPrecision(value,cell.value,places,false);
+  const same = magnitudeMatches && !wrongSign;
+  const growth = ratio?.endsWith("_growth");
+  let result: string;
+  if (magnitudeMatches && wrongSign) {
+    const magnitude = raw.replace(/[-+−()]/g,"").trim();
+    const match = magnitude+" matches the filing"+(approximate ? " at this precision" : "")+", but ";
+    if (growth) {
+      const name = metricName(METRIC_LABELS[metric]);
+      result = `Wrong direction. ${match}${name} ${movementVerb(cell.value)} from FY${cell.inputs[1].fiscalYear}.`;
+    } else {
+      result = `Wrong sign. ${match}${metricName(cell.label)} was ${cell.value < 0 ? "negative" : "positive"}.`;
+    }
+  } else {
+    result = verdict(cell,value,places,same,approximate);
+    if (growth && wrongSign) {
+      const trend = cell.value > 0 ? "up" : cell.value < 0 ? "down" : "unchanged";
+      result += " ("+trend+" from FY"+cell.inputs[1].fiscalYear+")";
+    }
+  }
   return {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
-    description:note+verdict(cell,value,places,same,approximate)+" · "+cellName(cell)};
+    description:note+result+" · "+cellName(cell)};
 }
 
 // Keep the words between amounts intact. Only these four complete shapes
 // can assign a direction. Plain statements still use the local year rules.
 function checkSentence(parts: string[], tokens: Token[], context: string, company: Company, derived: Derived[], hasYear: boolean): DraftFigure[] {
-  const row = (r: Parse,i: number) => compare(tokens[i],context,r,company,derived,hasYear);
+  const row = (r: Parse,i: number, direction?: 1 | -1) => compare(tokens[i],context,r,company,derived,hasYear,direction);
   const clauses = prepare(parts,company);
   const body = Array.isArray(clauses) ? [...clauses.map(c=>c.left),clauses.at(-1)!.right] : parts;
   const words = body.join(" ").match(/\b(?:rose|grew|increased|climbed|fell|declined|decreased|dropped|up|down|increase|decrease)\b/gi);
   if (!words) {
     if (!Array.isArray(clauses)) return tokens.map((_,i)=>row(clauses,i));
-    return addresses(clauses,company,tokens.map(t=>({raw:t.raw,percent:t.number?.percent}))).map(row);
+    return addresses(clauses,company,tokens.map(t=>({raw:t.raw,percent:t.number?.percent}))).map((r,i)=>row(r,i));
   }
 
   const reject = () => tokens.map((_,i)=>row({
@@ -228,7 +259,7 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   const between = gap?.[1] ?? "";
   const join = gap?.[2].toLowerCase();
   const claim = (right: string) => readClaim({left:verb ? verb[1] : head,right,bare:!!verb},company);
-  const at = (r: Reading,i: number) => row({...r,approximate:!!clauses[i].marker},i);
+  const at = (r: Reading,i: number, direction?: 1 | -1) => row({...r,approximate:!!clauses[i].marker},i,direction);
 
   // D1: "rose to X". D2: "rose from Y to X", "rose to X from Y"
   // or "X, up from Y". Only the first form of D2 puts the base first.
@@ -270,15 +301,8 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   const level = claim(afterRate || afterLevel);
   if ("unknown" in level || level.ratio || level.sign || (period?.[1] && level.year !== Number(period[1])+1)) return reject();
   if (!tokens[i].number?.percent || (join && tokens[1-i].number?.percent !== false)) return reject();
-  const rate = at({...level,ratio:level.metric+"_growth",sign},i);
+  const rate = at({...level,ratio:level.metric+"_growth"},i,sign);
   if (!rate.cell) return !level.year && hasYear ? tokens.map((_,n)=>row(level,n)) : reject();
-  if (Math.sign(rate.cell.value) !== sign) {
-    const trend = rate.cell.value > 0 ? "up" : rate.cell.value < 0 ? "down" : "unchanged";
-    rate.status = "different";
-    rate.description = notice(level.year,rate.cell.fiscalYear,!!clauses[i].marker,rate.raw)+
-      verdict(rate.cell,sign*Math.abs(tokens[i].number.value),tokens[i].number.places,false,!!clauses[i].marker)+
-      " ("+trend+" from FY"+(rate.cell.fiscalYear-1)+") · "+cellName(rate.cell);
-  }
   if (!join) return [rate];
   const amount = at(level,1-i);
   if (!amount.cell) return reject();

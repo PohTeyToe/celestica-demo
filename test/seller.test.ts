@@ -42,6 +42,7 @@ it.each([
 ])("compares direction and prior year for %s", (metric,amount,trend,rate,label) => {
   const prefix = "I noticed your FY2025 "+metric;
   const other = trend === "up" ? "down" : "up";
+  const movement = trend === "up" ? "rose" : "fell";
   for (const period of [""," from FY2024"," year over year"," on the year"," over the prior year"]) {
     const text = `${prefix} reached ${amount}, ${trend} ${rate}${period}.`;
     expect(rows(text),text).toMatchObject([
@@ -49,19 +50,61 @@ it.each([
     ]);
     const mismatch = rows(`${prefix} reached ${amount}, ${other} ${rate}${period}.`);
     expect(mismatch.map(r=>r.status)).toEqual(["same","different"]);
-    expect(mismatch[1].description).toContain(trend+" from FY2024");
+    expect(mismatch[1].description).toContain(movement+" from FY2024");
   }
   for (const verb of ["grew","rose","fell","declined"]) {
     const correct = (verb === "grew" || verb === "rose") === (trend === "up");
     for (const phrase of [`${verb} ${rate}`,`${verb} to ${amount}`]) {
       const result = rows(`${prefix} ${phrase}.`);
       expect(result,phrase).toMatchObject([{status:correct ? "same" : "different"}]);
-      if (!correct) {
-        const word = phrase.endsWith(rate) ? trend : trend === "up" ? "rose" : "fell";
-        expect(result[0].description).toContain(word+" from");
-      }
+      if (!correct) expect(result[0].description).toContain(movement+" from");
     }
   }
+});
+
+const rose = "Wrong direction. 9.2% matches the filing, but revenue rose from FY2024.";
+const fell = "Wrong direction. 12.4% matches the filing, but revenue fell from FY2024.";
+it.each([
+  ["MRCY","FY2025 revenue was $912.0M, down 9.2%.",rose],
+  ["LAZR","FY2025 revenue was $66.0M, up 12.4%.",fell],
+  ["MRCY","FY2025 revenue was $912.0M, down 9.2% from FY2024.",rose],
+  ["LAZR","FY2025 revenue was $66.0M, up 12.4% over FY2024.",fell],
+  ["MRCY","FY2025 revenue declined 9.2%.",rose],
+  ["LAZR","FY2025 revenue grew by 12.4%.",fell],
+  ["MRCY","FY2025 revenue fell 9.2% to $912.0M.",rose],
+  ["LAZR","FY2025 revenue rose 12.4% to $66.0M.",fell],
+  ["MRCY","FY2025 revenue growth was -9.2% vs FY2024.",rose],
+  ["LAZR","FY2025 revenue growth was +12.4% versus FY2024.",fell],
+  ["MRCY","FY2025 revenue was $912.0M, a change of −9.2%.",rose],
+  ["LAZR","FY2025 revenue was $66.0M, a change of 12.4%.",fell],
+  ["MRCY","FY2025 revenue was $912.0M, a decrease of 9.2%.",rose],
+  ["LAZR","FY2025 revenue was $66.0M, an increase of 12.4%.",fell],
+  ["MRCY","FY2025 R&D rose 33.2%.","Wrong direction. 33.2% matches the filing, but R&D expense fell from FY2024."],
+  ["CLS","FY2025 net income fell 94.5%.","Wrong direction. 94.5% matches the filing, but net income rose from FY2024."],
+  ["MRCY","FY2025 revenue declined by about 9.2%.","About 9.2%. Wrong direction. 9.2% matches the filing at this precision, but revenue rose from FY2024."],
+  ["LAZR","FY2025 revenue grew by around 12.4%.","About 12.4%. Wrong direction. 12.4% matches the filing at this precision, but revenue fell from FY2024."],
+  ["MRCY","Revenue fell by 7.9%.","No year in the draft. Compared with the latest filed year, FY2026. Wrong direction. 7.9% matches the filing, but revenue rose from FY2025."],
+  ["LAZR","Revenue grew 12.4%.","No year in the draft. Compared with the latest filed year, FY2025. "+fell],
+  ["MRCY","FY2025 net income was $37.9M.","Wrong sign. $37.9M matches the filing, but net income was negative."],
+  ["CLS","FY2025 net loss was $832.5M.","Wrong sign. $832.5M matches the filing, but net income was positive."],
+  ["MRCY","FY2025 operating margin was 2.2%.","Wrong sign. 2.2% matches the filing, but operating margin was negative."],
+  ["CLS","FY2025 gross margin was -12.1%.","Wrong sign. 12.1% matches the filing, but gross margin was positive."],
+  ["MRCY","FY2025 revenue was ($912.0M).","Wrong sign. $912.0M matches the filing, but revenue was positive."],
+  ["CLS","FY2025 revenue was -$12.39B.","Wrong sign. $12.39B matches the filing, but revenue was positive."],
+  ["MRCY","FY2025 revenue declined 18%.","Different, filing says 9.2% (up from FY2024)"],
+  ["LAZR","FY2025 revenue was $66.0M, up 18% from FY2024.","Different, filing says -12.4% (down from FY2024)"],
+  ["MRCY","FY2025 revenue growth was -10%.","Different, filing says 9.2% (up from FY2024)"],
+  ["LAZR","FY2025 revenue growth was 10%.","Different, filing says -12.4% (down from FY2024)"],
+  ["MRCY","FY2025 revenue declined 9.20%.","Different, filing says 9.188% (up from FY2024)"],
+  ["LAZR","FY2025 revenue growth was 12.40%.","Different, filing says -12.4425% (down from FY2024)"],
+])("%s explains what differs in %s", (ticker,text,expected) => {
+  const {figures,summary} = checkDraft(text,snapshot(ticker));
+  expect(summary.different).toBe(1);
+  expect(summary.no_cell).toBe(0);
+  const row = figures.find(f=>f.status === "different")!;
+  expect(row.description.split(" · ")[0]).toBe(expected);
+  if (expected === rose) expect(row.description).toBe(rose+" · Mercury Systems · FY2025 Revenue growth (year ended June 27, 2025, USD, annual, as filed)");
+  if (expected === fell) expect(row.description).toBe(fell+" · Luminar · FY2025 Revenue growth (year ended December 31, 2025, USD, annual, as filed)");
 });
 
 it.each([

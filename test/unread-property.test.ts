@@ -1,0 +1,57 @@
+import { expect, it } from "vitest";
+import { checkDraft, type DraftFigure } from "../src/draft-check.ts";
+import { drafts } from "./draft-fixtures.ts";
+
+const token = "zorblat quendry";
+const quotes = (row: DraftFigure & {unread?: string[]}) => row.unread ?? [];
+
+function variants(text: string, row: DraftFigure) {
+  // Anchor to the reader's own sentence, even when an amount repeats.
+  const start = text.lastIndexOf(row.context, row.start);
+  if (start < 0 || start + row.context.length < row.end) throw Error("Missing sentence in "+text);
+  const end = start + row.context.length;
+  const breaks = /(?:\r?\n|[\r\u2028\u2029])[ \t]*(?:\r?\n|[\r\u2028\u2029])/g;
+  const gap = [...text.slice(0,start).matchAll(breaks)].at(-1);
+  const block = gap ? gap.index + gap[0].length : 0;
+  const add = (at: number, words: string) => text.slice(0,at)+words+text.slice(at);
+  return {
+    start: add(start, token+", "),
+    end: add(end, ", "+token),
+    parentheses: add(end, " ("+token+")"),
+    previous: add(start, token+". "),
+    next: add(end, ". "+token),
+    heading: add(block, "## "+token+"\n"),
+    pointer: text+"\n\nThese figures are "+token+".",
+    outside: text+"\n\n"+token+".",
+  };
+}
+
+it("quotes unknown words everywhere in scope without changing the filing comparison", () => {
+  const failures: string[] = [];
+  const counts: Record<string,number> = {};
+  let eligible = 0, insertions = 0;
+  for (const {id,text,company} of drafts()) {
+    const read = (draft: string) => checkDraft(draft,company).figures;
+    for (const [i,row] of read(text).entries()) {
+      if (!row.cell || quotes(row).length) continue;
+      eligible++;
+      for (const [position,draft] of Object.entries(variants(text,row))) {
+        insertions++;
+        const result = read(draft)[i];
+        const unchanged = result?.status === row.status && result.raw === row.raw &&
+          result.cell?.label === row.cell.label && result.cell.fiscalYear === row.cell.fiscalYear &&
+          result.cell.value === row.cell.value;
+        const ok = position === "outside"
+          ? unchanged && !quotes(result).length && result.description === row.description
+          : unchanged && quotes(result).some(s => s.includes(token)) && result.description.includes("Not read:");
+        if (!ok) {
+          counts[position] = (counts[position] ?? 0)+1;
+          failures.push(id+" row "+(i+1)+" "+position+" "+JSON.stringify(draft)+" => "+result?.description);
+        }
+      }
+    }
+  }
+  console.log({eligible,insertions,failed:failures.length,counts});
+  expect(eligible).toBeGreaterThan(0);
+  expect(failures.slice(0,10)).toEqual([]);
+}, 300_000);

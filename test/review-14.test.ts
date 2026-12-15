@@ -86,3 +86,28 @@ it("quotes only context the reader applied, after the named cell",()=>{
   expect(long).toContain('under "Context');
   expect(long.length).toBeLessThan(180);
 });
+
+it.each([
+  ["Before we closed FY25:\n- "+claim,"s"],
+  ["All numbers below are in EUR.\n\n- "+claim+"\n\n- "+claim,"nn"],
+  [claim+"\n\nAll figures below are estimates.\n\n"+claim,"sn"],
+  [claim+"\n\nAll figures above are estimates.\n\n"+claim,"ns"],
+  [claim+"\n\nAll numbers are in CAD:\n- "+claim,"nn"],
+  [claim+" "+claim+"\nBoth are adjusted.","nn"],
+  ["Adjusted:\n- "+claim+"\nWe've booked the room.\n- "+claim,"ns"],
+  [claim+" The customer wants guidance by Thursday.","s"],
+  ["We need guidance before the call. "+claim,"s"],
+  ["We can meet next year:\n- "+claim,"s"],
+  ["The amounts below are in Canadian dollars:\n\n"+claim,"n"],
+  ["For the next fiscal 2025:\n- "+claim,"n"],
+  ["Revenue and net income:\n- FY25 gross margin: 12.1%","n"],
+  ["FY25:\n- Revenue: $12.39B\n\n\n- Net income: $832.5M","ss"],
+  ["Adjusted:\n- "+claim+"\n\nI saw Celestica reported FY25 net income of $832.5M.","ns"],
+  ["Subject: Adjusted earnings\nHi Dana,\n- "+claim+"\n\nBest,\nJo\nP.S. "+claim,"nn"],
+  ["Subject: FYI\n\nHi Dee,\n\n"+claim+" All amounts are preliminary.","n"],
+  ["Headline numbers for the meeting:\n- "+claim+"\n- FY2025 net income: $832.5M\nBoth amounts are non-GAAP.","nn"],
+  [claim+" We will discuss any change in the forecast. The figures are adjusted.","n"],
+  ["## FY25\n\n- Revenue: $12.39B\n\n## FY24\n\n- Revenue: $9.65B","ss"],
+])("preserves the reach of %s",(text,expected)=>{
+  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+});

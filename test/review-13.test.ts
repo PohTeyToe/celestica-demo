@@ -134,7 +134,7 @@ it.each([
 });
 
 it.each([
-  "For France and Germany", "Before we closed FY25", "This reporting year",
+  "For France and Germany", "Before the acquisition", "This reporting year",
   "Sri Lankan division", "South African", "Outside the UK", "EMEA",
   "Distributor channel", "Our overseas customers", "Czech", "Year-ago",
   "Notes from our European team", "Parent only, excluding subsidiaries",

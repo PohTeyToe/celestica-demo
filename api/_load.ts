@@ -1,5 +1,6 @@
 // Loading one company and its 10-K manufacturer mentions from SEC. Shared by the JSON routes and the MCP route.
 import { companyFactsUrl, filingFolder, findMentions, htmlToText, reduceCompany, submissionsUrl, TICKER_RE, type LiveCompany, type Mention, type Submissions } from "../src/edgar.ts";
+import { filingScopes, savedScopes } from "../src/filing-scopes.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import { HttpError, secFetch } from "./_sec.ts";
 
@@ -39,20 +40,33 @@ export async function loadCompany(input: { ticker?: string; cik?: string | numbe
     }
   } else if (ticker && !cikText) company.ticker = ticker;
   if (!company.facts.some((f) => f.metric === "revenue")) throw new HttpError(422, `${company.legalName} has no US GAAP revenue in a 10-K. Foreign filers (20-F, 40-F) and funds are out of scope.`);
+  const filing = company.latest10K;
+  if (filing) {
+    try {
+      const doc = filing.documentUrl.split("/").at(-1)!;
+      company.businessNames = savedScopes[filing.accession] ?? (await loadMentions(cik,filing.accession,doc)).scopes;
+    } catch (error) {
+      // The optional document scan can fail independently of companyfacts.
+      if (!(error instanceof HttpError)) throw error;
+      company.businessNames = [];
+    }
+  }
   return company;
 }
 
 // Mentions per filing document, cached by URL. The filer's name (used only to drop self-mentions)
 // comes from SEC's own submissions record, never from the caller.
-const mentionCache = new Map<string, { at: number; mentions: Mention[] }>();
+type Scan = { url: string; mentions: Mention[]; scopes: string[] };
+const mentionCache = new Map<string, { at: number; scan: Scan }>();
 
-export async function loadMentions(cik: number, accession: string, doc: string): Promise<{ url: string; mentions: Mention[] }> {
+export async function loadMentions(cik: number, accession: string, doc: string): Promise<Scan> {
   const url = `${filingFolder(cik, accession)}/${doc}`;
   const hit = mentionCache.get(url);
-  if (hit && Date.now() - hit.at < 3_600_000) return { url, mentions: hit.mentions };
+  if (hit && Date.now() - hit.at < 3_600_000) return hit.scan;
   const [subs, html]: [Submissions, string] = await Promise.all([secFetch(submissionsUrl(cik)), secFetch(url, "text")]);
-  const mentions = findMentions(htmlToText(html), subs.name ?? "");
+  const text = htmlToText(html);
+  const scan = {url, mentions:findMentions(text, subs.name ?? ""), scopes:filingScopes(html,text)};
   if (mentionCache.size >= 50) mentionCache.delete(mentionCache.keys().next().value!);
-  mentionCache.set(url, { at: Date.now(), mentions });
-  return { url, mentions };
+  mentionCache.set(url, { at: Date.now(), scan });
+  return scan;
 }

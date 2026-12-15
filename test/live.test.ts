@@ -43,11 +43,15 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     if (url.endsWith("company_tickers.json")) return [{ ticker: "MRCY", cik_str: c.cik }];
     if (url.includes("submissions")) return { cik:c.cik, name:c.legalName, sic:c.sic, filings:{recent} };
     if (url.includes("companyfacts")) return { cik:c.cik, facts:{"us-gaap":{Revenues:{units:{USD:usd}}}} };
+    if (url.endsWith(".htm")) return '<xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">x:OpticalDevicesMember</xbrldi:explicitMember>';
     throw new Error("Unexpected SEC URL");
   });
   try {
     const page = await (await company(new Request("http://localhost/api/company?cik="+c.cik))).json();
     const live = await call("get_account_brief", {ticker:"MRCY"});
+    expect(page.businessNames).toEqual(["Optical Devices"]);
+    const subset = await call("check_draft", {ticker:"MRCY",text:"Optical Devices:\n- FY2025 revenue was $912.0M."});
+    expect(subset.numbers[0]).toMatchObject({status:"no_cell",description:expect.stringContaining("Optical Devices")});
     expect(page.segment.label).toBe("ATS: Aerospace and Defense");
     expect(page.segmentNote).toBe("our pick");
     expect(live.celesticaSegment).toBe(page.segment.label+" · "+page.segmentNote);

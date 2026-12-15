@@ -11,7 +11,8 @@ export async function GET(request: Request): Promise<Response> {
     const accession = q.get("accession") ?? "";
     const doc = q.get("doc") ?? "";
     if (!/^\d{1,10}$/.test(cik) || !ACCESSION_RE.test(accession) || !DOC_RE.test(doc)) throw new HttpError(400, "Bad filing reference");
-    return json(await loadMentions(Number(cik), accession, doc));
+    const {url,mentions} = await loadMentions(Number(cik), accession, doc);
+    return json({url,mentions});
   } catch (e) {
     return fail(e);
   }

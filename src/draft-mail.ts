@@ -44,6 +44,36 @@ const person = /^(?:[\p{Lu}\p{Lt}\p{Lo}][\p{L}\p{M}’'.-]*|team|all|everyone|fo
 const join = /\s*(?:,|&|\band\b|\bor\b)\s*/iu;
 export const known = (s:string) => names.has(key(s)) || tickers.has(s);
 
+// Match complete issuer names in context, including possessives and
+// multiword names. Index the same names used for recipients, without
+// treating ordinary words like "all" as ticker symbols.
+const issuerTokens = /[\p{L}\p{N}][\p{L}\p{N}.,]*|&/gu;
+const issuerKey = (s:string) => (s.match(issuerTokens) ?? []).map(key).join(" ");
+const issuersByFirst = new Map<string,Set<string>>();
+for (const name of names) {
+  const label = issuerKey(name);
+  const first = label.split(" ")[0];
+  if (!issuersByFirst.has(first)) issuersByFirst.set(first,new Set());
+  issuersByFirst.get(first)!.add(label);
+}
+
+export function otherIssuer(text:string,company:Company) {
+  const tokens = Array.from(text.matchAll(issuerTokens));
+  const words = tokens.map(t=>key(t[0]));
+  const own = [...aliases(company),brand(company.legalName)].map(issuerKey);
+  for (const [i,word] of words.entries()) {
+    const candidates = issuersByFirst.get(word);
+    if (!candidates) continue;
+    for (const name of candidates) {
+      const end = i+name.split(" ").length;
+      if (words.slice(i,end).join(" ") !== name) continue;
+      if (own.some(n=>n === name || n.startsWith(name+" "))) continue;
+      const last = tokens[end-1];
+      return text.slice(tokens[i].index,last.index+last[0].length).replace(/[.,]$/,"");
+    }
+  }
+}
+
 function salutation(line: string, addressed: boolean) {
   const word = line.match(greeting)?.[0] ?? "";
   const rest = line.slice(word.length);

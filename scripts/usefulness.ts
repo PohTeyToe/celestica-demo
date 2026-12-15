@@ -68,6 +68,17 @@ function measureLayout(version:string, check:typeof checkDraft) {
 
 function measure(version: string, check: typeof checkDraft) {
   measureLayout(version,check);
+  const contexts: [string,string,string][] = read("test/fixtures/context-17.json");
+  const blocked = [0,0], passed = [0,0];
+  for (const [kind,position,words] of contexts) {
+    const draft = position === "heading" ? words+"\n- FY2025 revenue: $12.39B" : "FY2025 revenue was $12.39B. "+words;
+    const {figures} = check(draft,accounts.get("CLS")!);
+    const neutral = kind === "neutral";
+    const score = neutral ? passed : blocked;
+    score[1]++;
+    if (figures.length === 1 && figures[0].status === (neutral ? "same" : "no_cell")) score[0]++;
+  }
+  console.log(version,"context-17 blocked",blocked.join("/"),"neutral",passed.join("/"));
   for (const set of sets) {
     const drafts: [string,string][] = read("test/fixtures/"+set+".json");
     let figures = 0, cells = 0, rows = 0;
@@ -84,11 +95,12 @@ function measure(version: string, check: typeof checkDraft) {
 }
 
 if (process.argv.includes("--history")) {
-  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77"]) {
+  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab"]) {
     const dir = mkdtempSync(join(tmpdir(),"celestica-reader-"));
     try {
       const files = ["draft-check","draft-grammar","examples","model","brief","check"].map(f=>"src/"+f+".ts");
-      if (rev === "1a1a9eb" || rev === "1a95b77") files.push("src/draft-mail.ts","data/sec-issuers.json");
+      if (rev === "01265ab") files.push("src/draft-context.ts","data/regions.json");
+      if (["1a1a9eb","1a95b77","01265ab"].includes(rev)) files.push("src/draft-mail.ts","data/sec-issuers.json");
       for (const folder of ["src","data"]) mkdirSync(join(dir,folder));
       for (const file of files) writeFileSync(join(dir,file),execFileSync("git",["show",rev+":"+file]));
       measure(rev,(await import(pathToFileURL(join(dir,"src/draft-check.ts")).href)).checkDraft);

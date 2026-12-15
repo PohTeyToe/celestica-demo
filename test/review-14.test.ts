@@ -136,3 +136,16 @@ it.each([
 ])("reads a paragraph and its items in %s",(text,expected)=>{
   expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
 });
+
+it.each([
+  ["The amounts are estimates.\n\n\n- "+claim+"\n\n- "+claim,"nn"],
+  ["For FY25.\n\n- Revenue: $12.39B\n\n- Net income: $832.5M","ss"],
+  ["Adjusted.\n- "+claim+"\n\n- "+claim+"\n\n"+claim,"nns"],
+  ["The amounts are adjusted.\n\n"+claim,"s"],
+  ["- "+claim+"\n- "+claim+"\nResults are adjusted.","nn"],
+  ["- "+claim+"\n- "+claim+"\nEstimate, not actual.","nn"],
+  [claim+" Our group will discuss guidance tomorrow.","s"],
+  [claim+" These amounts will be revised.","n"],
+])("distinguishes a list introduction from a prose paragraph in %s",(text,expected)=>{
+  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+});

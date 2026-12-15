@@ -27,7 +27,7 @@ it.each([
 ])("names the complete filing cell under %s",heading=>{
   expect(under(heading)).toMatchObject([{
     raw:"$12.39B",status:"same",
-    description:"Same as filing ($12.39B) · Celestica · FY2025 Revenue (year ended December 31, 2025, USD, annual, as filed) · under \""+heading.replace(/:$/,"")+"\"",
+    description:"Same as filing ($12.39B) · Celestica · FY2025 Revenue (year ended December 31, 2025, USD, annual, as filed)\nunder \""+heading.replace(/:$/,"")+"\"",
   }]);
 });
 

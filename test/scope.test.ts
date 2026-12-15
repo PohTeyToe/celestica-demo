@@ -90,11 +90,10 @@ it.each([
   ["The amount is predicted.","N"],["Scratch that.","S"],["The prior claim is false.","S"],
   ["That was FY2024.","S"],["Both figures are in CAD.","N"],["For 3 months.","N"],
   ["Per diluted share.","N"],["Ignore the preceding amounts.","S"],
-])("checks financial notes within their paragraph: %s",(note,code) => {
-  for (const text of [claim+" "+note,claim+"\n"+note,claim.padEnd(20000)+"\n"+note]) {
+])("checks financial notes through one blank line: %s",(note,code) => {
+  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,claim.padEnd(20000)+"\n"+note]) {
     expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:code==="S"?"same":"no_cell"}]);
   }
-  expect(check(claim+"\n\n"+note).figures).toMatchObject([{status:"same",cell:{value:912020000}}]);
   for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) {
     expect(check(text).figures,text).toMatchObject([{raw:"$912.0M",status:"no_cell"}]);
   }

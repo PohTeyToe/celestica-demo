@@ -84,7 +84,7 @@ it("quotes only context the reader applied, after the named cell",()=>{
   expect(rows("Figures below are from the filing.\n\n"+claim)[0].description).toContain('under "Figures below are from the filing"');
   const long = rows("Context for Thursday ".repeat(25)+":\n- "+claim)[0].description;
   expect(long).toContain('under "Context');
-  expect(long.length).toBeLessThan(180);
+  expect(long.split("\n")[1].length).toBeLessThanOrEqual(88);
 });
 
 it.each([

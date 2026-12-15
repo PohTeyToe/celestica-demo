@@ -49,7 +49,7 @@ it.each(field)("builder context %s %s",(ticker,text,codes)=>{
 
 const claim = "FY25 revenue was $12.39B";
 it.each([
-  "4Q","Q4","fourth quarter","H1","first half","2H","annualized","quarterly","LTM","prior year",
+  "10-Q","8-K","4Q","Q4","fourth quarter","H1","first half","2H","annualized","quarterly","LTM","prior year",
   "the year after FY24","ex-tax","constant currency","normalized","gross of charges","APAC","Brazilian",
   "Australia","international","division","forecast","unaudited","if approved","cash flow","backlog",
   "net income","gross margin","segment 7","business unit","run-rate","street estimates","orders",
@@ -58,7 +58,7 @@ it.each([
     expect(check("CLS",text),text).toMatchObject([{status:"no_cell"}]);
   }
 });
-it.each(["10-K","10-Q","8-K","20-F","40-F","today","tomorrow","Friday","yesterday","CLS","Revenue","sales"])("does not block %s",word=>{
+it.each(["10-K","20-F","40-F","today","tomorrow","Friday","yesterday","CLS","Revenue","sales"])("does not block %s",word=>{
   expect(check("CLS",word+":\n\n- "+claim)).toMatchObject([{status:"same"}]);
 });
 it.each([
@@ -85,7 +85,7 @@ it.each([
   ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","N"],
   ["FY25 revenue was $12.39B.\nThese are adjusted.","N"],
   ["FY25 revenue was $12.39B\nNote these are adjusted","N"],
-  ["FY25 revenue was $12.39B.\n\nThese are adjusted.","S"],
+  ["FY25 revenue was $12.39B.\n\nThese are adjusted.","N"],
   ["For FY2025\n\n- Revenue: $12.39B\n\n- Revenue: $12.39B","SS"],
   ["Revenue was $12.39B in FY\n25. FY25 inventory was $2.19B.","SS"],
   ["Fiscal\n2025 revenue: $12.39B","S"],
@@ -121,7 +121,7 @@ it.each([
   ["Hello Sam,\nFY25 revenue was $12.39B.\nThanks,\nJohn\n\nP.S. FY25 net income was $428M.","SD"],
   ["FY25 revenue was $12.39B\n- FY25 revenue was 123\n- FY25 revenue was $12.39B","SNS"],
   ["FY25 revenue was $12.39B\n- Revenue: $12.39B CAD","SN"],
-  ["USD in the 10-Q:\n- FY25 revenue: $12.39B","S"],
+  ["USD in the 10-Q:\n- FY25 revenue: $12.39B","N"],
   ["CAD in the 10-Q:\n- FY25 revenue: $12.39B","N"],
   ["Per the SEC filing, revenue was $12.39B in FY25.","S"],
   ["Per the U.S. filing, deferred revenue was $12.39B in FY25.","N"],

@@ -309,7 +309,7 @@ function start() {
   };
   $("rules").onclick = () => openDetail("How it works", `
     <p>I compare each amount with the named annual filing cell, using the latest year only when the draft gives none.</p>
-    <p>I check for qualifiers around the claim, in headings and in notes, and quote neutral context so you can judge it.</p>
+    <p>I quote neutral headings, subject lines and notes that point to the figures, so you can check my reading.</p>
     <p>Edits stay in this tab until you run check_draft.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>

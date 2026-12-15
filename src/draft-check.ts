@@ -1,7 +1,7 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
 import { addresses, aliases, fiscalDate, fiscalYearToken, growthPeriod, measures, prepare, readClaim, surround, type Parse, type Reading } from "./draft-grammar.ts";
-import { qualifies, documentName, numberedLabel, calendarDate } from "./draft-context.ts";
+import { points, qualifies, documentName, numberedLabel, calendarDate } from "./draft-context.ts";
 import { mailBody } from "./draft-mail.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
@@ -287,7 +287,7 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   const row = (r: Parse,i: number, direction?: 1 | -1) => compare(tokens[i],context,r,company,derived,hasYear,direction);
   const clauses = prepare(parts);
   for (const text of surround(clauses,company,directions)) {
-    const word = qualifies(text,company);
+    const word = qualifies(text,company,undefined,false,"claim");
     if (word) return tokens.map(t=>unread(t,context,'No cell. I don\'t read "'+word+'" in "'+text+'".'));
   }
   // A heading can supply a missing subject year, never a comparison
@@ -416,8 +416,7 @@ function describesMove(label:string) {
 }
 function heading(label: string): Scope {
   const dates = Array.from(label.matchAll(fiscalYearToken), m=>m[0]);
-  const move = describesMove(label);
-  return dates.length > 1 || move || /^#+ .*?[.?!]$/.test(label)
+  return dates.length > 1 || describesMove(label) || /^#+ .*?[.?!]$/.test(label)
     ? {unknown:label} : {label,year:dates.length ? fiscalDate(dates[0]) : undefined};
 }
 
@@ -425,7 +424,9 @@ function* stops(text: string) {
   for (const p of text.matchAll(punctuation)) {
     const left = text.slice(0,p.index);
     if (p[0] === "." && /\b(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)$/i.test(left) && /^ +\d/.test(text.slice(p.index+1))) continue;
-    if (p[0] !== "." || !abbreviation.test(left) || /\b(?:plant|site|room|building|office|suite|company) [A-Z]$/i.test(left)) yield p;
+    // A trailing designation on a multiword sentence can end it. A
+    // leading initial and a dotted initialism remain abbreviations.
+    if (p[0] !== "." || !abbreviation.test(left) || /\w+ +\w+ +[A-Z]$/.test(left)) yield p;
   }
 }
 
@@ -455,28 +456,10 @@ function lineInfo(raw: string, start: number, multiline: boolean) {
 type Note = {kind:"under"|"note"; text:string};
 type Unit = ReturnType<typeof tokenize> & Scope & {context:string; notes:Note[]};
 
-// People making requests, reporting their actions or promising a follow-up
-// do not describe the amounts. A figure subject or a fragment can do so.
-const personal = /^(?:(?:can|could|would|will|may|should|do|did|are|have|shall) +)?(?:I|we|you|he|she|they|let|please|pull|read|replace|get|send|call|ask|tell|bring|check|share|confirm|ignore|scratch|talk|thanks?|regards|best(?=$|,)|hello|hi|congrats|congratulations|will(?! be)|happy|looking|hope|(?:good|great) +\w+ing|following up)\b/i;
-const points = /\b(?:above|below|attached|following(?! up))\b/i;
-const allFigures = /\b(?:everything|all (?:figures|numbers|amounts)|throughout|in this (?:note|email|message|draft))\b/i;
-const reference = /\b(?:above|below|attached|following|figures?|numbers?|amounts?|results?|values?|totals?|both|all|everything|these|those|this|that|it|which|note)\b/i;
-
-function aboutFigures(text:string,question=false) {
-  if (allFigures.test(text) || /^please note\b/i.test(text)) return true;
-  if (personal.test(text) || question) return false;
-  // Keep subjectless fragments, but not other subjects with a predicate.
-  const subject = text.match(/^([^,]+?)\s+(?:is|are|was|were|has|have|will|would|could|wants?|needs?|builds?|says?)\b/i)?.[1];
-  return !subject || reference.test(subject) || points.test(text) && /\b(?:is|are|were|was) +\w+ed\b/i.test(text);
-}
-
-// One context rule, in source order. A heading (including its year)
-// covers a run of items across any gaps, until prose or a new heading.
-// A figureless fragment or note about numbers goes to preceding claims
-// in the paragraph, or leads its claims if none precede it. A direct
-// reference goes backward (above), forward (below/following), or across
-// the whole draft (everything, attached, all figures, subject). Never cross a blank
-// with an ordinary note. A wrap inside a claim stays in its grammar.
+// A label scopes its list across gaps. Only a pointer or a fragment
+// attaches prose to figures. It refers to this paragraph (or the block
+// immediately above one blank line), unless it names a wider range.
+// A line wrapped inside the claim stays in the claim grammar.
 function segment(original: string, company: Company) {
   const mail = mailBody(original,company,line=>!!qualifies(line,company),
     s=>tokenize(s,0).tokens.length>0 || describesMove(s));
@@ -489,16 +472,15 @@ function segment(original: string, company: Company) {
   const forward: Note[] = Array.from(original.matchAll(/^[ \t]*Subject:[ \t]*(.+)$/gim),m=>({kind:"under",text:m[1]}));
   let scope: Scope = {}, start: number | undefined, claim = false;
   let paragraph = 0, run = 0, lead: Note[] = [], marked = false;
-  function note(value:string,question=false) {
-    const text = value.trim();
-    if (!text || /^subject:/i.test(text) || !aboutFigures(text,question)) return;
-    const pointer = text.match(points)?.[0].toLowerCase() ?? allFigures.test(text);
-    const back = pointer === "above", ahead = pointer === "below" || pointer === "following";
-    const group = /^(?:both|all|these|those|figures|numbers|amounts)\b/i.test(text);
-    const first = pointer ? 0 : group ? run : paragraph;
-    if (!ahead) for (let i=first;i<sentences.length;i++) sentences[i].notes.push({kind:"note",text});
-    if (pointer && !back) forward.push({kind:"under",text});
-    if (!pointer && first === sentences.length) lead.push({kind:"under",text});
+  let section = 0, prior: number | undefined;
+  function note(value:string) {
+    const text = value.trim(), reach = points(text);
+    if (!reach || /^subject:/i.test(text)) return;
+    const local = reach === "local";
+    const first = !local ? section : paragraph === sentences.length ? prior ?? paragraph : paragraph;
+    if (reach !== "below") for (let i=first;i<sentences.length;i++) sentences[i].notes.push({kind:"note",text});
+    if (local && first === sentences.length) lead.push({kind:"under",text});
+    if (!local && reach !== "above") forward.push({kind:"under",text});
   }
   function finish(end: number) {
     if (start === undefined) return;
@@ -510,7 +492,6 @@ function segment(original: string, company: Company) {
       const context = unit.trim();
       const identifier = sentences.length>paragraph && parsed.tokens.every(t=>/^\d+$/.test(t.raw)) && numberedLabel(context);
       if (parsed.tokens.length && !identifier) {
-        const notes = [...lead,...forward];
         let trailing = "";
         const suffix = parsed.parts.at(-1)!;
         const wrap = suffix.search(/[\r\n\u2028\u2029]/);
@@ -523,9 +504,9 @@ function segment(original: string, company: Company) {
             parsed.parts[parsed.parts.length-1] = suffix.slice(0,wrap);
           }
         }
-        sentences.push({...parsed,context,...scope,notes,unknown:scope.unknown ?? mail.conflict(context)});
-        if (trailing) note(trailing,stop[0]==="?");
-      } else note(context,stop[0]==="?");
+        sentences.push({...parsed,context,...scope,notes:[...lead,...forward],unknown:scope.unknown ?? mail.conflict(context)});
+        if (trailing) note(trailing);
+      } else note(context);
       at = stop.index+stop[0].length;
     }
     start = undefined;
@@ -537,6 +518,7 @@ function segment(original: string, company: Company) {
     const prev = lines[i-1];
     if (!line.body) {
       finish(line.offset);
+      prior = lines[i+1]?.body && run < sentences.length ? run : undefined;
       paragraph = run = sentences.length;
       lead = [];
       while (lines[i+1] && !lines[i+1].body) i++;
@@ -563,19 +545,23 @@ function segment(original: string, company: Company) {
     const item=lines[j];
     const gap=j>i+1;
     const standalone = !line.figure && markdown.test(line.body);
+    const reach = !line.figure && points(line.body);
     // A single sentence introducing bullets is a lead-in, even with a full stop.
     const intro = item?.mark && !line.mark && !line.figure && start===undefined && paragraph===sentences.length &&
-      stops(line.body).next().value?.index===line.body.length-1 && aboutFigures(line.body,line.body.endsWith("?"));
+      stops(line.body).next().value?.index===line.body.length-1 && (reach || line.body.search(fiscalYearToken)>=0);
     if (standalone || intro || (line.label || gap && !line.figure && !line.stop && start===undefined) &&
         (item?.mark || start===undefined && item?.fresh)) {
       const tail = claim && !line.mark && !line.body.endsWith(":");
       finish(line.offset);
       if (tail) note(line.body);
       if (!tail || !line.indented) {
-        const directed = points.test(line.body) || allFigures.test(line.body);
-        if (!tail && directed) note(line.body);
+        prior = undefined;
+        if (standalone) section = sentences.length;
         scope = heading(line.body);
-        if (directed || /^(?:I|we|you)\b/i.test(line.body)) delete scope.label;
+        if (reach && reach !== "local") {
+          if (!tail) note(line.body);
+          delete scope.label;
+        }
         marked = !!item?.mark;
         paragraph = run = sentences.length;
         lead = [];
@@ -584,14 +570,11 @@ function segment(original: string, company: Company) {
       continue;
     }
     if (line.mark) {
-      // A standalone lead-in can introduce a list. A prose paragraph
-      // with multiple sentences ends here, except for explicit pointers.
-      if (!prev?.mark) {
-        run = sentences.length;
-        if (lead.length > 1) lead = [];
-      }
+      // Local prose ends at a new list. Introductions were handled above.
+      if (!prev?.mark) { run = sentences.length; lead = []; }
       paragraph = sentences.length;
-      if (!line.figure && !points.test(line.body) && !allFigures.test(line.body)) continue;
+      prior = undefined;
+      if (!line.figure && (!reach || reach === "local")) continue;
     }
     start ??= line.offset;
     claim ||= line.figure;
@@ -603,13 +586,12 @@ function segment(original: string, company: Company) {
 }
 
 function quote(notes: Note[]) {
-  const selected = notes.slice(0,3);
-  const limit = Math.floor(44 / selected.length);
-  return selected.map(({kind,text})=>{
+  return notes.map(({kind,text})=>{
     const clean = text.replace(/^#+\s+|[.:]+$/g,"").replace(/\s+/g," ").trim();
-    const excerpt = clean.length <= limit ? clean : clean.slice(0,limit-1).trimEnd()+"…";
-    return ' · '+kind+' "'+excerpt+'"';
-  }).join("") + (notes.length>selected.length ? " +"+(notes.length-selected.length) : "");
+    const chars = Array.from(clean);
+    const excerpt = chars.length <= 80 ? clean : chars.slice(0,39).join("")+"…"+chars.slice(-40).join("");
+    return '\n'+kind+' "'+excerpt+'"';
+  }).join("");
 }
 
 export function checkDraft(text: string, company: Company): DraftReport {
@@ -630,7 +612,7 @@ export function checkDraft(text: string, company: Company): DraftReport {
       const item = row.cell?.unit === "percent" ? measures.get(row.cell.label.toLowerCase())?.ratio : row.metric;
       let result = row;
       for (const {text,kind} of notes) {
-        const word = qualifies(text,company,item,text === label && explicit,kind === "under");
+        const word = qualifies(text,company,item,text === label && explicit,kind === "under" ? "label" : "note");
         if (!word) continue;
         result = unread(tokens[i],context,'No cell. I don\'t read "'+word+'" in "'+text+'".');
         break;

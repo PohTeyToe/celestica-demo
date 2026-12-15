@@ -130,6 +130,7 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 #review .different b { color: var(--red) }
 #review .same b { color: var(--green) }
 #review .no_cell b { color: var(--slate) }
+#review span, #response li { white-space: pre-line }
 #review span { font-weight: 520; overflow-wrap: anywhere }
 #review li button:hover { background: var(--ice) }
 .beneath { margin-top: 20px }

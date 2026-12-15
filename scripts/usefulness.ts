@@ -24,9 +24,11 @@ samples.set("review-13",latest.map(([,ticker,kind,text,labels])=>{
   const family = kind.split("/")[1];
   return [ticker,text,family === "table" ? "list" : family,labels];
 }));
-const third: typeof latest = read("test/fixtures/review-14.json");
-samples.set("review-14",third.map(([,ticker,kind,text,labels])=>
-  [ticker,text,kind === "email/one-wrong" ? "oneWrong" : kind.split("/")[0],labels]));
+for (const name of ["review-14","review-15"]) {
+  const rows: typeof latest = read("test/fixtures/"+name+".json");
+  samples.set(name,rows.map(([,ticker,kind,text,labels])=>[ticker,text,
+    /^email\/one-?wrong$/.test(kind) ? "oneWrong" : kind.endsWith("same-paragraph") ? "people" : kind.split("/")[0],labels]));
+}
 for (const set of ["field-emails","field-lists","context"]) {
   const inputs: [string,string,string][] = read("test/fixtures/"+set+".json");
   samples.set(set,inputs.map(([ticker,text,codes],i)=>{
@@ -39,7 +41,7 @@ for (const set of ["field-emails","field-lists","context"]) {
 
 function measureLayout(version:string, check:typeof checkDraft) {
   for (const [set,drafts] of samples) {
-    const correct:Record<string,number[]> = {email:[0,0],list:[0,0],sentence:[0,0],oneWrong:[0,0],adv:[0,0]};
+    const correct:Record<string,number[]> = {email:[0,0],list:[0,0],sentence:[0,0],oneWrong:[0,0],adv:[0,0],people:[0,0]};
     let wrong = 0, missing = 0, caught = 0, errors = 0, extra = 0;
     for (const [ticker,text,kind,labels] of drafts) {
       const {figures} = check(text,accounts.get(ticker)!);
@@ -102,6 +104,15 @@ function measureClaims(version:string,check:typeof checkDraft) {
 function measure(version: string, check: typeof checkDraft) {
   measureClaims(version,check);
   measureLayout(version,check);
+  const fresh: [string,string][] = read("test/fixtures/context-20.json");
+  for (const name of ["ordinary","pointing"]) {
+    const cases = fresh.filter(([kind])=>(kind==="pointing")===(name==="pointing"));
+    const passed = cases.filter(([,draft])=>{
+      const rows = check(draft,accounts.get("CLS")!).figures;
+      return rows.length===1 && rows[0].status===(name==="pointing" ? "no_cell" : "same");
+    });
+    console.log(version,"context-20",name,passed.length+"/"+cases.length);
+  }
   const cases: [string,string,string,string][] = read("test/fixtures/context-18.json");
   for (const group of ["qualified","neutral","loose"]) {
     const items = cases.filter(([,kind])=>kind===group);
@@ -138,14 +149,11 @@ function measure(version: string, check: typeof checkDraft) {
 }
 
 if (process.argv.includes("--history")) {
-  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06","6190633"]) {
+  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06","6190633","61791fe"]) {
     const dir = mkdtempSync(join(tmpdir(),"celestica-reader-"));
     try {
-      const files = ["draft-check","draft-grammar","examples","model","brief","check"].map(f=>"src/"+f+".ts");
-      if (rev === "6190633") files.push("data/region-codes.json");
-      if (rev === "cfcba06" || rev === "6190633") files.push("src/filing-scopes.ts","data/filing-scopes.json","data/currencies.json");
-      if (rev === "01265ab" || rev === "cfcba06" || rev === "6190633") files.push("src/draft-context.ts","data/regions.json");
-      if (["1a1a9eb","1a95b77","01265ab","cfcba06","6190633"].includes(rev)) files.push("src/draft-mail.ts","data/sec-issuers.json");
+      const files = execFileSync("git",["ls-tree","-r","--name-only",rev,"src","data"],{encoding:"utf8"})
+        .split("\n").filter(f=>/^src\/(draft-[a-z-]+|examples|model|brief|check|filing-scopes)\.ts$|^data\/(regions|region-codes|currencies|filing-scopes|sec-issuers)\.json$/.test(f));
       for (const folder of ["src","data"]) mkdirSync(join(dir,folder));
       for (const file of files) writeFileSync(join(dir,file),execFileSync("git",["show",rev+":"+file]));
       measure(rev,(await import(pathToFileURL(join(dir,"src/draft-check.ts")).href)).checkDraft);

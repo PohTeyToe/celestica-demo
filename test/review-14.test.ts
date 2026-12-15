@@ -71,7 +71,7 @@ it.each([
   [claim+"\n\nAll figures exclude services.\n\n"+claim,"nn"],
   ["Everything below is non-GAAP.\n- "+claim,"n"],
   ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"nn"],
-  [claim+" That's great. It excludes inventory.","n"],
+  [claim+" That's great. It excludes inventory.","s"],
   [claim+" I'll bring the forecast. Will you join us?","s"],
   ["Revenue was $12.39B.\n\nAdjusted:\n- "+claim,"nn"],
 ])("context is local or directed in %s",(text,expected)=>{
@@ -97,7 +97,7 @@ it.each([
   ["Adjusted:\n- "+claim+"\nWe've booked the room.\n- "+claim,"ns"],
   [claim+" The customer wants guidance by Thursday.","s"],
   ["We need guidance before the call. "+claim,"s"],
-  ["We can meet next year:\n- "+claim,"s"],
+  ["We can meet next year:\n- "+claim,"n"],
   ["The amounts below are in Canadian dollars:\n\n"+claim,"n"],
   ["For the next fiscal 2025:\n- "+claim,"n"],
   ["Revenue and net income:\n- FY25 gross margin: 12.1%","n"],

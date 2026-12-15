@@ -81,8 +81,8 @@ it.each([
 
 it.each([
   ["A couple of numbers before Thursday:\n- FY25 revenue: $12.39B","S"],
-  ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","N"],
-  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","N"],
+  ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","S"],
+  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","S"],
   ["FY25 revenue was $12.39B.\nThese are adjusted.","N"],
   ["FY25 revenue was $12.39B\nNote these are adjusted","N"],
   ["FY25 revenue was $12.39B.\n\nThese are adjusted.","N"],

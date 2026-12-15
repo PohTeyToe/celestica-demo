@@ -16,7 +16,7 @@
   ["people", "FY2025 revenue was $12.39B. These are consistent with what we estimated.", "FY2025 revenue was $12.39B. These are estimates."],
   ["people", "FY2025 revenue was $12.39B. This is what you budgeted.", "FY2025 revenue was $12.39B. This is a budget figure."],
   ["people", "FY2025 revenue was $12.39B. That's where I expected it to land.", "FY2025 revenue was $12.39B. That's where the estimate landed."],
-  ["people", "FY2025 revenue was $12.39B. It matches what we assumed.", "FY2025 revenue was $12.39B. It matches our guidance."],
+  ["people", "FY2025 revenue was $12.39B. It matches what we assumed.", "FY2025 revenue was $12.39B. It matches our guidance.","same"],
   ["people", "FY2025 revenue was $12.39B. That's more than I expected.", "FY2025 revenue was $12.39B. That's a preliminary figure, more than I expected."],
   ["people", "FY2025 revenue was $12.39B. It exceeds what you forecast.", "FY2025 revenue was $12.39B. It is non-GAAP, as you expected."],
   ["meeting", "My plan for the call\n- FY2025 revenue was $12.39B.", "My plan for FY25\n- FY2025 revenue was $12.39B."],

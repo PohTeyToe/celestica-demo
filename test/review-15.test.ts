@@ -84,3 +84,16 @@ it("quotes each neutral line separately and preserves both ends",()=>{
   expect(heading).toMatch(/….*closing words"$/);
   expect(heading.length).toBeLessThanOrEqual(88);
 });
+it.each(["It runs a global network of sites.","It hosts our quarterly call.","She wants a forecast.",
+  "I will review the preliminary deck.","Our team revised the agenda.","This meeting is in March.",
+  "Those meetings took place in May.","This project has a new budget.","We hired a manager for that office.",
+  "Our meeting is before the estimates session."])("leaves unpointed prose unquoted: %s",text=>{
+  const [row] = rows(claim+" "+text);
+  expect(row.status).toBe("same");
+  expect(row.description).not.toContain('"');
+});
+it.each(["Revenue was $12.39B. Estimate, not actual.","Revenue was $12.39B. Q4 only.",
+  "FY25 revenue was $12.39B. All in CAD, by the way.","FY25 revenue was $12.39B. These exclude fees.",
+  "FY25 revenue was $12.39B. The figures are in EUR.","FY25 revenue was $12.39B. What follows is adjusted. FY25 revenue was $12.39B."])("blocks the affected row in %s",text=>{
+  expect(rows(text).at(-1)?.status).toBe("no_cell");
+});

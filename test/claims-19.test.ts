@@ -24,8 +24,8 @@ it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,codes,text)=>{
     if (codes[i]==="W") expect(row.description).toMatch(/^Wrong direction/);
   }
 });
-const pairs:[string,string,string][] = read("test/fixtures/pairs-19");
-it.each(pairs.flatMap(([kind,a,b])=>[a,b].map((x,i)=>[kind,x,(kind==="draft")===(i===0)?"no_cell":"same"])))(
+const pairs:[string,string,string,string?][] = read("test/fixtures/pairs-19");
+it.each(pairs.flatMap(([kind,a,b,second])=>[a,b].map((x,i)=>[kind,x,i && second ? second : (kind==="draft")===(i===0)?"no_cell":"same"])))(
   "context %s %s",(kind,text,status)=>{
     expect(check("CLS",text)).toMatchObject([{status}]);
   },

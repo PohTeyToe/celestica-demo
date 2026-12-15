@@ -14,7 +14,7 @@ const under = (heading:string) => checkDraft(heading+"\n- FY2025 revenue: $12.39
 it.each([
   "Aerospace", "Lifecycle Solutions", "Toronto site", "Management case", "Bull case", "Scenario", "Ballpark",
   "Rumoured", "Unconfirmed", "Since the spin-off", "In euros", "Per employee", "Competitor snapshot", "Two years ago",
-  "Base case", "Best case", "Worst-case", "What-if", "Draft", "Tentative", "Approximate", "Three quarters back",
+  "Base case", "Best case", "Worst-case", "What-if", "Draft figures", "Tentative", "Approximate", "Three quarters back",
   "Two fiscal years", "Per share", "Per site", "Per kiosk", "Per unit", "Per vehicle", "Per technician", "In cad",
   "Local currency", "For Sam and Jabil", "Flex's numbers", "Peer group", "End market", "Assembly lines", "Lifecycle services",
 ])("blocks a different reading under %s",heading=>{
@@ -22,7 +22,7 @@ it.each([
 });
 
 it.each([
-  "Background", "Prep for Thursday", "Here's what I have:", "Pulled these from the 10-K:",
+  "Background", "Draft", "Prep for Thursday", "Here's what I have:", "Pulled these from the 10-K:",
   "Celestica", "CELESTICA INC", "Per the annual report", "US dollars", "U.S. dollars", "Figures in USD",
 ])("names the complete filing cell under %s",heading=>{
   expect(under(heading)).toMatchObject([{

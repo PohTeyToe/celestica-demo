@@ -73,3 +73,19 @@ it.each([
 ])("checks wrapped claims, years and sections in %s",(draft,codes)=>{
   expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));
 });
+
+// Unseen field set. Each symbol describes a financial figure in order.
+// T is a true figure, F a false one, N a qualified or foreign one. A
+// conservative refusal costs coverage but must never invert a claim.
+for (const set of ["field-emails","field-lists"]) {
+  const cases: [string,string,string][] = read("test/fixtures/"+set);
+  it.each(cases)(set+" %s %s",(ticker,draft,labels)=>{
+    const figures = rows(ticker,draft);
+    expect(figures).toHaveLength(labels.length);
+    for (const [i,f] of figures.entries()) {
+      expect(f.raw).toMatch(/[$%]/);
+      if (labels[i] === "N") expect(f.status).toBe("no_cell");
+      if (f.cell) expect(f.status).toBe(labels[i] === "T" ? "same" : "different");
+    }
+  });
+}

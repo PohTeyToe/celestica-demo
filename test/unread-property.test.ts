@@ -10,7 +10,7 @@ function variants(text: string, row: DraftFigure, rows: DraftFigure[]) {
   const start = text.replace(/\s/g," ").lastIndexOf(row.context.replace(/\s/g," "), row.start);
   if (start < 0 || start + row.context.length < row.end) throw Error("Missing sentence in "+text);
   const end = start + row.context.length;
-  const breaks = /(?:\r?\n|[\r\u2028\u2029])[ \t]*(?:\r?\n|[\r\u2028\u2029])/g;
+  const breaks = /(?:\r?\n|\r(?!\n)|[\u2028\u2029])[ \t]*(?:\r?\n|\r(?!\n)|[\u2028\u2029])/g;
   const gap = [...text.slice(0,start).matchAll(breaks)].at(-1);
   const block = gap ? gap.index + gap[0].length : 0;
   const add = (at: number, words: string) => text.slice(0,at)+words+text.slice(at);
@@ -19,7 +19,7 @@ function variants(text: string, row: DraftFigure, rows: DraftFigure[]) {
   const beginning = (pos:number) => text.slice(0,pos).search(/[^\r\n\u2028\u2029]*$/);
   let lineStart = beginning(start);
   for (const previous of rows) {
-    if (previous.end < lineStart || previous.start >= start) continue;
+    if (!lineStart || previous.end < lineStart || previous.start >= start) continue;
     const at = text.replace(/\s/g," ").lastIndexOf(previous.context.replace(/\s/g," "),previous.start);
     if (at >= 0) lineStart = Math.min(lineStart,beginning(at));
   }

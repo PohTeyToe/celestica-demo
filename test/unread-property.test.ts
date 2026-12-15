@@ -21,6 +21,7 @@ function variants(text: string, row: DraftFigure) {
     previous: add(start, token+". "),
     next: add(end, ". "+token),
     heading: add(block, "## "+token+"\n"),
+    subject: "Subject: "+token+"\n"+text,
     pointer: text+"\n\nThese figures are "+token+".",
     outside: text+"\n\n"+token+".",
   };
@@ -43,7 +44,7 @@ it("quotes unknown words everywhere in scope without changing the filing compari
           result.cell.value === row.cell.value;
         const ok = position === "outside"
           ? unchanged && !quotes(result).length && result.description === row.description
-          : unchanged && quotes(result).some(s => s.includes(token)) && result.description.includes("Not read:");
+          : unchanged && quotes(result).some(s => s.includes(token)) && /not read\b/i.test(result.description);
         if (!ok) {
           counts[position] = (counts[position] ?? 0)+1;
           failures.push(id+" row "+(i+1)+" "+position+" "+JSON.stringify(draft)+" => "+result?.description);

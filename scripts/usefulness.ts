@@ -12,44 +12,57 @@ import type { Company } from "../src/model.ts";
 const read = (file: string) => JSON.parse(readFileSync(file,"utf8"));
 const accounts = new Map<string,Company>(EXAMPLES.map(({ticker})=>[ticker,read("public/snapshot/"+ticker+".json").company]));
 const sets = ["review-sentences","seller-sentences","seller-emails","seller-lists"];
-// Count ordinary true figures separately from false matches. The review's
-// list denominator includes its table probes. Labels stay in source order,
-// so a signature phone or a list marker can never become a financial row.
-type Sample = [ticker:string,draft:string,ordinary:boolean,labels:[string,string][]];
+// Both reviews label the intended year. Review 12 identifies the input
+// fact, while review 13 names the derived measure on percentage rows.
+type Sample = [ticker:string,draft:string,kind:string,labels:[string,string][]];
 const samples = new Map<string,Sample[]>();
-const review: [string,string,string,string,string,string,[string,string][]][] = read("test/fixtures/review-12.json");
-for (const [,ticker,kind,ordinary,,text,labels] of review) {
-  const set = kind === "edge" ? "list" : kind;
-  if (!samples.has(set)) samples.set(set,[]);
-  samples.get(set)!.push([ticker,text,!!ordinary,labels.filter(([,label])=>label)]);
-}
-for (const set of ["field-emails","field-lists"]) {
+const earlier: [string,string,string,string,string,string,Sample[3]][] = read("test/fixtures/review-12.json");
+samples.set("review-12",earlier.map(([,ticker,kind,ordinary,,text,labels])=>
+  [ticker,text,ordinary ? kind === "edge" ? "list" : kind : "",labels]));
+const latest: [string,string,string,string,Sample[3]][] = read("test/fixtures/review-13.json");
+samples.set("review-13",latest.map(([,ticker,kind,text,labels])=>{
+  const family = kind.split("/")[1];
+  return [ticker,text,family === "table" ? "list" : family,labels];
+}));
+for (const set of ["field-emails","field-lists","context"]) {
   const inputs: [string,string,string][] = read("test/fixtures/"+set+".json");
-  samples.set(set,inputs.map(([ticker,text,codes])=>{
-    const figures = text.match(/\$[\d,.]*\d[BM]|[\d.]+%/g) ?? [];
+  samples.set(set,inputs.map(([ticker,text,codes],i)=>{
+    const figures = text.match(/-?\$[\d,.]*\d[BM]|[\d.]+%/g) ?? [];
     if (figures.length !== codes.length) throw Error("Check labels for "+text);
-    return [ticker,text,true,figures.map((raw,i)=>[raw,codes[i]])];
+    const email = set === "context" ? i<20 : set === "field-emails";
+    return [ticker,text,email ? "email" : "list",figures.map((raw,i)=>[raw,codes[i]])];
   }));
 }
 
 function measureLayout(version:string, check:typeof checkDraft) {
   for (const [set,drafts] of samples) {
-    let total = 0, cells = 0, wrong = 0;
-    for (const [ticker,text,ordinary,labels] of drafts) {
+    const correct = {email:[0,0],list:[0,0],sentence:[0,0]};
+    let wrong = 0, missing = 0, caught = 0, errors = 0;
+    for (const [ticker,text,kind,labels] of drafts) {
       const {figures} = check(text,accounts.get(ticker)!);
-      let offset = 0;
       for (const [raw,label] of labels) {
-        const row = figures.find(f=>f.start >= offset && f.raw === raw);
-        if (!row) throw Error(version+" missed "+raw+" in "+text);
-        offset = row.end;
-        if (label[0] !== "T" && row.status === "same") wrong++;
-        if (ordinary && label[0] === "T") {
-          total++;
-          if (row.cell) cells++;
+        if (!label) continue;
+        const index = figures.findIndex(f=>f.raw === raw || f.raw.replace(/^- /,"") === raw);
+        const row = index < 0 ? undefined : figures.splice(index,1)[0];
+        if (!row) missing++;
+        const [truth,measure,year] = label.split(":");
+        const key = set === "review-13" && row?.cell?.unit === "percent"
+          ? row.cell.label.toLowerCase().replaceAll(" ","_") : row?.metric;
+        const right = truth === "T" && (!measure || key === measure && row?.fiscalYear === Number(year));
+        if (!right && row?.status === "same") wrong++;
+        if (truth === "F") {
+          errors++;
+          if (row?.status === "different") caught++;
+        }
+        if (truth === "T" && (kind === "email" || kind === "list" || kind === "sentence")) {
+          correct[kind][1]++;
+          if (right && row?.status === "same") correct[kind][0]++;
         }
       }
+      wrong += figures.filter(f=>f.status === "same").length;
     }
-    console.log(version,set,wrong+" wrong greens",cells+"/"+total+" correct figures with cells");
+    const totals = Object.entries(correct).filter(([,n])=>n[1]).map(([kind,n])=>kind+" "+n.join("/"));
+    console.log(version,set,...totals,"wrong greens",wrong,"caught",caught+"/"+errors,"missing",missing);
   }
 }
 
@@ -71,11 +84,11 @@ function measure(version: string, check: typeof checkDraft) {
 }
 
 if (process.argv.includes("--history")) {
-  for (const rev of ["5eb31af","76c5176","1a1a9eb"]) {
+  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77"]) {
     const dir = mkdtempSync(join(tmpdir(),"celestica-reader-"));
     try {
       const files = ["draft-check","draft-grammar","examples","model","brief","check"].map(f=>"src/"+f+".ts");
-      if (rev === "1a1a9eb") files.push("src/draft-mail.ts","data/sec-issuers.json");
+      if (rev === "1a1a9eb" || rev === "1a95b77") files.push("src/draft-mail.ts","data/sec-issuers.json");
       for (const folder of ["src","data"]) mkdirSync(join(dir,folder));
       for (const file of files) writeFileSync(join(dir,file),execFileSync("git",["show",rev+":"+file]));
       measure(rev,(await import(pathToFileURL(join(dir,"src/draft-check.ts")).href)).checkDraft);

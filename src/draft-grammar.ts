@@ -12,7 +12,7 @@ export type Reading = Measure & {
 type Clause = { left: string; right: string; marker?: string; comparison?: string; bare?: boolean };
 export type Parse = Reading | { unknown: string; message?: string; suffix?: string };
 
-const measures = new Map<string, Measure>();
+export const measures = new Map<string, Measure>();
 function list(phrases: string, metric: Metric, ratio?: string, sign?: 1 | -1) {
   for (const phrase of phrases.split("|")) measures.set(phrase, {metric, ratio, sign});
 }
@@ -48,7 +48,7 @@ function yearNumber(label: string) {
   return Number(digits.length === 2 ? "20"+digits : digits);
 }
 
-const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|according to your 10-k,?|per your annual report,?|per the u\.s\. filing,|please discuss the) /i;
+const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|(?:according to|per) (?:your|the) (?:(?:u\.s\.|sec) )?(?:10-k|20-f|40-f|annual report|filing),?|please discuss the) /i;
 const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
 const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","i");
@@ -60,7 +60,7 @@ export function growthPeriod(text: string, allowTarget = false) {
   const match = text.match(period);
   if (match) return {index:match.index, base:match[1] ? yearNumber(match[1]) : undefined};
 }
-const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
+const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|[-–—]|:|=)(?= |$) */i;
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
 
@@ -242,7 +242,7 @@ export function prepare(parts: string[]) {
     return {left:before.slice(0,marker?.index).trimEnd(), right, marker:marker?.[0]};
   });
   for (const clause of clauses) clause.left = clean(clause.left);
-  clauses[0].left = clauses[0].left.replace(/^p\.s\. /i,"").replace(frame,"");
+  clauses[0].left = clauses[0].left.replace(/^p\.?s\.?(?: *[:–—-])? /i,"").replace(frame,"");
   clauses.at(-1)!.right = clean(parts.at(-1)!).replace(trailingYear,"in $1");
   return clauses;
 }

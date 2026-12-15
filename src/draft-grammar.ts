@@ -6,6 +6,7 @@ import type { Company, Metric } from "./model.ts";
 type Measure = { metric: Metric; ratio?: string; sign?: 1 | -1 };
 export type Reading = Measure & {
   year?: number; end?: string; approximate?: boolean;
+  alias?: "sales" | "profit";
   role?: "base" | "from" | "destination" | "suffix";
   baseYear?: number; targetYear?: number;
 };
@@ -14,24 +15,29 @@ export type Parse = Reading | { unknown: string; message?: string; suffix?: stri
 
 export const measures = new Map<string, Measure>();
 function list(phrases: string, metric: Metric, ratio?: string, sign?: 1 | -1) {
-  for (const phrase of phrases.split("|")) measures.set(phrase, {metric, ratio, sign});
+  for (const phrase of phrases.split("|")) {
+    if (measures.has(phrase)) throw Error("Duplicate metric phrase "+phrase);
+    measures.set(phrase,{metric,ratio,sign});
+  }
 }
-list("revenue|revenues|total revenue|sales|top line", "revenue");
-list("gross profit", "gross_profit");
-list("operating income", "operating_income");
+list("revenue|revenues|total revenue|total revenues|sales|net sales|total sales|top line|top-line", "revenue");
+list("gross profit|gross profits", "gross_profit");
+list("operating income|operating earnings|income from operations", "operating_income");
 list("operating loss", "operating_income", undefined, -1);
 list("operating profit", "operating_income", undefined, 1);
-list("net income|net earnings", "net_income");
+list("net income|net earnings|bottom line|bottom-line", "net_income");
 list("net loss", "net_income", undefined, -1);
-list("net profit", "net_income", undefined, 1);
-list("r&d|r&d expense|r and d|research and development", "rd_expense");
-list("capex|capital spending|capital expenditures|capital expenditure|capital spend", "capex");
-list("inventory|inventories", "inventory");
-list("gross margin|gross margins", "gross_profit", "gross_margin");
-list("operating margin|operating margins", "operating_income", "operating_margin");
-list("net margin|net margins", "net_income", "net_margin");
-list("r&d share of revenue|r&d as share of revenue|r&d as a share of revenue", "rd_expense", "rd_share");
-list("capex as a share of revenue|capital spending as a share of revenue", "capex", "capex_share");
+list("net profit|profit", "net_income", undefined, 1);
+for (const term of ["r&d","r and d","research and development","research & development"]) {
+  for (const suffix of [""," expense"," expenses"," spend"," spending"," cost"," costs"]) list(term+suffix,"rd_expense");
+}
+list("capex|cap ex|capital spending|capital expenditures|capital expenditure|capital spend", "capex");
+list("inventory|inventories|net inventory|inventory net", "inventory");
+list("gross margin|gross margins|gross profit margin|gross profit margins", "gross_profit", "gross_margin");
+list("operating margin|operating margins|operating profit margin|operating profit margins", "operating_income", "operating_margin");
+list("net margin|net margins|net profit margin|net profit margins", "net_income", "net_margin");
+list("r&d as a percentage of revenue|r&d share of revenue|r&d as share of revenue|r&d as a share of revenue", "rd_expense", "rd_share");
+list("capex share of revenue|capex as a percentage of revenue|capex as a share of revenue|capital spending as a share of revenue", "capex", "capex_share");
 for (const [phrase, m] of [...measures]) {
   if (!m.ratio && !m.sign) list(phrase+" growth|"+phrase+" change", m.metric, m.metric+"_growth");
 }
@@ -48,7 +54,6 @@ function yearNumber(label: string) {
   return Number(digits.length === 2 ? "20"+digits : digits);
 }
 
-const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|(?:according to|per) (?:your|the) (?:(?:u\.s\.|sec) )?(?:10-k|20-f|40-f|annual report|filing),?|please discuss the) /i;
 const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
 const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","i");
@@ -73,7 +78,7 @@ export function aliases(c: Company) {
 }
 
 function issuer(text: string, c: Company) {
-  const pronoun = text.match(/^(?:you|your) /i);
+  const pronoun = text.match(/^(?:(?:you|your|they|their|the company(?:['’]s)?) |(?:this|that|it)(?: is|['’]s)$)/i);
   if (pronoun) return text.slice(pronoun[0].length);
   for (const name of aliases(c)) {
     for (const ending of ["'s","’s","’","'",""]) {
@@ -91,7 +96,7 @@ export function fiscalDate(text: string) {
 }
 
 export function readClaim({left, right, comparison, bare}: Clause, company: Company, percent?: boolean, previous?: Reading): Parse {
-  let head = clean(left).replace(/^[-*•] +/,"");
+  let head = clean(left);
   let tail = clean(right);
   let fiscalYear: number | undefined;
   function fiscal(text: string) {
@@ -101,7 +106,7 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
     return text.slice(match[0].length);
   }
   head = fiscal(head);
-  const subject = issuer(head,company);
+  const subject = issuer(head,company) ?? (reporting.test(head) ? head : undefined);
   if (subject !== undefined) {
     const reported = subject.replace(reporting,"");
     const dated = reported.replace(/^an? /i,"");
@@ -156,6 +161,9 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
   }
   head = fiscal(head);
   const r: Reading = {metric:measure.metric, ratio:measure.ratio, sign:measure.sign};
+  if (phrase && /^(?:net |total )?sales\b/.test(phrase)) r.alias = "sales";
+  else if (phrase === "profit") r.alias = "profit";
+  else if (measure === previous) r.alias = previous.alias;
   if (suffix) r.role = "suffix";
   else if (comparison || measure === previous) r.role = "base";
   // The same exact filing date may follow the metric or the amount.
@@ -231,8 +239,49 @@ function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, word
   return {...rate,year};
 }
 
-// Strip the allowed frame before inspecting the whole sentence.
-// Keep each gap intact until we know which grammar applies.
+// A surround ends at a clause boundary, never at a familiar metric.
+// Leave a leading fiscal year, a noun modifier and every link intact.
+// The caller applies the same qualifier check as for a context line.
+// Keep every gap between amounts for the comparison and move templates.
+const metricNoun = new RegExp("\\b(?:"+phrases.join("|")+")\\b","i");
+// Other ways of describing a comparison cannot be dropped as an aside.
+// Only the existing move templates may actually bind a direction.
+const comparisonWord = /\b(?:versus|vs|compar(?:e[ds]?|ing|ison)|against|while|whereas|above|below|than|higher|lower|less|fewer|ahead|behind|outpaced?|beat|exceeded|unchanged|flat|year (?:on|over) year)\b/i;
+const movement = /\b(?:ris(?:e|ing)|fall|declin(?:e|ing)|drop|increas(?:e|ing)|decreas(?:e|ing)|climb|gain|dip|jump|double|triple|improve|worsen|shrink|shrank|narrow|widen|grow|growth|rebound|slide|slid|surge)(?:s|d|ed|ing|ped|ping|ment)?\b/i;
+const separator = /[,;:](?: +|$)| +[–—-] +/;
+const clauseStart = /^(?:[\p{L}’']+ (?:like|on)|(?:I|we)(?:['’]m|['’]re)? \p{L}+(?: that| at)?|please \p{L}+ the) +/iu;
+const emphasis = /(^|\s)(\*{1,3}|_{1,3})([^*_\n]+?)\2(?=[:\s]|$)/g;
+
+export function surround(clauses: Clause[], company: Company, directions: RegExp) {
+  const first = clauses[0], last = clauses.at(-1)!;
+  const outside: string[] = [];
+  const protectedText = (s:string) => s.search(fiscalYearToken)>=0 || metricNoun.test(s) ||
+    s.search(directions)>=0 || comparisonWord.test(s) || movement.test(s);
+  const names = aliases(company).filter(n=>n.includes(","));
+  for (;;) {
+    const boundary = first.left.match(separator);
+    if (!boundary?.index || names.some(n=>first.left.toLowerCase().startsWith(n))) break;
+    const prefix = first.left.slice(0,boundary.index);
+    if (protectedText(prefix)) break;
+    outside.push(prefix);
+    first.left = first.left.slice(boundary.index+boundary[0].length);
+  }
+  const lead = first.left.match(clauseStart)?.[0];
+  if (lead && !protectedText(lead)) {
+    outside.push(lead.trim());
+    first.left = first.left.slice(lead.length);
+  }
+  const tail = last.right.match(/(?:^| )[–—-] +|[,;] +(?!\d{4}\b)/);
+  if (tail) {
+    const words = last.right.slice(tail.index!+tail[0].length);
+    if (!protectedText(words)) {
+      outside.push(words);
+      last.right = last.right.slice(0,tail.index).trim().replace(trailingYear,"in $1");
+    }
+  }
+  return outside;
+}
+
 export function prepare(parts: string[]) {
   // Only this slot, immediately before each amount, can carry a marker.
   // Parse the remaining words in full, including every connector.
@@ -241,8 +290,10 @@ export function prepare(parts: string[]) {
     const marker = before.match(approximation);
     return {left:before.slice(0,marker?.index).trimEnd(), right, marker:marker?.[0]};
   });
-  for (const clause of clauses) clause.left = clean(clause.left);
-  clauses[0].left = clauses[0].left.replace(/^p\.?s\.?(?: *[:–—-])? /i,"").replace(frame,"");
+  for (const clause of clauses) {
+    clause.left = clean(clause.left.replace(emphasis,"$1$3")).replace(/(\p{L})([–—-])$/u,"$1 $2");
+  }
+  clauses[0].left = clauses[0].left.replace(/^p\.?s\.?(?: *[:–—-])? /i,"");
   clauses.at(-1)!.right = clean(parts.at(-1)!).replace(trailingYear,"in $1");
   return clauses;
 }

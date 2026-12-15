@@ -308,14 +308,9 @@ function start() {
     syncHighlights();
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>Try “FY2025 revenue was $12.39B.” with Celestica selected.</p>
-    <p>Figures come from original annual filings as filed. Amendments and later restatements are excluded.</p>
-    <p>Give a measure such as revenue or gross margin. A simple sentence can share one year. Write FY25 or FY2025. A bare year like 2025 leaves the figure without a cell. Only a draft with no years uses the latest filing. For comparisons or multiple years, date each claim. “Last year” and quarters have no cell.</p>
-    <p>A personal greeting is fine. If you greet another listed company, name the company in your claim instead of using “your”.</p>
-    <p>Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” and “~” all mean I compare at the precision you wrote. I round or truncate to those digits. Bounds like “almost” and “at least” have no cell.</p>
-    <p>Extra words like "deferred" in "deferred revenue" or "per share" can leave a number without a cell.</p>
-    <p>Headings can set a year or limit a list, even across blank lines. I check the subject line, lead-ins and notes about figures, even after a sign-off. I quote words I set aside so you can check them. "Revenue rose to" checks the prior year. For "up from" or "down from", date both amounts and start from the earlier year. For annual growth, give at most one amount and one rate. Write “was up” or “was down”, or give “a change of” a + or − sign. An extra claim leaves every number in that sentence without a cell.</p>
-    <p>Editing stays in this tab. Only Run check_draft sends your text to the server.</p>`);
+    <p>I compare each amount with the named annual filing cell, using the latest year only when the draft gives none.</p>
+    <p>I check for qualifiers around the claim, in headings and in notes, and quote neutral context so you can judge it.</p>
+    <p>Edits stay in this tab until you run check_draft.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>
     ${["Check each difference against its source.","Look up figures with no cell and review estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}

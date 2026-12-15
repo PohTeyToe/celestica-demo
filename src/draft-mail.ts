@@ -68,6 +68,10 @@ export function otherIssuer(text:string,company:Company) {
       const end = i+name.split(" ").length;
       if (words.slice(i,end).join(" ") !== name) continue;
       if (own.some(n=>n === name || n.startsWith(name+" "))) continue;
+      // A short trading symbol can also be a lowercase adjective. Keep
+      // exact, capitalized and possessive names, and skip modifiers.
+      if (name.length<=4 && tickers.has(name.toUpperCase()) && tokens[i][0]===name &&
+          /^[ ]+[a-z]/.test(text.slice(tokens[i].index+name.length))) continue;
       const last = tokens[end-1];
       return text.slice(tokens[i].index,last.index+last[0].length).replace(/[.,]$/,"");
     }

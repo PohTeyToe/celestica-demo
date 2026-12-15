@@ -21,16 +21,16 @@ const period = [
   "ytd","ttm","ltm","year to date","trailing","annualiz(?:e|ed|ing)","annualis(?:e|ed|ing)","run rate",
   "daily","weekly","monthly","quarterly","interim",
 ];
-const count = "(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
+const count = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
 const relative = [
   "earlier","later","preceding","year (?:immediately )?(?:before|after)",
   "ago","since","until","as of","to date","so far","upcoming","subsequent","forthcoming","rolling",
-  count+" (?:(?:fiscal|calendar) )?(?:days?|weeks?|months?|quarters?|halves|half|years?|decades?)",
+  "(?:"+count+"|(?:for|over|in|during) an?) (?:(?:fiscal|calendar) )?(?:days?|weeks?|months?|quarters?|halves|half|years?|decades?)",
 ];
 const basis = [
-  "deferred","unearned","one offs?","amended","adj","adjusted","non ?gaap","gaap","pro forma","organic","constant currenc(?:y|ies)","normalized","normalised",
+  "deferred","unearned","one offs?","amended","incl","excl","adj","adjusted","non ?gaap","gaap","pro forma","organic","constant currenc(?:y|ies)","normalized","normalised",
   "underlying","core","like for like","standalone","stand alone","exclud(?:ing|es?|ed)","includ(?:ing|es?|ed)",
-  "net of","gross of","ex(?=[–—-])","recurring","continuing operations","discontinued operations",
+  "net of","gross of","without","ex(?=[–—-])","recurring","continuing operations","discontinued operations",
 ];
 const scope = [
   "segments?","divisions?","subsidiar(?:y|ies)","regions?","regional","channels?","retail",
@@ -40,6 +40,7 @@ const scope = [
   "wholesale","distributors?","geographic(?:al)?","domestic","international","overseas","foreign","local","offshore","onshore",
 ];
 const status = [
+  "at (?:most|least)","minimum","maximum","doubt(?:s|ed|ful)?","apparent(?:ly)?","never","nearly","almost","as much as",
   "guidance","estimat(?:e[sd]?|ing)","forecasts?","outlook","budgets?","consensus","street",
   "project(?:ed|ions?)","expect(?:s|ed|ations?)?","internal","preliminary","unaudited","restated","revised",
   "rumou?r(?:s|ed)?","unconfirmed","unverified","unofficial","uncertain","unsubstantiated","speculative",
@@ -123,6 +124,10 @@ const accounting = /\b(?:before|after) +(?:the +)?(?:(?:one[ -]time|currency|res
 const counted = new RegExp("\\b"+count+"$","i");
 const weak = /\b(?:if|will|plans?|targets?|models?|goals?|cases?|growth|business(?:es)?|units?|lines?|products?|partners?|customers?|markets?|manufacturing|hardware|software|services?|suppliers?)\b/gi;
 const figureWord = /^(?:measure|figures?|numbers?|amounts?|values?|metrics?|results?|financials?|rates?|totals?|data|only|revenues?|sales|income|profit|margins?|inventory|spending|performance|estimates?)\b/i;
+// A courtesy offers help. A condition on the figures still qualifies,
+// even if the person who must act is "you" or "we".
+const courtesy = /^(?:(?:(?:it|this|that)(?:['’]s| is| would be) )?(?:useful|helpful|convenient|of interest)|(?:it|this|that) helps|you (?:need|want|like|prefer|would like))\b/i;
+const meeting = /^(?:for|before|after) +(?:[\p{L}’']+ +){0,3}(?:call|meeting|chat|sync|discussion|review|workshop|presentation|visit|conversation|conference|demo|session|briefing)\b/iu;
 function complement(words:string) {
   const label = words.replace(/^#+\s*|^note[: ]+|[ :;,.!?()*/-]+$/gi,"").trim();
   for (const match of label.matchAll(weak)) {
@@ -130,7 +135,14 @@ function complement(words:string) {
     const right = label.slice(match.index+match[0].length).trim();
     if (counted.test(left) && /^lines?$/i.test(match[0])) continue;
     if (figureWord.test(right)) return match[0];
-    if (!left && /^if$/i.test(match[0]) && !/^(?:I|you|we)\b/i.test(right)) return match[0];
+    if (/^if$/i.test(match[0])) {
+      if ((!left || /[,;:]$/.test(left) || figureWord.test(left)) && !courtesy.test(right)) return match[0];
+      continue;
+    }
+    if (/^plans?$/i.test(match[0]) && /\b(?:my|our|your)$/i.test(left)) {
+      if (meeting.test(right)) continue;
+      if (/^(?:for|before|after)\b/i.test(right)) return match[0];
+    }
     // A label can be followed by its period or audience. A noun inside
     // a prepositional phrase is not the head of the label.
     if (right && !/^(?:for|of|from)(?:$| )/i.test(right)) continue;
@@ -142,7 +154,10 @@ function complement(words:string) {
 // Return the qualifying words or nothing. Only a heading that explicitly
 // lists the item's measure may also name other measures.
 export function qualifies(text:string, company:Company, item?:string, explicit=false, heading=true):string | undefined {
-  text = text.replace(/\s+/g," ");
+  // Personal expectations describe the writer. Remove only that
+  // subject and predicate, leaving modifiers in adjoining clauses.
+  text = text.replace(/\s+/g," ").replace(/(?<=\S )\b(?:I|we|you) (?:(?:had|have|would|originally|initially) +)*(?:expected|anticipated|forecast(?:ed)?|projected|estimated|budgeted|assumed|predicted|planned|targeted)\b/gi," ");
+  text = text.replace(/\b(?:the |your )?(?:U\.S\. |SEC )?(?:(?:annual )?report|filing)\b/gi,"filing");
   const unit = text.match(perUnit) ?? text.match(relativePeriod);
   if (unit) return unit[0];
   const issuer = otherIssuer(text,company);

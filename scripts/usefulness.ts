@@ -70,7 +70,37 @@ function measureLayout(version:string, check:typeof checkDraft) {
   }
 }
 
+function measureClaims(version:string,check:typeof checkDraft) {
+  const cases:[string,number,string,string,string][] = read("test/fixtures/claims-19.json");
+  for (const [group,inputs] of [["seller",cases.slice(0,120)],["boundary",cases.slice(120)]] as const) {
+    let celled=0,wrong=0,caught=0,errors=0,exact=0;
+    for (const [ticker,,,expected,text] of inputs) {
+      const {figures} = check(text,accounts.get(ticker)!);
+      if (figures.every(f=>f.cell)) celled++;
+      const actual = figures.map(f=>f.description.startsWith("Wrong direction.") ? "W" : f.status[0].toUpperCase()).join("");
+      if (actual===expected) exact++;
+      wrong+=figures.filter((f,i)=>f.status==="same" && expected[i]!=="S").length;
+      for (const [i,s] of [...expected].entries()) if (s==="D" || s==="W") {
+        errors++;
+        if (figures[i]?.status==="different") caught++;
+      }
+    }
+    console.log(version,"claims-19",group,"celled",celled+"/"+inputs.length,"wrong greens",wrong,
+      "caught",caught+"/"+errors,"exact",exact+"/"+inputs.length);
+  }
+  const pairs:[string,string,string][] = read("test/fixtures/pairs-19.json");
+  for (const kind of new Set(pairs.map(([name])=>name))) {
+    const drafts = pairs.filter(([name])=>name===kind);
+    const score = [1,2].map(i=>drafts.filter(pair=>{
+      const {figures} = check(pair[i],accounts.get("CLS")!);
+      return figures.length===1 && figures[0].status===((kind==="draft")===(i===1)?"no_cell":"same");
+    }).length);
+    console.log(version,"pairs-19",kind,"first",score[0]+"/10","second",score[1]+"/10");
+  }
+}
+
 function measure(version: string, check: typeof checkDraft) {
+  measureClaims(version,check);
   measureLayout(version,check);
   const cases: [string,string,string,string][] = read("test/fixtures/context-18.json");
   for (const group of ["qualified","neutral","loose"]) {
@@ -108,13 +138,14 @@ function measure(version: string, check: typeof checkDraft) {
 }
 
 if (process.argv.includes("--history")) {
-  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06"]) {
+  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06","6190633"]) {
     const dir = mkdtempSync(join(tmpdir(),"celestica-reader-"));
     try {
       const files = ["draft-check","draft-grammar","examples","model","brief","check"].map(f=>"src/"+f+".ts");
-      if (rev === "cfcba06") files.push("src/filing-scopes.ts","data/filing-scopes.json","data/currencies.json");
-      if (rev === "01265ab" || rev === "cfcba06") files.push("src/draft-context.ts","data/regions.json");
-      if (["1a1a9eb","1a95b77","01265ab","cfcba06"].includes(rev)) files.push("src/draft-mail.ts","data/sec-issuers.json");
+      if (rev === "6190633") files.push("data/region-codes.json");
+      if (rev === "cfcba06" || rev === "6190633") files.push("src/filing-scopes.ts","data/filing-scopes.json","data/currencies.json");
+      if (rev === "01265ab" || rev === "cfcba06" || rev === "6190633") files.push("src/draft-context.ts","data/regions.json");
+      if (["1a1a9eb","1a95b77","01265ab","cfcba06","6190633"].includes(rev)) files.push("src/draft-mail.ts","data/sec-issuers.json");
       for (const folder of ["src","data"]) mkdirSync(join(dir,folder));
       for (const file of files) writeFileSync(join(dir,file),execFileSync("git",["show",rev+":"+file]));
       measure(rev,(await import(pathToFileURL(join(dir,"src/draft-check.ts")).href)).checkDraft);

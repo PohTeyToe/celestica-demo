@@ -1,6 +1,6 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
-import { addresses, aliases, fiscalDate, fiscalYearToken, growthPeriod, measures, prepare, readClaim, type Parse, type Reading } from "./draft-grammar.ts";
+import { addresses, aliases, fiscalDate, fiscalYearToken, growthPeriod, measures, prepare, readClaim, surround, type Parse, type Reading } from "./draft-grammar.ts";
 import { qualifies, documentName, numberedLabel, calendarDate } from "./draft-context.ts";
 import { mailBody } from "./draft-mail.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
@@ -224,6 +224,15 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   const {number} = token;
   if (!number || number.percent !== !!ratio) return none(raw,"No matching unit for");
   if (number.signed && sign && number.value !== 0 && Math.sign(number.value) !== sign) return none(raw,"Conflicting signs for");
+  // Do not choose a concept by the printed magnitude. The source year
+  // must disambiguate a generic name before we look at its value.
+  if (reading.alias) {
+    const sales = reading.alias === "sales";
+    const matches = company.facts.filter(f=>f.fiscalYear===year && (sales
+      ? f.metric==="revenue" : ["gross_profit","operating_income","net_income"].includes(f.metric)));
+    const labels = [...new Set(matches.map(f=>sales ? f.tag : METRIC_LABELS[f.metric].toLowerCase()))];
+    if (labels.length>1) return none(reading.alias,"Ambiguous measure","could mean "+labels.join(" or "));
+  }
   const cell = resolve(company,{...reading,year},derived);
   if (!cell) return none(reading.end ?? "FY"+year+" "+METRIC_LABELS[metric],"No filing data for");
   const missing = refs.find(ref => !cited(ref,cell.inputs));
@@ -277,6 +286,10 @@ const directions = /\b(?:rose|grew|increased|climbed|fell|declined|decreased|dro
 function checkSentence(parts: string[], tokens: Token[], context: string, company: Company, derived: Derived[], hasYear: boolean, headingYear?: number): DraftFigure[] {
   const row = (r: Parse,i: number, direction?: 1 | -1) => compare(tokens[i],context,r,company,derived,hasYear,direction);
   const clauses = prepare(parts);
+  for (const text of surround(clauses,company,directions)) {
+    const word = qualifies(text,company);
+    if (word) return tokens.map(t=>unread(t,context,'No cell. I don\'t read "'+word+'" in "'+text+'".'));
+  }
   // A heading can supply a missing subject year, never a comparison
   // endpoint. A year on the item itself takes precedence. Citations are
   // already gone, and a growth base names only the previous year.
@@ -389,9 +402,11 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
 }
 
 // A final initial in an initialism is also a single letter.
-const abbreviation = /(?<![\p{L}\p{N}_'’)-])(?:\p{L}|adj|est|incl|excl|ex|approx|vs|no|inc|corp|ltd|co|e\.g|i\.e|fy|q)$/iu;
+const abbreviation = /(?<![\p{L}\p{N}_'’)&-])(?:\p{L}|adj|est|incl|excl|ex|approx|vs|no|inc|corp|ltd|co|e\.g|i\.e|fy|q)$/iu;
 const punctuation = /[!?](?=\s|$)|\.(?=\s+[\p{Lu}\p{Sc}\d]|\s*$)|$/gu;
-const marker = /^(?:[-*•–>o]|\d+[.)])\s+/;
+// Single bullet glyph, or a parenthesized / punctuated enumerator.
+// Keep a leading sign with its amount, and a wrapped move with its claim.
+const marker = /^(?:[\p{Pd}\p{So}*·>o]|(?=[\u2000-\u206F])\p{Po}|(?:\((?:\d+|[a-z]|[ivxlcdm]+)\)|(?:\d+|[a-z]|[ivxlcdm]+)[.)]))\s+/iu;
 const markdown = /^#+\s+/;
 
 type Scope = {year?:number; label?:string; unknown?:string};
@@ -414,9 +429,11 @@ function* stops(text: string) {
   }
 }
 
-function lineInfo(raw: string, start: number) {
+function lineInfo(raw: string, start: number, multiline: boolean) {
   const line = raw.trim();
-  const bullet = line.match(marker)?.[0] ?? "";
+  const prefix = line.match(marker)?.[0] ?? "";
+  const initial = !multiline && /^[A-Z]\. /.test(line);
+  const bullet = initial || line.slice(prefix.length).search(directions) === 0 ? "" : prefix;
   const body = line.slice(bullet.length);
   const offset = start + raw.indexOf(line) + bullet.length;
   const {tokens,bareYear} = tokenize(body,offset);
@@ -442,11 +459,11 @@ type Unit = ReturnType<typeof tokenize> & Scope & {context:string; notes:Note[]}
 // do not describe the amounts. A figure subject or a fragment can do so.
 const personal = /^(?:(?:can|could|would|will|may|should|do|did|are|have|shall) +)?(?:I|we|you|he|she|they|let|please|pull|read|replace|get|send|call|ask|tell|bring|check|share|confirm|ignore|scratch|talk|thanks?|regards|best(?=$|,)|hello|hi|congrats|congratulations|will(?! be)|happy|looking|hope|(?:good|great) +\w+ing|following up)\b/i;
 const points = /\b(?:above|below|attached|following(?! up))\b/i;
-const allFigures = /\ball (?:figures|numbers|amounts)\b/i;
+const allFigures = /\b(?:everything|all (?:figures|numbers|amounts)|throughout|in this (?:note|email|message|draft))\b/i;
 const reference = /\b(?:above|below|attached|following|figures?|numbers?|amounts?|results?|values?|totals?|both|all|everything|these|those|this|that|it|which|note)\b/i;
 
 function aboutFigures(text:string,question=false) {
-  if (/^please note\b/i.test(text)) return true;
+  if (allFigures.test(text) || /^please note\b/i.test(text)) return true;
   if (personal.test(text) || question) return false;
   // Keep subjectless fragments, but not other subjects with a predicate.
   const subject = text.match(/^([^,]+?)\s+(?:is|are|was|were|has|have|will|would|could|wants?|needs?|builds?|says?)\b/i)?.[1];
@@ -458,15 +475,16 @@ function aboutFigures(text:string,question=false) {
 // A figureless fragment or note about numbers goes to preceding claims
 // in the paragraph, or leads its claims if none precede it. A direct
 // reference goes backward (above), forward (below/following), or across
-// the whole draft (attached/all figures/subject). Never cross a blank
+// the whole draft (everything, attached, all figures, subject). Never cross a blank
 // with an ordinary note. A wrap inside a claim stays in its grammar.
 function segment(original: string, company: Company) {
   const mail = mailBody(original,company,line=>!!qualifies(line,company),
     s=>tokenize(s,0).tokens.length>0 || describesMove(s));
   const text = mail.body.replace(/(\b(?:fy|fiscal(?: year)?)[ \t]*)(\r\n|[\r\n\u2028\u2029])(?=[ \t]*(?:year\s+)?['’]?\d{2}(?:\d\d)?\b)/gi,
     (_,head,breaks)=>head+" ".repeat(breaks.length));
+  const multiline = /[\r\n\u2028\u2029]/.test(text.trim());
   const lines = Array.from(text.slice(mail.start).matchAll(/[^\r\n\u2028\u2029]*(?:\r\n|[\r\n\u2028\u2029]|$)/g),
-    m=>lineInfo(m[0],mail.start+m.index));
+    m=>lineInfo(m[0],mail.start+m.index,multiline));
   const sentences: Unit[] = [];
   const forward: Note[] = Array.from(original.matchAll(/^[ \t]*Subject:[ \t]*(.+)$/gim),m=>({kind:"under",text:m[1]}));
   let scope: Scope = {}, start: number | undefined, claim = false;

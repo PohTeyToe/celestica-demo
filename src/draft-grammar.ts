@@ -41,6 +41,7 @@ const phrases = [...measures.keys()].sort((a,b) => b.length - a.length);
 // Mask exactly the year spellings we can bind, including in comparisons.
 // Two-digit fiscal labels denote years in the 2000s.
 export const fiscalYearToken = /\b(?:(?:fy\s*|fiscal\s+(?:year\s+)?)(?:(?:19|20)\d\d|['’]?\d\d)|the\s+(?:19|20)\d\d\s+fiscal\s+year)\b/gi;
+const trailingYear = new RegExp("^\\(("+fiscalYearToken.source+")\\)$","i");
 const year = new RegExp("^(?:(?:in|for|at the end of) )?("+fiscalYearToken.source+")[,:]? *","i");
 function yearNumber(label: string) {
   const digits = label.replace(/\D/g,"");
@@ -241,8 +242,8 @@ export function prepare(parts: string[]) {
     return {left:before.slice(0,marker?.index).trimEnd(), right, marker:marker?.[0]};
   });
   for (const clause of clauses) clause.left = clean(clause.left);
-  clauses[0].left = clauses[0].left.replace(frame,"");
-  clauses.at(-1)!.right = clean(parts.at(-1)!);
+  clauses[0].left = clauses[0].left.replace(/^p\.s\. /i,"").replace(frame,"");
+  clauses.at(-1)!.right = clean(parts.at(-1)!).replace(trailingYear,"in $1");
   return clauses;
 }
 

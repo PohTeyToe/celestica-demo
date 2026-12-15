@@ -363,6 +363,9 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   const rateFirst = verb && (!prep || prep === "by") && (!join || join === "to");
   const rateLast = !verb && !!gap?.[3];
   if (!rateFirst && !rateLast) return reject();
+  // A wrapped rate needs the comma linking it to the level. Without
+  // that link neither line can stand alone as a dated move.
+  if (rateLast && /[\r\n\u2028\u2029]/.test(parts[1]) && !parts[1].includes(",")) return reject();
   const i = rateLast ? 1 : 0;
   const rateTail = rateFirst && join ? between : tail;
   const period = growthPeriod(rateTail,true);
@@ -391,86 +394,115 @@ const punctuation = /[!?](?=\s|$)|\.(?=\s+[\p{Lu}\p{Sc}\d]|\s*$)|$/gu;
 const marker = /^(?:[-*•]|\d+[.)])\s+/;
 const markdown = /^#+\s+/;
 
-function heading(label: string, company: Company) {
-  let title = label.replace(markdown,"").replace(/:$/,"").trim();
-  const lower = title.toLowerCase();
-  const issuer = aliases(company).find(name=>lower === name || lower.startsWith(name+", ") || lower.startsWith(name+" "));
-  if (issuer) title = title.slice(issuer.length).replace(/^,?\s*/,"");
-  const year = fiscalDate(title.replace(/ (?:key figures|annual results|results)$/i,""));
-  if (year) return {year};
-  if (!title || /^(?:key figures|annual results|what they do|what it means for a manufacturing partner|check before the meeting)$/i.test(title)) return;
-  return {unknown:label};
+// Heading words are grouped by class: finance, meeting notes and audience,
+// function words, then ordinary reporting verbs. Match issuer names intact.
+const neutral = new Set([
+  "highlight highlights summary summaries key number numbers figure figures metric metrics financial financials",
+  "overview snapshot recap result results glance actuals scale annual full year quick few thing things",
+  "note notes meeting call discussion report filing detail details breakdown point points update manufacturing partner",
+  "a an the this these that those i me my we our you your they them their it its what which where how here there",
+  "of from by for in on at to with before after about as and or",
+  "am is are was were be been have has had do does did",
+  "stand stands discussed pulled checked wanted share shared check see saw look looked means"
+].join(" ").split(" "));
+
+type Scope = {year?:number; unknown?:string; word?:string};
+function heading(label: string, company: Company): Scope {
+  const dates = Array.from(label.matchAll(fiscalYearToken), m=>m[0]);
+  if (dates.length > 1) return {unknown:label};
+  const words = label.replace(fiscalYearToken," ").replace(/[*#_]/g," ").split(/[\s,:]+/).filter(Boolean);
+  const names = aliases(company).map(n=>n.split(/[\s,]+/)).sort((a,b)=>b.length-a.length);
+  for (let i=0; i<words.length;) {
+    const name = names.find(parts=>parts.every((part,k)=>part === words[i+k]?.toLowerCase()));
+    if (!name && !neutral.has(words[i].toLowerCase())) return {unknown:label,word:words[i]};
+    i += name?.length ?? 1;
+  }
+  return {year:dates.length ? fiscalDate(dates[0]) : undefined};
+}
+
+function* stops(text: string) {
+  for (const p of text.matchAll(punctuation)) {
+    if (p[0] !== "." || !abbreviation.test(text.slice(0,p.index))) yield p;
+  }
 }
 
 function lineInfo(raw: string, start: number) {
   const line = raw.trim();
-  const bullet = line.match(marker)?.[0];
-  const body = line.slice(bullet?.length);
-  const offset = start + raw.indexOf(line) + (bullet?.length ?? 0);
+  const bullet = line.match(marker)?.[0] ?? "";
+  const body = line.slice(bullet.length);
+  const offset = start + raw.indexOf(line) + bullet.length;
   const {tokens,bareYear} = tokenize(body,offset);
-  const last = tokens.at(-1);
-  const complete = /[!?]$/.test(body) || (body.endsWith(".") && !abbreviation.test(body.slice(0,-1)));
-  return {body,offset,bullet,complete,bareYear,md:markdown.test(body),figure:!!last,endsFigure:last?.end === offset+body.length};
+  const figure = tokens.length > 0;
+  const md = markdown.test(body);
+  const first = body.replace(/^[\s(\[—–]+/,"");
+  const fresh = figure && !/^\p{Ll}/u.test(first) && first.search(directions) !== 0;
+  const stop = !!stops(body).next().value?.[0];
+  const connector = body.split(/\s+/).at(-1)!.search(directions) === 0 ||
+    /(?:[,–—-]|\b(?:and|or|but|for|from|of|to|with|was|were|is|are|the|in|at)|\p{Sc})$/iu.test(body);
+  const field = bullet && /:\s+\S/.test(body);
+  const label = !figure && !field && (md || !(stop || connector));
+  const ended = /[!?]$/.test(body) || (body.endsWith(".") && !abbreviation.test(body.slice(0,-1)));
+  return {body,offset,figure,bareYear,stop,label,connector,ended,mark:!!bullet || md,fresh,amountFirst:tokens[0]?.start === offset};
 }
 
-// Units end at non-abbreviated sentence punctuation, blank lines, either
-// edge of a list item, a new heading, or a completed figure line. Running
-// prose wraps, including a continued unit or direction, stay in the claim.
-// A figureless heading supplies its year or refusal to every following
-// item until the next heading or paragraph. Never alter source offsets.
+// A unit ends at a non-abbreviated stop, blank, marker or independent
+// figure line. Lowercase and direction continuations, amounts wrapped
+// away from their subject and figureless tails stay in the claim.
+// A label above items supplies a year or blocks the section. Never infer
+// a label from prose. Blank lines end the section. A stranded qualifier
+// can block the next unmarked claim but cannot pass a date across a blank.
+// Offsets always refer to the original draft.
 function segment(text: string, company: Company) {
-  const sentences = [];
   const mail = mailBody(text,company);
   const lines = Array.from(text.slice(mail.start,mail.end).matchAll(/[^\r\n\u2028\u2029]*(?:\r\n|[\r\n\u2028\u2029]|$)/g),
     m=>lineInfo(m[0],mail.start+m.index));
-  let scope: ReturnType<typeof heading>;
-  let from: number | undefined;
-  for (const [i,line] of lines.entries()) {
-    const next = lines[i+1];
-    if (!line.body) {
-      // A blank line clears the section, including any date. A stranded
-      // label with no items ("Guidance" on its own) still makes an
-      // immediately following prose claim ambiguous. Never infer a date.
-      const prev = lines[i-1];
-      scope = prev?.body && !prev.figure && !prev.complete && next?.figure && !next.bullet &&
-        heading(prev.body,company)?.unknown ? {unknown:prev.body} : undefined;
-      continue;
-    }
-    // A figureless list entry with a field and a value ("Revenue: n/a")
-    // is still an item. A standalone label can introduce the list below it.
-    const label = !line.bullet || !/:\s+/.test(line.body) && !lines[i-1]?.bullet;
-    const title = !line.figure && (line.md || !line.complete && (
-      line.body.endsWith(":") || fiscalDate(line.body) || (next?.bullet && label) ||
-      (!next?.bullet && (line.bullet || next?.figure && lines[i+2]?.figure))
-    ));
-    if (title && from === undefined) {
-      scope = heading(line.body,company);
-      continue;
-    }
-    from ??= line.offset;
-    const continuation = next?.body.replace(/^[(\s]+/,"").search(directions) === 0;
-    const newItem = next?.figure || next?.body.endsWith(":") || lines[i+2]?.bullet ||
-      /^\p{Lu}\p{Ll}/u.test(next?.body ?? "");
-    if (!line.complete && !line.bullet && next?.body && !next.bullet && !next.md &&
-        !(line.endsFigure && !continuation && newItem)) continue;
-
-    const block = text.slice(from,line.offset+line.body.length);
-    let start = 0;
-    for (const stop of block.matchAll(punctuation)) {
-      const unit = block.slice(start,stop.index);
-      if (stop[0] === "." && abbreviation.test(unit)) continue;
-      const {tokens,parts,bareYear} = tokenize(unit,from+start);
+  const sentences: (ReturnType<typeof tokenize> & Scope & {context:string})[] = [];
+  let scope: Scope = {};
+  let start: number | undefined;
+  let claim = false;
+  function finish(end: number) {
+    if (start === undefined) return;
+    const block = text.slice(start,end);
+    let at = 0;
+    for (const stop of stops(block)) {
+      const unit = block.slice(at,stop.index);
+      const parsed = tokenize(unit,start+at);
       const context = unit.trim();
-      const unknown = scope?.unknown ?? mail.conflict(context);
-      if (tokens.length) sentences.push({tokens,parts,bareYear,context,unknown,year:scope?.year});
-      start = stop.index + stop[0].length;
+      const unknown = scope.unknown ?? mail.conflict(context);
+      if (parsed.tokens.length) sentences.push({...parsed,context,...scope,unknown});
+      at = stop.index+stop[0].length;
     }
-    from = undefined;
+    start = undefined;
+    claim = false;
   }
+
+  for (const [i,line] of lines.entries()) {
+    const prev = lines[i-1], next = lines[i+1];
+    if (!line.body) {
+      const orphan = start === prev?.offset && prev && !claim && !prev.stop && next?.figure && !next.mark;
+      finish(line.offset);
+      scope = orphan ? {unknown:heading(prev.body,company).unknown} : {};
+      continue;
+    }
+    const independent = line.fresh && (claim || prev?.stop) && !(line.amountFirst && prev?.connector);
+    if (line.mark || prev?.ended || independent) finish(prev ? prev.offset+prev.body.length : line.offset);
+    if (line.label && (next?.mark || start === undefined && next?.fresh)) {
+      const section = heading(line.body,company);
+      // An unpunctuated qualifier can be both the tail of the preceding
+      // claim and the label above the following list. Keep it on both.
+      finish(section.unknown ? line.offset+line.body.length : line.offset);
+      scope = section;
+      continue;
+    }
+    start ??= line.offset;
+    claim ||= line.figure;
+  }
+  finish(mail.end);
   // A year anywhere prevents a latest-year default, including in a
   // figureless heading, or a full filing date with the day written first.
-  const hasYear = text.search(fiscalYearToken) >= 0 || lines.some(line=>line.bareYear) ||
-    /\byear ended\s+(?:(?:[a-z]+\s+\d{1,2},?|\d{1,2}\s+[a-z]+)\s+)?\d{4}\b/i.test(text);
+  const draft = text.slice(0,mail.end);
+  const hasYear = draft.search(fiscalYearToken) >= 0 || lines.some(line=>line.bareYear) ||
+    /\byear ended\s+(?:(?:[a-z]+\s+\d{1,2},?|\d{1,2}\s+[a-z]+)\s+)?\d{4}\b/i.test(draft);
   return {sentences,hasYear};
 }
 
@@ -478,9 +510,10 @@ export function checkDraft(text: string, company: Company): DraftReport {
   const figures: DraftFigure[] = [];
   const {sentences,hasYear} = segment(text,company);
   let derived: Derived[] | undefined;
-  for (const {tokens,parts,context,bareYear,unknown,year} of sentences) {
+  for (const {tokens,parts,context,bareYear,unknown,word,year} of sentences) {
     if (unknown || bareYear) {
-      const reason = unknown ? `No cell. I don't read "${unknown}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`;
+      const reason = word && word !== unknown ? `No cell. I don't read "${word}" in "${unknown}".`
+        : unknown ? `No cell. I don't read "${unknown}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`;
       figures.push(...tokens.map(t=>unread(t,context,reason)));
       continue;
     }

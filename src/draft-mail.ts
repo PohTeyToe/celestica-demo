@@ -22,34 +22,67 @@ for (const c of EXAMPLES) {
   for (const name of [c.name,c.shortName,c.fullName]) if (name) names.add(key(name));
 }
 
-const opening = /^\s*(?:hi|hello|dear|hey)[ \t]+([^,\r\n\u2028\u2029!?]+?)[ \t]*(?:,|[.!]?(?=[\r\n\u2028\u2029]|$))/iu;
-const closing = /(?:^|[\r\n\u2028\u2029])[ \t]*(?:thanks|thank you|best(?: regards)?|regards|cheers|sincerely),?(?:\s+[-–]?[ \t]*[\p{L}’'-]+(?:[ \t]+[\p{L}’'-]+)?)?\s*$/iu;
+// Strip leading mail headers, one salutation and the complete sign-off.
+// Recipients are name tokens, not a roster of people. An unpunctuated
+// bare name needs an address cue (title, recipient, or signed message)
+// to avoid consuming an unknown section heading. Only you/your without
+// an explicit issuer depends on the recipients.
+const header = /^(subject|to|from|re):\s*(.*)$/i;
+const greeting = /^(?:hi|hello|hey|dear|hola|greetings|good (?:morning|afternoon|evening))\b[,\t ]*/i;
+const closing = /^(?:thanks|thank you|(?:all the |my )?best|(?:(?:best|kind|warm) )?regards|cheers|sincerely|talk soon)(?:, *[\p{L}\p{M} ’'.-]*)?[!.]?$/iu;
+const title = /^(?:mr|mrs|ms|mx|dr|prof|professor|sir|madam)\.?$/i;
+const person = /^(?:[\p{Lu}\p{Lt}\p{Lo}][\p{L}\p{M}’'.-]*|team|all|everyone|folks|the)$/u;
+const join = /\s*(?:,|&|\band\b|\bor\b)\s*/iu;
+const known = (s:string) => names.has(key(s)) || tickers.has(s);
 
-// Strip a short opening name and a final sign-off, preserving original
-// offsets. A recognized other issuer matters only to "you"/"your" without
-// an explicit subject. An unrecognized name is an ordinary addressee.
-export function mailBody(text: string, company: Company) {
-  const match = text.match(opening);
-  const end = text.match(closing)?.index ?? text.length;
-  const own = aliases(company);
-  const subject = (s: string) => own.some(name=>name && new RegExp(
-    "(?:^|\\s)"+name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?=[’'.,\\s]|$)","i"
-  ).test(s));
-  let start = 0;
-  let other: string | undefined;
-  if (match) {
-    const name = match[1].trim();
-    const recipient = name.replace(/\s+team$/i,"");
-    const selected = own.includes(key(recipient)) || key(recipient) === brand(company.legalName);
-    const known = names.has(key(recipient)) || tickers.has(recipient);
-    const personal = /^[\p{L}\p{M}’'.-]+(?:[ \t]+(?:[\p{Lu}\p{Lo}][\p{L}\p{M}’'.-]*|team))?$/u.test(name) && !/[’']s$/i.test(name);
-    if (selected || known || personal) {
-      start = match[0].length;
-      if (known && !selected) other = recipient;
-    }
+function salutation(line: string, addressed: boolean) {
+  const word = line.match(greeting)?.[0] ?? "";
+  const rest = line.slice(word.length);
+  // A comma between names is not the start of an inline claim.
+  const comma = rest.search(/,\s+(?=[^,]*\d|(?:you|your|I|according|per)\b)/i);
+  const address = comma < 0 ? rest : rest.slice(0,comma);
+  if (!word && !addressed && !/[,–—-]$/.test(address) && !title.test(address.split(/\s/)[0])) return;
+  const to = address.replace(/[,!.–—-]$/,"").trim();
+  const recipients = known(to) ? [to] : to.split(join);
+  for (const name of recipients) {
+    if (!name || known(name)) continue;
+    if (/[’']s$/i.test(name) || !name.split(/\s+/).every(s=>person.test(s) || title.test(s))) return;
+    if (!word && /-\p{Lu}{2,}/u.test(name)) return;
   }
-  return {
-    start, end,
-    conflict: (s: string) => other && /\byou(?:r)?\b/i.test(s) && !subject(s) ? other : undefined,
-  };
+  return {recipients,length:comma < 0 ? line.length : word.length+comma+1};
+}
+
+export function mailBody(text: string, company: Company) {
+  const lines = Array.from(text.matchAll(/[^\r\n\u2028\u2029]+/g),m=>({
+    line:m[0].trim(), offset:m.index+m[0].length-m[0].trimStart().length,
+  })).filter(l=>l.line);
+  const recipients: string[] = [];
+  let i = 0;
+  for (; i<lines.length; i++) {
+    const head = lines[i].line.match(header);
+    if (!head) break;
+    if (/^(?:to|re)$/i.test(head[1])) recipients.push(...head[2].split(join));
+  }
+  const first = lines[i];
+  let start = first?.offset ?? text.length, end = text.length;
+  if (first) {
+    const closings = lines.slice(i+1).filter(l=>closing.test(l.line));
+    const addressed = recipients.some(r=>key(r) === key(first.line)) ||
+      (closings.length > 0 || join.test(first.line)) && /^you(?:r)?\b/i.test(lines[i+1]?.line ?? "");
+    const hello = salutation(first.line,addressed);
+    if (hello) {
+      recipients.push(...hello.recipients);
+      start += hello.length;
+    }
+    // A sign-off must follow body text, which need not contain a figure.
+    // A courtesy right after the salutation still precedes the body.
+    end = closings.find(l=>text.slice(start,l.offset).trim())?.offset ?? end;
+  }
+  const own = aliases(company);
+  const selected = new Set([...own.map(key),brand(company.legalName)]);
+  const other = recipients.map(n=>n.trim().replace(/^the |\s+team$/gi,"")).find(n=>known(n) && !selected.has(key(n)));
+  const subject = (s: string) => own.some(name=>name && new RegExp(
+    "(?:^|\\s)"+name.replace(/[.*+?^$()|[\]{}\\]/g,"\\$&")+"(?=[’'.,\\s]|$)","i"
+  ).test(s));
+  return {start,end,conflict:(s:string)=>other && /\byou(?:r)?\b/i.test(s) && !subject(s) ? other : undefined};
 }

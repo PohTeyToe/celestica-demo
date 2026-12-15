@@ -32,7 +32,7 @@ for (const property of ["layout","titles","banner"] as const) {
       const read = (s:string)=>checkDraft(s,company).figures;
       const original=read(text);
       const at=bodyStart(text);
-      const insert = (prefix:string)=>text.slice(0,at)+prefix+"\n\n"+text.slice(at);
+      const insert = (prefix:string)=>text.slice(0,at)+(at ? "\n" : "")+prefix+"\n\n"+text.slice(at);
       function verify(shape:string, draft:string, before:DraftFigure[], added?:string) {
         attempts++;
         const after=read(draft);

@@ -124,8 +124,8 @@ export function points(text:string) {
       /\bit(?:['’]s| is| was)\b|\S +it +(?:on|from|in|as|to|at)\b/i.test(text)) return "local";
   // Short nominal and prepositional fragments, including a bare qualifier.
   const first = phrase.match(finance);
-  if (/^(?:\S+|(?:per|excluding|including|based on|as of|denominated in|net of|gross of) .+|.*\bonly|(?:the )?\S+ (?:quarter|half|year|unit|segment|estimates?|approved))$/i.test(phrase) ||
-      /^(?:in|on|for|before|after|without) (?:\S+ ){0,3}\S+$/i.test(phrase) ||
+  if (/^(?:\S+|(?:per|excluding|including|\w+ed (?:on|in|to|from|as)|as of|net of|gross of) .+|.*\bonly|(?:the )?\S+ (?:quarter|half|year|units?|segment|estimates?|approved|basis|rate|period|source|currency|scope))$/i.test(phrase) ||
+      /^(?:from|in|on|for|before|after|without) (?:\S+ ){0,3}\S+$/i.test(phrase) ||
       first?.index===0 && /^(?:$|,| +(?:for|from|of|in|only|yet|annualized)\b)/i.test(phrase.slice(first[0].length)) ||
       phrase.search(nouns)===0 || /^(?:\w+ +\d+\b|(?:the )?year |this year |\p{Sc})/iu.test(phrase)) return "local";
 }

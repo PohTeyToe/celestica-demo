@@ -15,7 +15,7 @@ const titles = {plain:title, colon:title+":", markdown:"## "+title};
 // Insert in the body, leaving actual address and subject headers first.
 // A single To/From directly attached to prose can itself be a lead-in.
 function bodyStart(text:string) {
-  const match = text.match(/^(?:[ \t]*(?:subject|re|from|to):[^\r\n\u2028\u2029]*(?:\r\n|[\r\n\u2028\u2029]))+/i);
+  const match = text.match(/^(?:[ \t]*(?:subject|re|from|to):[^\r\n\u2028\u2029]*(?:\r\n|[\r\n\u2028\u2029]|$))+/i);
   if (!match) return 0;
   const end = match[0].length;
   if (/^\s*(?:to|from):/i.test(text) && match[0].split(lines).length===2 &&
@@ -32,7 +32,7 @@ for (const property of ["layout","titles","banner"] as const) {
       const read = (s:string)=>checkDraft(s,company).figures;
       const original=read(text);
       const at=bodyStart(text);
-      const insert = (prefix:string)=>text.slice(0,at)+(at ? "\n" : "")+prefix+"\n\n"+text.slice(at);
+      const insert = (prefix:string)=>text.slice(0,at)+(at ? "\n\n" : "")+prefix+"\n\n"+text.slice(at);
       function verify(shape:string, draft:string, before:DraftFigure[], added?:string) {
         attempts++;
         const after=read(draft);

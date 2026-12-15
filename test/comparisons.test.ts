@@ -21,22 +21,20 @@ function rows(draft: string, ticker = "MRCY") {
   return figures;
 }
 
-it("keeps both dated amounts and quotes the ambiguous growth clause",()=>{
+const blocked = (word: string) => ({status:"no_cell",description:`No cell. I check "${word}" only in a sentence with one move.`});
+it("rejects the whole comparison when it adds a rate",()=>{
   const result = rows("FY2025 revenue was $912.0M, compared with $835.3M in FY2024, up 9.2%.");
-  expect(result).toMatchObject([
+  expect(result).toMatchObject([blocked("up"),blocked("up"),blocked("up")]);
+  const pair = rows("FY2025 revenue was $912.0M, compared with $835.3M in FY2024.");
+  expect(pair).toMatchObject([
     {status:"same",cell:{label:"Revenue",fiscalYear:2025,value:912020000}},
     {status:"same",cell:{label:"Revenue",fiscalYear:2024,value:835275000}},
-    {status:"no_cell",description:'No cell. I don\'t read "up 9.2%" after a comparison.'},
   ]);
 });
 
-const neither = "No cell. I can't check the direction because neither amount has a fiscal year.";
 it("explains why neither side has a cell",()=>{
   const result = rows("Revenue was $983.6M, up from $912.0M.");
-  expect(result).toMatchObject([
-    {status:"no_cell",description:neither},
-    {status:"no_cell",description:neither},
-  ]);
+  expect(result).toMatchObject([blocked("up"),blocked("up")]);
 });
 
 // Amounts, years and expected outcomes are literal examples from the annual reports.
@@ -56,11 +54,10 @@ const joins = ["compared with","compared to","versus","vs."];
 it.each(pairs.flatMap(([ticker,year,metric,current,base,change])=>joins.map(join=>({
   ticker,year,current,base,change,
   draft:`FY${year} ${metric} was ${current}, ${join} ${base} in FY${year-1}, ${change}.`,
-}))))("keeps only the stated comparisons for $ticker — $draft",({draft,ticker,year,current,base,change})=>{
+}))))("rejects an extra change in a comparison for $ticker — $draft",({draft,ticker,current,base,change})=>{
+  const word = change.replace(/^(an|a) /,"").split(" ")[0];
   expect(rows(draft,ticker)).toMatchObject([
-    {raw:current,status:"same",fiscalYear:year},
-    {raw:base,status:"same",fiscalYear:year-1},
-    {status:"no_cell",description:`No cell. I don't read "${change}" after a comparison.`},
+    {raw:current,...blocked(word)}, {raw:base,...blocked(word)}, blocked(word),
   ]);
 });
 
@@ -77,11 +74,15 @@ it.each(undated.flatMap(([ticker,year,metric,current,base])=>[...joins,"from","u
   ticker,year,join,base,draft:`${metric} was ${current}, ${join} ${base}.`,
 }))))("never dates the base by subtraction for $ticker — $draft",({ticker,year,join,base,draft})=>{
   const result = rows(draft,ticker);
-  const directed = join === "up from" || join === "down from";
-  expect(result).toMatchObject([
-    {status:"no_cell",description:directed ? neither : expect.stringContaining("No fiscal year")},
-    {status:"no_cell",description:directed ? neither : `No cell. No fiscal year for "${join} ${base}".`},
-  ]);
+  if (join === "up from" || join === "down from") {
+    const reason = blocked(join.split(" ")[0]);
+    expect(result).toMatchObject([reason,reason]);
+  } else {
+    expect(result).toMatchObject([
+      {status:"no_cell",description:expect.stringContaining("No fiscal year")},
+      {status:"no_cell",description:`No cell. No fiscal year for "${join} ${base}".`},
+    ]);
+  }
   expect(result[0].description).not.toContain("FY"+year);
 });
 
@@ -90,11 +91,11 @@ it.each([
   ["FY2025 revenue was $912.0M, up from $835.3M in FY2024.",["same","same"]],
   ["FY2025 revenue was $912.0M, down from $835.3M in FY2024.",["different","same"]],
   ["FY2025 gross margin was 27.9%, up from 23.5% in FY2024.",["same","same"]],
-  ["FY2025 revenue was $912.0M, up from $835.3M in FY2024, up 9.2%.",["same","same","no_cell"]],
-  ["FY2025 revenue was $912.0M and $835.3M in FY2024, down 14.2%.",["same","same","no_cell"]],
-  ["FY2025 revenue was $912.0M, vs. $835.3M in FY2024, up 9.2% from FY2024.",["same","same","no_cell"]],
-  ["FY2025 revenue was $912.0M, compared to $835.3M in FY2024, up about 9.2% on the year.",["same","same","no_cell"]],
-  ["FY2025 revenue was $989M, versus $835.3M in FY2024, up 18%.",["different","same","no_cell"]],
+  ["FY2025 revenue was $912.0M, up from $835.3M in FY2024, up 9.2%.",["no_cell","no_cell","no_cell"]],
+  ["FY2025 revenue was $912.0M and $835.3M in FY2024, down 14.2%.",["no_cell","no_cell","no_cell"]],
+  ["FY2025 revenue was $912.0M, vs. $835.3M in FY2024, up 9.2% from FY2024.",["no_cell","no_cell","no_cell"]],
+  ["FY2025 revenue was $912.0M, compared to $835.3M in FY2024, up about 9.2% on the year.",["no_cell","no_cell","no_cell"]],
+  ["FY2025 revenue was $989M, versus $835.3M in FY2024, up 18%.",["no_cell","no_cell","no_cell"]],
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, and net income was -$37.9M.",["same","same","no_cell"]],
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, and FY2025 net income was -$37.9M.",["same","same","same"]],
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, up nearly 9.2%.",["no_cell","no_cell","no_cell"]],
@@ -110,15 +111,12 @@ it.each([
 });
 
 it.each([
-  ["Revenue was $983.6M, up 7.9% from FY2024, and gross margin was 28.6% in FY2026.",[null,null,2026],"FY2024"],
-  ["FY2025 revenue was $912.0M, up 9.2% to $983.6M in FY2026.",[2025,null,2026],"two amounts"],
-  ["FY2025 revenue was $912.0M, up 7.9% to $983.6M in FY2026.",[2025,null,2026],"two amounts"],
-  ["FY2025 revenue was $912.0M, while FY2024 revenue was $835.3M, up 9.2%.",[2025,2024,null],"after a comparison"],
-] as const)("keeps the stated levels and explains the unbound rate — %s",(text,years,reason)=>{
-  const result = rows(text);
-  expect(result.map(f=>f.cell?.fiscalYear ?? null)).toEqual(years);
-  expect(result.map(f=>f.status)).toEqual(years.map(year=>year ? "same" : "no_cell"));
-  expect(result.find(f=>f.raw.endsWith("%"))!.description).toContain(reason);
+  "Revenue was $983.6M, up 7.9% from FY2024, and gross margin was 28.6% in FY2026.",
+  "FY2025 revenue was $912.0M, up 9.2% to $983.6M in FY2026.",
+  "FY2025 revenue was $912.0M, up 7.9% to $983.6M in FY2026.",
+  "FY2025 revenue was $912.0M, while FY2024 revenue was $835.3M, up 9.2%.",
+])("rejects a rate with extra levels or clauses — %s",text=>{
+  expect(rows(text)).toMatchObject([blocked("up"),blocked("up"),blocked("up")]);
 });
 
 // The levels, rates and input years come from the saved annual statements.
@@ -152,15 +150,11 @@ for (const [ticker,amount,base,right,wrong] of annual) {
   for (const join of ["compared with","compared to","versus","vs.","vs","while","whereas","against","and","but","with"]) {
     const other = `, ${join} FY2024 revenue was ${base}.`;
     it.each([
-      [claim+other,["same","no_cell","same"]],
-      [move+other,["no_cell","same","same"]],
-      [claim+" from FY2024"+other,["same","no_cell","same"]],
-      [claim+" over FY2024"+other,["same","no_cell","same"]],
-      [claim+" year over year"+other,["same","no_cell","same"]],
-    ] as const)(ticker+" excludes the rate across a join — %s",(text,expected)=>{
-      const result = rows(text,ticker);
-      expect(result.map(f=>f.status)).toEqual(expected);
-      expect(result.filter(f=>f.cell).map(f=>f.fiscalYear)).toEqual([2025,2024]);
+      claim+other, move+other, claim+" from FY2024"+other,
+      claim+" over FY2024"+other, claim+" year over year"+other,
+    ])(ticker+" rejects a direction across a join — %s",text=>{
+      const reason = blocked(text.startsWith(move) ? "grew" : "up");
+      expect(rows(text,ticker)).toMatchObject([reason,reason,reason]);
     });
   }
 }
@@ -181,8 +175,7 @@ it.each([
     }
   }
   const [growth] = rows("Revenue grew "+right+" from FY2023.",ticker);
-  expect(growth.status).toBe("no_cell");
-  expect(growth.description).toContain("FY2023");
+  expect(growth).toMatchObject(blocked("grew"));
 });
 
 it.each([
@@ -195,44 +188,43 @@ it.each([
   ["inventory","declined","0.7%","Inventory growth"],
 ])("requires the preceding year for %s growth",(metric,verb,rate,label)=>{
   const claim = `FY2025 ${metric} ${verb} ${rate}`;
-  for (const prep of ["from","over"]) {
+  for (const prep of ["from","over","vs","versus"]) {
     const [growth] = rows(`${claim} ${prep} FY2024.`);
     expect(growth).toMatchObject({status:"same",cell:{label,fiscalYear:2025}});
     expect(growth.cell?.inputs.map(f=>f.fiscalYear)).toEqual([2025,2024]);
     for (const base of ["FY2020","FY2023","FY2025","FY2026"]) {
       const [bad] = rows(`${claim} ${prep} ${base}.`);
-      expect(bad.status).toBe("no_cell");
-      expect(bad.description).toContain(base);
+      expect(bad).toMatchObject(blocked(verb));
     }
   }
-  expect(rows(claim+", and gross margin was 28.6% in FY2026.").map(f=>f.status)).toEqual(["no_cell","same"]);
+  expect(rows(claim+", and gross margin was 28.6% in FY2026.").map(f=>f.status)).toEqual(["no_cell","no_cell"]);
 });
 
 it.each([""," from FY2024"," over FY2024"," year over year"].flatMap(period=>{
   const claim = "FY2025 revenue was $912.0M, up 9.2%"+period;
-  const undated = period.includes("FY2024") ? "no_cell" : "same";
+  const triple = ["no_cell","no_cell","no_cell"];
   return [
-    [claim+" and sales were $912.0M.",["same","no_cell",undated]],
-    [claim+" to $983.6M in FY2026.",["same","no_cell","same"]],
-    [claim+" with FY2026 gross margin of 28.6%.",["same","no_cell","same"]],
-    [claim+" and gross margin was 27.9% in FY2025.",["same","no_cell","same"]],
-    [claim+" and sales grew 9.2%.",["same","no_cell","no_cell"]],
+    [claim+" and sales were $912.0M.",triple],
+    [claim+" to $983.6M in FY2026.",triple],
+    [claim+" with FY2026 gross margin of 28.6%.",triple],
+    [claim+" and gross margin was 27.9% in FY2025.",triple],
+    [claim+" and sales grew 9.2%.",triple],
     [claim+" in Q3.",["no_cell","no_cell"]],
-    [claim.slice(7)+", and gross margin was 27.9% in FY2025.",[undated,"no_cell","same"]],
+    [claim.slice(7)+", and gross margin was 27.9% in FY2025.",triple],
   ] as const;
 }))("one more level, rate or period blocks growth — %s",(text,expected)=>{
   expect(rows(text).map(f=>f.status)).toEqual(expected);
 });
 
 it.each([
-  ["FY2025 revenue grew 9.2% to $983.6M in FY2026.",["no_cell","same"]],
-  ["FY2025 revenue grew 9.2% to $912.0M and sales were $912.0M.",["no_cell","same","same"]],
-  ["FY2025 revenue grew 9.2% to $912.0M, up 9.2%.",["no_cell","same","no_cell"]],
+  ["FY2025 revenue grew 9.2% to $983.6M in FY2026.",["no_cell","no_cell"]],
+  ["FY2025 revenue grew 9.2% to $912.0M and sales were $912.0M.",["no_cell","no_cell","no_cell"]],
+  ["FY2025 revenue grew 9.2% to $912.0M, up 9.2%.",["no_cell","no_cell","no_cell"]],
   ["FY2025 revenue grew 9.2% to $912.0M in Q3.",["no_cell","no_cell"]],
-  ["Revenue grew 9.2% to $912.0M, and inventory was $332.9M in FY2025.",["no_cell","same","same"]],
+  ["Revenue grew 9.2% to $912.0M, and inventory was $332.9M in FY2025.",["no_cell","no_cell","no_cell"]],
   ["FY2025 revenue grew 9.2% while inventory was $332.9M.",["no_cell","no_cell"]],
   ["FY2025 revenue grew 9.2% whereas gross margin was 27.9%.",["no_cell","no_cell"]],
-  ["FY2025 revenue grew 9.2% and inventory fell 0.7%.",["same","same"]],
+  ["FY2025 revenue grew 9.2% and inventory fell 0.7%.",["no_cell","no_cell"]],
   ["FY2025 revenue was $912.0M, up 9.2%. FY2024 revenue was $835.3M.",["same","same","same"]],
 ] as const)("limits the growth rule to the whole sentence — %s",(text,expected)=>{
   expect(rows(text).map(f=>f.status)).toEqual(expected);

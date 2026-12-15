@@ -113,7 +113,7 @@ suite("Units, scope and direction", [
   ["FY2024 revenue fell -14.2%.", "V"],
   ["FY2024 revenue grew -14.2%.", "U"],
   ["FY2025 revenue grew 9.2% from FY2023.", "U"],
-  ["FY2025 revenue growth was 9.2% vs FY2024.", "U"],
+  ["FY2025 revenue growth was 9.2% vs FY2024.", "V"],
   ["FY2025 revenue rose to $835.3M.", "W"],
   ["FY2021 revenue rose to $924.0M.", "U"],
 ]);
@@ -262,7 +262,7 @@ suite("A qualifier cannot be hidden by whitespace, a numeral or a citation", [
   ["FY2025 revenue was USD912 billion.", "W"],
   ["FY2025 revenue was $912M [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] USD.", "U"],
   ["FY2025 revenue was USD [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] $912M.", "U"],
-  ["FY2025 revenue was $912M, an increase of -9.2%.", "VU"],
-  ["FY2025 revenue was $912M, an increase of $9.2M.", "VU"],
+  ["FY2025 revenue was $912M, an increase of -9.2%.", "UU"],
+  ["FY2025 revenue was $912M, an increase of $9.2M.", "UU"],
   ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "VV"],
 ]);

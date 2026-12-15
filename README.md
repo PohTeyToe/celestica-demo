@@ -30,9 +30,11 @@ The brief keeps the source cells behind each figure. Open a figure for its filin
 - **Different.** Change the number to $9.65B. The row shows the FY2025 filing amount. Click it to select the number in your text.
 - **No cell.** Change "revenue" to "deferred revenue" or add "per customer" to the amount. The row quotes the words it cannot use. Dollars cannot stand in for a percentage.
 
-Give a complete metric phrase and an amount. A simple sentence can share one fiscal year. Only a draft with no fiscal years can default to the latest filed year. Otherwise, date each sentence that gives a figure. For a comparison or a sentence with multiple years, date each claim separately. Try “FY2025 revenue was $912.0M, compared with $835.3M in FY2024.” A missing date leaves that amount without a cell. For “up” or “down” between two amounts, both need filing cells or neither gets one. The checker compares those years across any gap and flags a wrong direction on the later year. Relative periods and quarters have no cell.
+Give a complete metric phrase and an amount. A simple sentence can share one fiscal year. Only a draft with no fiscal years can default to the latest filed year. Otherwise, date each sentence that gives a figure. For a comparison or a sentence with multiple years, date each claim separately. Try “FY2025 revenue was $912.0M, compared with $835.3M in FY2024.” A missing date leaves that amount without a cell. Relative periods and quarters have no cell.
 
-For annual growth, use one amount at most and one rate per measure. The base must be the preceding fiscal year. A rate in a comparison of two amounts has no cell. Put a separate year or comparison in another sentence.
+Give each move its own sentence. With Mercury selected, try "FY2025 revenue rose to $912.0M." The checker uses the previous year as the starting point. For "FY2025 revenue was $912.0M, down from $973.9M in FY2023." it uses the two years you named. Both amounts need dated filing cells, and the starting year must come first in time. A wrong direction counts as different on the later row.
+
+For annual growth, give one rate and at most one amount. A named base must be the preceding year, as in "FY2025 revenue growth was 9.2% vs FY2024." If a sentence with a direction word adds another claim, every number in it gets No cell. Split the claims into separate sentences to check them.
 
 Put a personal greeting on its own line. An inline greeting or attached name must match the selected company, its ticker or a supported short form. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
 

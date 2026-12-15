@@ -12,13 +12,13 @@ const same = "same", wrong = "different", none = "no_cell";
 // Review 8. Arista, Luminar and the ResMed inventory cells are in the
 // saved annual statements, outside the four-company SEC subset.
 it.each([
-  ["MRCY","FY2025 revenue was $912.0M, down from $835.3M.",[none,none],'"$835.3M" has no fiscal year'],
-  ["MRCY","FY2025 revenue decreased from $835.3M to $912.0M.",[none,none],'"$835.3M" has no fiscal year'],
-  ["MRCY","FY2024 revenue grew from $973.9M to $835.3M.",[none,none],'"$973.9M" has no fiscal year'],
+  ["MRCY","FY2025 revenue was $912.0M, down from $835.3M.",[none,none],'I check "down" only in a sentence with one move.'],
+  ["MRCY","FY2025 revenue decreased from $835.3M to $912.0M.",[none,none],'I check "decreased" only in a sentence with one move.'],
+  ["MRCY","FY2024 revenue grew from $973.9M to $835.3M.",[none,none],'I check "grew" only in a sentence with one move.'],
   ["MRCY","FY2025 revenue was $912.0M, up from $973.9M in FY2023.",[wrong,same],"revenue fell from $973.9M in FY2023."],
   ["MRCY","FY2026 revenue was $983.6M, down from $835.3M in FY2024.",[wrong,same],"revenue rose from $835.3M in FY2024."],
   ["ANET","FY2025 revenue was $9.01B, down from $5.86B in FY2023.",[wrong,same],"revenue rose from $5.86B in FY2023."],
-  ["ANET","FY2023 revenue was $5.86B, up from $7.00B in FY2024.",[same,wrong],"revenue rose from $5.86B in FY2023 to $7.00B in FY2024."],
+  ["ANET","FY2023 revenue was $5.86B, up from $7.00B in FY2024.",[none,none],'I check "up" only in a sentence with one move.'],
   ["ENPH","FY2025 revenue was $1.47B, up from $2.29B in FY2023.",[wrong,same],"revenue fell from $2.29B in FY2023."],
   ["LAZR","FY2025 net loss was $366.3M, up from $571.3M in FY2023.",[wrong,same],"net loss fell from $571.3M in FY2023."],
   ["RMD","FY2026 inventory was $945.8M, down from $822.3M in FY2024.",[wrong,same],"inventory rose from $822.3M in FY2024."],
@@ -56,8 +56,8 @@ for (const [ticker,year,x,prior,y,first,z,upAcrossGap,downAcrossGap] of series) 
     [`Revenue fell from ${oldest} to ${latest}.`,[same,downAcrossGap]],
     [`Revenue rose to ${latest} from ${oldest}.`,[upAcrossGap,same]],
     [`Revenue declined to ${latest} from ${oldest}.`,[downAcrossGap,same]],
-    [`Revenue was ${oldest}, up from ${latest}.`,[same,downAcrossGap]],
-    [`Revenue was ${oldest}, down from ${latest}.`,[same,upAcrossGap]],
+    [`Revenue was ${oldest}, up from ${latest}.`,[none,none]],
+    [`Revenue was ${oldest}, down from ${latest}.`,[none,none]],
     [`Revenue was ${x}, up from ${previous}.`,[none,none]],
     [`${lead}, down from ${y}.`,[none,none]],
     [`Revenue was ${x}, down from ${z}.`,[none,none]],
@@ -65,17 +65,17 @@ for (const [ticker,year,x,prior,y,first,z,upAcrossGap,downAcrossGap] of series) 
     [`Revenue fell from ${oldest} to ${x}.`,[none,none]],
     [`Revenue rose from ${z} to ${x}.`,[none,none]],
     [`Revenue fell to ${latest} from ${z}.`,[none,none]],
-    [`${lead}, down from ${previous}, compared with ${oldest}.`,[wrong,same,same]],
-    [`${lead}, up from ${y}, compared with ${oldest}.`,[none,none,same]],
-    [`${lead}, compared with ${previous}, up from ${z}.`,[same,none,none]],
-    [`Revenue was ${oldest}, and FY${prior} revenue was ${y}, and FY${year} revenue fell to ${x}.`,[same,same,wrong]],
-    [`Revenue was ${previous}, down from ${latest}, versus ${oldest}.`,[same,same,same]],
+    [`${lead}, down from ${previous}, compared with ${oldest}.`,[none,none,none]],
+    [`${lead}, up from ${y}, compared with ${oldest}.`,[none,none,none]],
+    [`${lead}, compared with ${previous}, up from ${z}.`,[none,none,none]],
+    [`Revenue was ${oldest}, and FY${prior} revenue was ${y}, and FY${year} revenue fell to ${x}.`,[none,none,none]],
+    [`Revenue was ${previous}, down from ${latest}, versus ${oldest}.`,[none,none,none]],
   ] as const)(ticker+" checks the written endpoints — %s",(draft,statuses)=>{
     const {figures} = checkDraft(draft,company);
     expect(figures.map(f=>f.status)).toEqual(statuses);
     for (const f of figures) {
       if (f.status === none) {
-        expect(f.description).toContain("can't check the direction");
+        expect(f.description).toContain("only in a sentence with one move.");
         expect(f.cell).toBeUndefined();
       }
       if (f.status === wrong) expect(f.description).toContain("Wrong direction.");
@@ -85,11 +85,11 @@ for (const [ticker,year,x,prior,y,first,z,upAcrossGap,downAcrossGap] of series) 
 
 const mercury = data.companies.find(c=>c.ticker==="MRCY")!;
 it.each([
-  ["FY2026 revenue was $983.6M, down from $912.0M in FY2025, down from $835.3M in FY2024.",[wrong,wrong,same]],
-  ["FY2026 revenue was $983.6M, up from $912.0M in FY2025, down from $835.3M in FY2024.",[same,wrong,same]],
-  ["FY2025 revenue was $912.0M, up from $835.3M, and FY2025 net loss was $37.9M.",[none,none,same]],
-  ["FY2026 revenue was $983.6M, down 7.9% from $912.0M in FY2025.",[wrong,none,same]],
-  ["FY2025 revenue dropped 9.2% from $835.3M in FY2024 to $912.0M.",[none,same,wrong]],
+  ["FY2026 revenue was $983.6M, down from $912.0M in FY2025, down from $835.3M in FY2024.",[none,none,none]],
+  ["FY2026 revenue was $983.6M, up from $912.0M in FY2025, down from $835.3M in FY2024.",[none,none,none]],
+  ["FY2025 revenue was $912.0M, up from $835.3M, and FY2025 net loss was $37.9M.",[none,none,none]],
+  ["FY2026 revenue was $983.6M, down 7.9% from $912.0M in FY2025.",[none,none,none]],
+  ["FY2025 revenue dropped 9.2% from $835.3M in FY2024 to $912.0M.",[none,none,none]],
   ["FY2026 net loss fell to $29.7M from $137.6M in FY2024.",[same,same]],
   ["FY2026 net loss rose to $29.7M from $137.6M in FY2024.",[wrong,same]],
   ["FY2026 net income rose to -$29.7M from -$137.6M in FY2024.",[same,same]],
@@ -99,9 +99,9 @@ it.each([
   ["FY2025 revenue fell to $912.0M.",[wrong]],
   ["FY2025 revenue grew 9.2% to $912.0M.",[same,same]],
   ["FY2025 revenue fell 9.2% to $912.0M.",[wrong,same]],
-  ["FY2025 revenue fell to $912.0M and FY2024 revenue was $835.3M.",[wrong,same]],
-  ["FY2025 revenue fell to $912.0M, compared with $835.3M in FY2024.",[wrong,same]],
-  ["FY2024 revenue was $835.3M, FY2025 revenue fell to $912.0M, and FY2026 revenue was $983.6M.",[same,wrong,same]],
+  ["FY2025 revenue fell to $912.0M and FY2024 revenue was $835.3M.",[none,none]],
+  ["FY2025 revenue fell to $912.0M, compared with $835.3M in FY2024.",[none,none]],
+  ["FY2024 revenue was $835.3M, FY2025 revenue fell to $912.0M, and FY2026 revenue was $983.6M.",[none,none,none]],
 ] as const)("handles loss signs, multiple links and independent amounts — %s",(draft,statuses)=>{
   expect(checkDraft(draft,mercury).figures.map(f=>f.status)).toEqual(statuses);
 });

@@ -50,8 +50,12 @@ function rejected(text: string, word: string) {
   expect(figures,text).toHaveLength(1);
   expect(figures[0].status,text).toBe("no_cell");
   expect(figures[0].cell,text).toBeUndefined();
-  expect(figures[0].description,text).toContain(word);
-  expect(figures[0].description,text).toMatch(/^No cell\. .*".+"\.$/);
+  if (word === "up to") {
+    expect(figures[0].description,text).toBe('No cell. I check "up" only in a sentence with one move.');
+  } else {
+    expect(figures[0].description,text).toContain(word);
+    expect(figures[0].description,text).toMatch(/^No cell\. .*".+"\.$/);
+  }
 }
 
 it.each(examples)("doesn't salvage $phrase from a different measure", ({phrase,amount}) => {

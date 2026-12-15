@@ -167,7 +167,7 @@ describe("draft check", () => {
     expect(statuses("Revenue in FY2024 was $12.39B and in FY2025 was $12.39B.")).toEqual(["different", "same"]);
     expect(statuses("Revenue fell 28.5%, while revenue grew 28.5% in FY2025.")).toEqual(["no_cell", "no_cell"]);
     expect(statuses("Gross margin was 12.1% and operating margin was 12.1% in FY2025.")).toEqual(["same", "different"]);
-    expect(statuses("In FY2025, revenue grew 28.5% and operating income rose 73.7%.")).toEqual(["same", "same"]);
+    expect(statuses("In FY2025, revenue grew 28.5% and operating income rose 73.7%.")).toEqual(["no_cell", "no_cell"]);
   });
   it("does not infer the year of an undated base", () => {
     expect(statuses("Revenue was $12.39B in FY2025, up from $9.65B.")).toEqual(["no_cell", "no_cell"]);

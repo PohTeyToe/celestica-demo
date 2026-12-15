@@ -1,6 +1,6 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
-import { addresses, type Move, type Parse, type Reading } from "./draft-grammar.ts";
+import { addresses, fiscalDate, growthPeriod, prepare, readClaim, type Parse, type Reading } from "./draft-grammar.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export const MAX_DRAFT = 25_000;
@@ -157,52 +157,21 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean,
   return "Same as filing"+precisionNote+" ("+amount(display)+")";
 }
 
-function noCell({raw,start,end,context}: DraftFigure, reason: string): DraftFigure {
-  return {raw,start,end,context,status:"no_cell",description:"No cell. "+reason};
+function notice(year: number | undefined, filed: number, approximate: boolean | undefined, raw: string) {
+  return (year ? "" : "No year in the draft. Compared with the latest filed year, FY"+filed+". ")+
+    (approximate ? "About "+raw+". " : "");
 }
 
-// Explain the filing in chronological order, including when the writer
-// put the earlier year first. A falling loss is a rise in signed income.
-function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, reversed = false, note = ""): DraftFigure {
+function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, change: number, note: string): DraftFigure {
   const later = row.cell!;
-  const change = (later.value-earlier.value)*(loss ? -1 : 1);
   const verb = change > 0 ? "rose" : change < 0 ? "fell" : "was unchanged";
   const name = later.label.replace(" income (loss)",loss ? " loss" : " income").replace(/^[A-Z](?!&)/,c=>c.toLowerCase());
-  const shown = (cell: FilingCell) => loss ? cell.display.replace(/^-/, "") : cell.display;
-  const movement = name+" "+verb+" from "+shown(earlier)+" in FY"+earlier.fiscalYear+
-    (reversed ? " to "+shown(later)+" in FY"+later.fiscalYear : "")+".";
+  const shown = loss ? earlier.display.replace(/^-/, "") : earlier.display;
+  const movement = name+" "+verb+" from "+shown+" in FY"+earlier.fiscalYear+".";
   const description = row.status === "same"
     ? note+"Wrong direction. "+row.raw+" matches the filing, but "+movement+" · "+cellName(later)
     : row.description+". "+movement[0].toUpperCase()+movement.slice(1);
   return {...row,status:"different",description};
-}
-
-// Resolve both levels first. A missing year, bad unit or unusable source
-// must never leave a positive result on the other half of the move.
-function checkMoves(rows: DraftFigure[], readings: Parse[], moves: Move[]) {
-  if (!moves.length) return rows;
-  const results = rows.slice();
-  for (const {from,to,direction,loss} of moves) {
-    const a = rows[from].cell, b = rows[to].cell;
-    if (!a || !b || a.fiscalYear === b.fiscalYear) {
-      const missing = !a ? from : to;
-      const reason = a && b ? "both amounts have the same fiscal year."
-        : "unknown" in readings[from] && "unknown" in readings[to] ? "neither amount has a fiscal year."
-        : "unknown" in readings[missing] ? '"'+rows[missing].raw+'" has no fiscal year.'
-        : '"'+rows[missing].raw+'" has no cell. '+rows[missing].description.slice("No cell. ".length);
-      for (const i of [from,to]) results[i] = noCell(rows[i],"I can't check the direction because "+reason);
-      continue;
-    }
-    if (Math.sign((b.value-a.value)*(loss ? -1 : 1)) === direction) continue;
-    const reversed = a.fiscalYear > b.fiscalYear;
-    const later = reversed ? from : to;
-    const reading = readings[later];
-    if (results[later].cell && !("unknown" in reading)) {
-      const note = reading.approximate ? "About "+rows[later].raw+". " : "";
-      results[later] = wrongDirection(rows[later],reversed ? b : a,loss,reversed,note);
-    }
-  }
-  return results;
 }
 
 function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], hasYear: boolean): DraftFigure {
@@ -215,8 +184,7 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   if (!reading.year && hasYear) return {...base,status:"no_cell",description:"No cell. No fiscal year in this sentence."};
   const {metric,sign,ratio,approximate} = reading;
   const year = reading.year ?? latestYear(company);
-  let note = reading.year ? "" : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
-  if (approximate) note += "About "+raw+". ";
+  const note = notice(reading.year,year,approximate,raw);
   const {number} = token;
   if (!number || number.percent !== !!ratio) return none(raw,"No matching unit for");
   if (number.signed && sign && number.value !== 0 && Math.sign(number.value) !== sign) return none(raw,"Conflicting signs for");
@@ -227,19 +195,94 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   const {places,percent} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
   const same = matchesAtPrecision(value,cell.value,places,true);
-  const row: DraftFigure = {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
+  return {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
     description:note+verdict(cell,value,places,same,approximate)+" · "+cellName(cell)};
-  if (!reading.direction) return row;
-  if (ratio?.endsWith("_growth") && sign !== undefined) {
-    if (Math.sign(cell.value) === reading.direction) return row;
-    const trend = cell.value > 0 ? "up" : cell.value < 0 ? "down" : "unchanged";
-    return {...row,status:"different",description:note+verdict(cell,value,places,false,approximate)+
-      " ("+trend+" from FY"+(year-1)+") · "+cellName(cell)};
+}
+
+// Keep the words between amounts intact. Only these four complete shapes
+// can assign a direction. Plain statements still use the local year rules.
+function checkSentence(parts: string[], tokens: Token[], context: string, company: Company, derived: Derived[], hasYear: boolean): DraftFigure[] {
+  const row = (r: Parse,i: number) => compare(tokens[i],context,r,company,derived,hasYear);
+  const clauses = prepare(parts,company);
+  const body = Array.isArray(clauses) ? [...clauses.map(c=>c.left),clauses.at(-1)!.right] : parts;
+  const words = body.join(" ").match(/\b(?:rose|grew|increased|climbed|fell|declined|decreased|dropped|up|down|increase|decrease)\b/gi);
+  if (!words) {
+    if (!Array.isArray(clauses)) return tokens.map((_,i)=>row(clauses,i));
+    return addresses(clauses,company,tokens.map(t=>({raw:t.raw,percent:t.number?.percent}))).map(row);
   }
-  const prior = resolve(company,{metric,ratio,year:year-1},derived);
-  if (!prior) return none("FY"+(year-1),"No prior filing for");
-  if (Math.sign((cell.value-prior.value)*(sign ?? 1)) === reading.direction) return row;
-  return wrongDirection(row,prior,sign === -1,false,note);
+
+  const reject = () => tokens.map((_,i)=>row({
+    unknown:words[0],message:"I check",suffix:"only in a sentence with one move",
+  },i));
+  if (!Array.isArray(clauses) || words.length !== 1 || tokens.length > 2) return reject();
+  const head = clauses[0].left;
+  const tail = clauses.at(-1)!.right;
+  const word = words[0].toLowerCase();
+  const sign = /^(rose|grew|increased|climbed|up|increase)$/.test(word) ? 1 : -1;
+  const predicate = head.match(/^(.*?) (\w+)(?: (by|to|from))?$/i);
+  const verb = predicate?.[2].toLowerCase() === word && !/^(increase|decrease)$/.test(word) ? predicate : undefined;
+  const prep = verb?.[3]?.toLowerCase();
+  if (prep && (word === "up" || word === "down")) return reject();
+  const gap = clauses[1]?.left.match(/^(?:(.*?)(?:, *| ))?(to|from|up from|down from|(up|down|grew|rose|fell|declined|an increase of|a decrease of))$/i);
+  if (clauses[1] && !gap) return reject();
+  const between = gap?.[1] ?? "";
+  const join = gap?.[2].toLowerCase();
+  const claim = (right: string) => readClaim({left:verb ? verb[1] : head,right,bare:!!verb},company);
+  const at = (r: Reading,i: number) => row({...r,approximate:!!clauses[i].marker},i);
+
+  // D1: "rose to X". D2: "rose from Y to X", "rose to X from Y"
+  // or "X, up from Y". Only the first form of D2 puts the base first.
+  const baseFirst = prep === "from" && join === "to";
+  const baseLast = (prep === "to" && join === "from") || (!verb && (join === "up from" || join === "down from"));
+  if ((prep === "to" && !join) || baseFirst || baseLast) {
+    const level = claim(baseLast ? between : tail);
+    if ("unknown" in level || level.baseYear || level.role) return reject();
+    const i = baseFirst ? 1 : 0;
+    const current = at(level,i);
+    const cell = current.cell;
+    let base: DraftFigure | undefined;
+    if (baseFirst || baseLast) {
+      const year = fiscalDate(baseFirst ? between : tail);
+      if (!year || !level.year || year >= level.year || level.ratio?.endsWith("_growth")) return reject();
+      base = at({...level,year,end:undefined},1-i);
+      if (!cell || !base.cell) return reject();
+    }
+    if (!cell) return !level.year && hasYear ? [current] : reject();
+    const prior = base?.cell ?? resolve(company,{metric:level.metric,ratio:level.ratio,year:cell.fiscalYear-1},derived);
+    if (!prior) return [row({unknown:"FY"+(cell.fiscalYear-1),message:"No prior filing for"},i)];
+    const loss = level.sign === -1;
+    const change = (cell.value-prior.value)*(loss ? -1 : 1);
+    const result = Math.sign(change) === sign ? current
+      : wrongDirection(current,prior,loss,change,notice(level.year,cell.fiscalYear,!!clauses[i].marker,current.raw));
+    return !base ? [result] : baseFirst ? [base,result] : [result,base];
+  }
+
+  // G1/G2: "grew R [to X]" or "X, up R". Only R may name a base.
+  const rateFirst = verb && (!prep || prep === "by") && (!join || join === "to");
+  const rateLast = !verb && !!gap?.[3];
+  if (!rateFirst && !rateLast) return reject();
+  const i = rateLast ? 1 : 0;
+  const rateTail = rateFirst && join ? between : tail;
+  const period = rateTail.match(growthPeriod);
+  const afterRate = rateTail.slice(0,period?.index);
+  const afterLevel = rateLast ? between : join ? tail : "";
+  if (afterRate && afterLevel) return reject();
+  const level = claim(afterRate || afterLevel);
+  if ("unknown" in level || level.ratio || level.sign || (period?.[1] && level.year !== Number(period[1])+1)) return reject();
+  if (!tokens[i].number?.percent || (join && tokens[1-i].number?.percent !== false)) return reject();
+  const rate = at({...level,ratio:level.metric+"_growth",sign},i);
+  if (!rate.cell) return !level.year && hasYear ? tokens.map((_,n)=>row(level,n)) : reject();
+  if (Math.sign(rate.cell.value) !== sign) {
+    const trend = rate.cell.value > 0 ? "up" : rate.cell.value < 0 ? "down" : "unchanged";
+    rate.status = "different";
+    rate.description = notice(level.year,rate.cell.fiscalYear,!!clauses[i].marker,rate.raw)+
+      verdict(rate.cell,sign*Math.abs(tokens[i].number.value),tokens[i].number.places,false,!!clauses[i].marker)+
+      " ("+trend+" from FY"+(rate.cell.fiscalYear-1)+") · "+cellName(rate.cell);
+  }
+  if (!join) return [rate];
+  const amount = at(level,1-i);
+  if (!amount.cell) return reject();
+  return rateLast ? [amount,rate] : [rate,amount];
 }
 
 // Break at sentences, list items, headings and paragraphs. Keep soft wraps in
@@ -258,11 +301,8 @@ export function checkDraft(text: string, company: Company): DraftReport {
     const {tokens,parts} = tokenize(sentence,start + heading.length);
     start = boundary.index + boundary[0].length;
     if (!tokens.length) continue;
-    const {readings,moves} = addresses(parts,company,tokens.map(t => ({raw:t.raw,percent:t.number?.percent})));
-    const context = sentence.trim();
     if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
-    const rows = tokens.map((t,i) => compare(t,context,readings[i],company,derived ?? [],hasYear));
-    figures.push(...checkMoves(rows,readings,moves));
+    figures.push(...checkSentence(parts,tokens,sentence.trim(),company,derived ?? [],hasYear));
   }
   const summary = {figures:figures.length,same:0,different:0,no_cell:0};
   for (const f of figures) summary[f.status]++;

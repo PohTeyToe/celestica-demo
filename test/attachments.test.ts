@@ -10,12 +10,14 @@ const mercury = snapshot("MRCY");
 const rows = (text:string) => checkDraft(text,mercury).figures;
 const claim = "FY2025 revenue was $912.0M.";
 const address = " · Mercury Systems · FY2025 Revenue (year ended June 27, 2025, USD, annual, as filed)";
-function noCell(text: string, count = 1) {
+const oneMove = 'No cell. I check "up" only in a sentence with one move.';
+function noCell(text: string, count = 1, reason?: string) {
   const figures = rows(text);
   expect(figures.map(f=>f.status),text).toEqual(Array(count).fill("no_cell"));
   for (const f of figures) {
     expect(f.cell).toBeUndefined();
-    expect(f.description).toMatch(/^No cell\. .*".+"\.$/);
+    if (reason) expect(f.description).toBe(reason);
+    else expect(f.description).toMatch(/^No cell\. .*".+"\.$/);
   }
 }
 
@@ -47,7 +49,7 @@ it.each(["I saw that","I noticed that"])("accepts a complete reporting frame: %s
   noCell(frame+" your FY2025 revenue was $912.0M and Netflix lost $37.9M.",2);
 });
 it("applies the inline name rule to every amount, even with an explicit issuer",()=>{
-  noCell("Hi Sam, I saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.",2);
+  noCell("Hi Sam, I saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.",2,oneMove);
   expect(rows("Hello Netflix, your "+claim)[0].description).toBe('No cell. I don\'t read "Netflix".');
 });
 
@@ -76,8 +78,9 @@ const bounds = [
 ];
 it.each(bounds.flatMap(bound=>markers.flatMap(marker=>[marker+" "+bound,bound+" "+marker])))(
   "cannot turn a bound into a comparison: %s", words=>{
-    noCell("FY2025 revenue was "+words+" $912.0M.");
-    noCell("FY2025 revenue: "+words+" $912.0M.");
+    const reason = words.includes("up to") ? oneMove : undefined;
+    noCell("FY2025 revenue was "+words+" $912.0M.",1,reason);
+    noCell("FY2025 revenue: "+words+" $912.0M.",1,reason);
   },
 );
 

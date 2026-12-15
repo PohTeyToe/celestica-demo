@@ -97,3 +97,33 @@ it.each([
 ])("keeps labels, address and attribution distinct in %s",(draft,codes)=>{
   expect(check(draft).map(f=>f.status[0]).join("")).toBe(codes);
 });
+
+type Variant = [string,string,string,string];
+const variants:Variant[] = read("test/fixtures/perturbations-21").drafts;
+it.each(variants)("perturbation %s %s %s",(_,ticker,text,codes)=>{
+  expect(check(text,ticker).map(r=>r.status[0].toUpperCase()).join("")).toBe(codes);
+});
+
+const refusals: [string,string,string,string][] = [
+  ...cases.filter(([, ,kind,,rows])=>kind.startsWith("trap:") && rows[0][1]==="N").map(([id,t,k,d]):[string,string,string,string]=>[id,t,k,d]),
+  ...traps.map(([kind,word,ticker,text]):[string,string,string,string]=>[word,ticker,kind,text]),
+];
+for (const [id,ticker,,text] of refusals) {
+  if (/^[^$,:;—()]+, FY/.test(text)) {
+    it.each([" ", "\n"])("reads the same opener across whitespace "+id+" %j",space=>{
+      expect(check(text.replace(", FY",","+space+"FY"),ticker)).toMatchObject([{status:"no_cell"}]);
+    });
+  }
+}
+it.each(traps.filter(([kind])=>kind==="antecedent"))("respects an accented initial for %s %s",(_,word,ticker,text)=>{
+  expect(check(text.replace(word,"É"+word.slice(1)),ticker)).toMatchObject([{status:"no_cell"}]);
+});
+
+it.each(["Not True","False","Incorrect","Wrong","No","Contrary To The Filing","Untrue","In Ontario",
+ "Under IFRS","From Ontario","Across Yorkshire","In Paris","If approved","Excluding Canada","Allegedly"])(
+  "does not treat %s as an address",head=>{
+    for (const sep of [", ",",\n",": ",":\n"]) {
+      expect(check(head+sep+claim+"."),head+sep).toMatchObject([{status:"no_cell"}]);
+    }
+  },
+);

@@ -36,11 +36,11 @@ Give each move its own sentence. With Mercury selected, try "FY2025 revenue rose
 
 For annual growth, give one rate and at most one amount. Try “FY2025 revenue was up 9.2%.” Give “a change of” a + or − sign. A named base must be the preceding year, as in "FY2025 revenue growth was 9.2% vs FY2024." If a sentence with a direction word adds another claim, every number in it gets No cell. Split the claims into separate sentences to check them.
 
-Keep a greeting line to three words. Use the selected company, ticker, short form or a recognized personal name such as Dana. An unknown greeting leaves “your” unresolved throughout the draft. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
+A greeting can use a first name, a full name, a title and surname or a team name. If you greet another listed company, “you” and “your” cannot identify the selected company. Give the company name in the claim. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
 
 Try “Hi Mercury, I saw that your FY2025 revenue came in at $912.0M, up 9.2% from FY2024.” with Mercury Systems selected. The editor checks the amount and change separately. It checks direction against the previous year and reads “lost $37.9M” as a loss. Unrecognized words in the same sentence leave its figures without a cell.
 
-The response uses `same`, `different` and `no_cell`. It includes a count of each, the written figures, the same descriptions as the editor and the underlying cells when available. A line break can carry a heading, qualifier or year into the next line. A year in a separate sentence rules out the default without supplying a year for the claim. Check that each row uses the company, year and currency you intended. Read the rest of the draft yourself.
+The response uses `same`, `different` and `no_cell`. It includes a count of each, the written figures, the same descriptions as the editor and the underlying cells when available. Use one item per line. A year or qualifier heading applies to the items below it until a new heading or paragraph. A wrap inside a claim keeps its qualifiers attached. A year in a separate sentence rules out the default without supplying a year for the claim. Check that each row uses the company, year and currency you intended. Read the rest of the draft yourself.
 
 - **Years.** Each fiscal year's value comes from that year's own 10-K, for the period that 10-K reports, so later restatements and prior-year comparatives are not used. Changes compare two years' own 10-Ks. The reporting period comes from SEC's filing index; for older 10-Ks a heavy filer's index no longer lists, the filing's latest period counts only if it ended within 300 days of the filing date, else that year is left out. Revenue uses the tag that reaches the latest period, tax-exclusive first on a tie; a goods-only tag is used only when the company tags no total.
 - **Scope.** US GAAP 10-K filers. Foreign filers (20-F, 40-F) get a plain error. Celestica itself switched to 10-K for FY2024, so it has two years on file.
@@ -108,3 +108,10 @@ npm run snapshot   # optional, refresh the saved example companies from EDGAR
 ```
 
 Connect an agent to the live tools with `claude mcp add --transport http account-brief https://celestica-demo.vercel.app/api/mcp`. The December MCP server over saved data still runs over stdio: `claude mcp add sec-filings -- node /absolute/path/to/celestica-demo/src/server.ts`.
+
+
+### Reproducing the draft checks
+
+Run `npm run usefulness -- --history` from a clone with the two historical revisions. It reads the same snapshots and the four committed sets in `test/fixtures` for each revision. The first set contains the earlier review’s 20 sentences. The second has 30 additional sentences. The other two have 20 emails and 12 lists. Each amount in these sets contains a dollar or percent sign, so numbered items and dates cannot inflate the count. Without `--history` the command uses just the current reader.
+
+The editor and MCP share the seven example accounts and a frozen copy of the SEC ticker directory. Run `node scripts/issuer-index.ts` to refresh it from the same source as ticker lookup. The greeting check runs locally. Use uppercase for a ticker. Shortened names of four letters or fewer can be ambiguous, so use the full company name or ticker.

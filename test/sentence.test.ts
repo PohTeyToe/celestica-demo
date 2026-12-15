@@ -111,12 +111,20 @@ for (const [ticker,company,amount,prior,rate,word,verb,next] of cases) {
       check(ticker,`${modifier}-revenue was ${amount} in FY25.`,"N");
       check(ticker,`FY25 ${modifier} revenue ${verb} ${rate}.`,"N");
     });
-  it.each(["Hi Netflix,","Hello Xylophone","Dear XYZ,","Hi Sam Other,","Hello Dana deferred revenue,","Dear Hidden Sales,"])(
-    ticker+" keeps %s unresolved across the draft",greeting=>{
-      for (const gap of ["\n","\r\n\r\n","\nThanks for your time. "]) {
-        check(ticker,greeting+gap+"Your "+claim+" Our "+claim,"NN");
-      }
-    });
+  it.each([
+    ["Hi Netflix,","NN"],["Dear XYZ,","NN"],["Hello Xylophone","SN"],
+    ["Hi Sam Other,","SN"],["Dear Hidden Sales,","SN"],
+  ])(ticker+" resolves your against the company directory after %s",(greeting,expected)=>{
+    for (const gap of ["\n","\r\n\r\n","\nThanks for your time. "]) {
+      check(ticker,greeting+gap+"Your "+claim+" Our "+claim,expected);
+    }
+  });
+  it(ticker+" retains a long qualifier until the end of its sentence",()=>{
+    for (const gap of ["\n","\r\n\r\n"]) {
+      check(ticker,"Hello Dana deferred revenue,"+gap+"Your "+claim+" Our "+claim,"NN");
+    }
+    check(ticker,"Hello Dana deferred revenue,\nThanks for your time. Your "+claim+" Our "+claim,"SN");
+  });
   it.each(["Hi Dana,","Dear Rose","Hello "+company+",","Hi "+ticker])(
     ticker+" resolves %s without hiding a move",greeting=>{ check(ticker,greeting+"\nYour "+claim,"S"); });
   it.each(["## Revenue fell","- Revenue fell","* Revenue fell","Revenue fell to:","Revenue fell to","Revenue fell from","Excluding acquisitions,","Defense segment:","Hi team sales fell","Revenue fell","Organic"])(
@@ -146,8 +154,8 @@ it("only breaks at sentence punctuation followed by a new sentence",()=>{
   check("MRCY","We spoke. 27.9% gross margin in FY2025.","S");
   check("MRCY","Unlisted. revenue was $912.0M in FY2025.","N");
   check("MRCY","FY2025 operating income was $(19.6)M. Net loss was $37.9M in FY25.","SS");
-  check("MRCY","FY2025 revenue fell to $912.0M\nFY2025 gross margin was 27.9%.","NN");
-  check("MRCY","FY2025 revenue was $912.0M\nFY2025 gross margin fell to 27.9%.","NN");
+  check("MRCY","FY2025 revenue fell to $912.0M\nFY2025 gross margin was 27.9%.","DS");
+  check("MRCY","FY2025 revenue was $912.0M\nFY2025 gross margin fell to 27.9%.","SD");
 });
 
 // Literal answers for the 30 drafts committed before the parser changed.

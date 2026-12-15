@@ -3,10 +3,12 @@ import { companyFactsUrl, filingFolder, findMentions, htmlToText, reduceCompany,
 import { EXAMPLES } from "../src/examples.ts";
 import { HttpError, secFetch } from "./_sec.ts";
 
-type TickerRow = { cik_str: number; ticker: string; title: string };
+export type TickerRow = { cik_str: number; ticker: string; title: string };
+
+export const tickerUrl = "https://www.sec.gov/files/company_tickers.json";
 
 export async function resolveCik(ticker: string): Promise<number> {
-  const all: Record<string, TickerRow> = await secFetch("https://www.sec.gov/files/company_tickers.json");
+  const all: Record<string, TickerRow> = await secFetch(tickerUrl);
   const t = ticker.toUpperCase().replace(".", "-");
   const row = Object.values(all).find((r) => r.ticker === t);
   if (row) return row.cik_str;

@@ -141,10 +141,11 @@ it("keeps the stated year inside the claim, even after a heading", () => {
   }
 });
 
-it("keeps notes with a line without a final period", () => {
-  for (const note of ["## Notes in EUR","* The amount belongs to Netflix.","[^1]: The amount is measured in baht."]) {
-    expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["no_cell"]);
+it("separates headings and list items but keeps an attached footnote", () => {
+  for (const note of ["## Notes in EUR","* The amount belongs to Netflix."]) {
+    expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
   }
+  expect(check("FY2025 revenue was $912M\n[^1]: The amount is measured in baht.").figures.map(f=>f.status)).toEqual(["no_cell"]);
 });
 
 it.each(examples)("reads seller introductions and connectors for $phrase", ({phrase,amount,metric,label}) => {

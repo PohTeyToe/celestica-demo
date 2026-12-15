@@ -47,16 +47,15 @@ function yearNumber(label: string) {
   return Number(digits.length === 2 ? "20"+digits : digits);
 }
 
-const greeting = /^\s*(?:hi|hello|dear)[ \t]+([\p{L}\p{N}’'.&-]+(?:[ \t]+[\p{L}\p{N}’'.&-]+)*)[ \t]*(,|[\r\n\u2028\u2029]|$)/iu;
-const personalNames = new Set([
-  "dana","sam","lee","maya","john smith","anne-marie","o’neil","josé","zoe","ali",
-  "jo","samir","priya","mei","lisa chen","rose","pat",
-]);
-const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|according to your 10-k,?|per your annual report,?|please discuss the) /i;
+const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|according to your 10-k,?|per your annual report,?|per the u\.s\. filing,|please discuss the) /i;
 const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
 const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","i");
-export function growthPeriod(text: string) {
+// A stated target can also follow the base in "over FY24 in FY25".
+const baseThenTarget = new RegExp("^(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+") (in "+fiscalYearToken.source+")$","i");
+export function growthPeriod(text: string, allowTarget = false) {
+  const reversed = allowTarget && text.match(baseThenTarget);
+  if (reversed) return {index:0,base:yearNumber(reversed[1]),target:reversed[2]};
   const match = text.match(period);
   if (match) return {index:match.index, base:match[1] ? yearNumber(match[1]) : undefined};
 }
@@ -64,8 +63,9 @@ const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
 
-function aliases(c: Company) {
+export function aliases(c: Company) {
   const names = [c.legalName,c.name,c.ticker];
+  if (/\b(?:inc|corp|ltd|co)$/i.test(c.legalName)) names.push(c.legalName+".");
   const example = EXAMPLES.find(e => e.cik === c.cik);
   if (example) names.push(example.fullName ?? example.name,example.shortName);
   return [...new Set(names.map(name => name.toLowerCase()))];
@@ -101,7 +101,11 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
   }
   head = fiscal(head);
   const subject = issuer(head,company);
-  if (subject !== undefined) head = fiscal(subject.replace(reporting,""));
+  if (subject !== undefined) {
+    const reported = subject.replace(reporting,"");
+    const dated = reported.replace(/^an? /i,"");
+    head = fiscal(year.test(dated) ? dated : reported);
+  }
 
   if (previous && /^from$/i.test(head)) {
     tail = fiscal(tail);
@@ -153,6 +157,12 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
   const r: Reading = {metric:measure.metric, ratio:measure.ratio, sign:measure.sign};
   if (suffix) r.role = "suffix";
   else if (comparison || measure === previous) r.role = "base";
+  // The same exact filing date may follow the metric or the amount.
+  const dated = head.match(/^(for the year ended .+) (?:was|were|is)$/i);
+  if (dated && !tail) {
+    tail = dated[1];
+    head = "";
+  }
   // The directional grammar has already consumed the predicate.
   if (bare && (!phrase || head)) return {unknown:left};
   head = head.replace(link,"");
@@ -170,6 +180,7 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
     tail = tail.replace(/^of (revenue|sales) */i,"");
   }
   tail = fiscal(tail);
+  tail = tail.replace(/^(for the year ended) (\d\d?) ([a-z]+) (\d{4})$/i,"$1 $3 $2 $4");
   const end = tail.match(/^for the year ended (\d{4}-\d\d-\d\d|[a-z]+ \d\d?,? \d{4})$/i);
   if (end) {
     const iso = /^\d/.test(end[1]) ? end[1] : company.facts.find(f => {
@@ -217,19 +228,6 @@ function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, word
   const year = dated?.year;
   if (rate.baseYear && year && rate.baseYear !== year-1) return reject("because FY"+year+" growth uses FY"+(year-1));
   return {...rate,year};
-}
-
-// A recipient outside this closed set cannot identify the issuer of
-// "your" in a later sentence. Never strip a longer line as a greeting.
-export function recipient(sentence: string, company: Company) {
-  const match = sentence.match(greeting);
-  if (!match) return;
-  const name = clean(match[1]);
-  const key = name.toLowerCase();
-  const ownLine = match[2] !== "," || /^[ \t]*[\r\n\u2028\u2029]/.test(sentence.slice(match[0].length));
-  const known = aliases(company).includes(key) || personalNames.has(key);
-  if (!known || (ownLine && key.split(" ").length > 2)) return {unknown:name};
-  return {length:match[0].length};
 }
 
 // Strip the allowed frame before inspecting the whole sentence.

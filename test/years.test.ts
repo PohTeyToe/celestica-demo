@@ -240,13 +240,14 @@ it("compares the two years given, even with a gap",()=>{
 });
 
 it.each([
-  "FY2026 revenue was $983.6M, down from 9.2% in FY2025.",
-  "FY2026 revenue was $983.6M, down from $912.0M in FY2025 [FY2025, us-gaap:InventoryNet, 0001049521-25-000024].",
-  "FY2026 revenue was $983.6M, down from $912.0M in FY2010.",
-])("requires two usable cells for a direction — %s",text=>{
+  ["FY2026 revenue was $983.6M, down from 9.2% in FY2025.",'No matching unit for "9.2%".'],
+  ["FY2026 revenue was $983.6M, down from $912.0M in FY2025 [FY2025, us-gaap:InventoryNet, 0001049521-25-000024].",
+    'No matching source for "FY2025, us-gaap:InventoryNet, 0001049521-25-000024".'],
+  ["FY2026 revenue was $983.6M, down from $912.0M in FY2010.",'No filing data for "FY2010 Revenue".'],
+])("requires two usable cells for a direction — %s",(text,reason)=>{
   const {figures} = checkDraft(text,snapshot("MRCY"));
   expect(figures.map(f=>f.status)).toEqual(["no_cell","no_cell"]);
-  for (const f of figures) expect(f.description).toBe('No cell. I check "down" only in a sentence with one move.');
+  for (const f of figures) expect(f.description).toBe("No cell. "+reason);
 });
 
 it("uses the latest year only for separate undated moves",()=>{

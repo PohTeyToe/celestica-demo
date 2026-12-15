@@ -135,7 +135,7 @@ suite("Dates, issuers, currencies and multiple claims", [
   ["FY202S revenue was $983.6M.", "U"],
   ["FY20255 revenue was $983.6M.", "U"],
   ["FY205 revenue was $983.6M.", "U"],
-  ["FY26 revenue was $983.6M.", "U"],
+  ["FY26 revenue was $983.6M.", "V"],
   ["FY2025/26 revenue was $983.6M.", "U"],
   ["Fiscal years 2025 to 2026 revenue was $983.6M.", "U"],
   ["FY2025–FY2026 revenue was $983.6M.", "U"],

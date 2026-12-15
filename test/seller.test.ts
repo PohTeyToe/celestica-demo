@@ -76,7 +76,7 @@ it.each([
   ["MRCY","FY2025 revenue growth was -9.2% vs FY2024.",rose],
   ["LAZR","FY2025 revenue growth was +12.4% versus FY2024.",fell],
   ["MRCY","FY2025 revenue was $912.0M, a change of −9.2%.",rose],
-  ["LAZR","FY2025 revenue was $66.0M, a change of 12.4%.",fell],
+  ["LAZR","FY2025 revenue was $66.0M, a change of +12.4%.",fell],
   ["MRCY","FY2025 revenue was $912.0M, a decrease of 9.2%.",rose],
   ["LAZR","FY2025 revenue was $66.0M, an increase of 12.4%.",fell],
   ["MRCY","FY2025 R&D rose 33.2%.","Wrong direction. 33.2% matches the filing, but R&D expense fell from FY2024."],
@@ -150,7 +150,7 @@ it.each([
   expect(rows(text).map(f=>f.status)).toEqual(text.match(/[$%]/g)!.map(()=>"no_cell"));
 });
 it("rejects both numbers when annual growth uses a two-year base", () => {
-  const blocked = {status:"no_cell",description:'No cell. I check "up" only in a sentence with one move.'};
+  const blocked = {status:"no_cell",description:'No cell. FY2025 growth uses FY2024. You gave FY2023.'};
   expect(rows("FY2025 revenue was $912M, up 9.2% from FY2023.")).toMatchObject([blocked,blocked]);
 });
 it("distinguishes a loss from unsigned income and a decline from growth", () => {
@@ -166,7 +166,7 @@ it("checks the direction of a comparison with a prior amount exactly once", () =
   expect(correct).toMatchObject([{status:"same",fiscalYear:2025},{status:"same",fiscalYear:2024}]);
   const wrong = rows("FY2025 revenue was $912.0M, down from $835.3M.");
   expect(wrong.map(r=>r.status)).toEqual(["no_cell","no_cell"]);
-  for (const row of wrong) expect(row.description).toBe('No cell. I check "down" only in a sentence with one move.');
+  for (const row of wrong) expect(row.description).toBe('No cell. Give both amounts a fiscal year.');
   const gap = rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.");
   expect(gap.map(r=>r.status)).toEqual(["different","same"]);
   expect(gap[0].description).toContain("revenue fell from $973.9M in FY2023.");

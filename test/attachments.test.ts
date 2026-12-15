@@ -10,7 +10,7 @@ const mercury = snapshot("MRCY");
 const rows = (text:string) => checkDraft(text,mercury).figures;
 const claim = "FY2025 revenue was $912.0M.";
 const address = " · Mercury Systems · FY2025 Revenue (year ended June 27, 2025, USD, annual, as filed)";
-const oneMove = 'No cell. I check "up" only in a sentence with one move.';
+const limit = 'No cell. "up to" gives a limit.';
 function noCell(text: string, count = 1, reason?: string) {
   const figures = rows(text);
   expect(figures.map(f=>f.status),text).toEqual(Array(count).fill("no_cell"));
@@ -21,24 +21,33 @@ function noCell(text: string, count = 1, reason?: string) {
   }
 }
 
-const names = [
+const otherCompanies = [
   "Netflix","Apple","Boeing","Mercury Marine","Netflix Inc.","General Motors","Celestica","AAPL",
   "Walmart","Cisco","ResMed","Amazon","FormFactor","Arista Networks","Enphase Energy",
+];
+const personal = [
   "Dana","Sam","Lee","Maya","John Smith","Anne-Marie","O’Neil","José","Zoe","Ali",
   "Jo","Samir","Priya","Mei","Lisa Chen",
 ];
-it.each(names.flatMap(name => [
-  `Hello ${name}, your ${claim}`,
-  `Hello ${name}, ${claim}`,
-  `Dear ${name}, you reported FY2025 revenue of $912.0M.`,
-  `Hi ${name}, I saw Mercury's FY2025 revenue came in at $912.0M.`,
-]))("requires the selected issuer in an inline greeting: %s", text=>noCell(text));
+for (const [names,status] of [[otherCompanies,"no_cell"],[personal,"same"]] as const) {
+  it.each(names.flatMap(name => [
+    `Hello ${name}, your ${claim}`,
+    `Hello ${name}, ${claim}`,
+    `Dear ${name}, you reported FY2025 revenue of $912.0M.`,
+    `Hi ${name}, I saw Mercury's FY2025 revenue came in at $912.0M.`,
+  ]))("checks the recipient of an inline greeting: %s", text=>{
+    if (status === "no_cell") noCell(text);
+    else expect(rows(text)).toMatchObject([{status,fiscalYear:2025}]);
+  });
 
-it.each(names)("keeps a separate greeting line independent: %s", name=>{
-  for (const line of ["\n","\r\n","\n\n"]) {
-    expect(rows(`Hi ${name},${line}Your ${claim}`)).toMatchObject([{status:"same",fiscalYear:2025}]);
-  }
-});
+  it.each(names)("checks the same name on a greeting line: %s", name=>{
+    for (const line of ["\n","\r\n","\n\n"]) {
+      const draft = `Hi ${name},${line}Your ${claim}`;
+      if (status === "no_cell") noCell(draft);
+      else expect(rows(draft)).toMatchObject([{status,fiscalYear:2025}]);
+    }
+  });
+}
 it.each(["Hello Mercury Systems,","Dear MRCY,","Hi Mercury,","Hi MERCURY SYSTEMS INC,"])("accepts %s", greeting=>{
   expect(rows(greeting+" your "+claim)[0].description).toBe("Same as filing ($912.0M)"+address);
   expect(rows(greeting+" "+claim)[0].status).toBe("same");
@@ -48,8 +57,8 @@ it.each(["I saw that","I noticed that"])("accepts a complete reporting frame: %s
   noCell(frame+" Netflix's "+claim);
   noCell(frame+" your FY2025 revenue was $912.0M and Netflix lost $37.9M.",2);
 });
-it("applies the inline name rule to every amount, even with an explicit issuer",()=>{
-  noCell("Hi Sam, I saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.",2,oneMove);
+it("reads an inline personal greeting and rejects a different company",()=>{
+  expect(rows("Hi Sam, I saw Mercury's FY2025 revenue came in at $989M, up 18% on the year. Congrats on the quarter.").map(r=>r.status)).toEqual(["different","different"]);
   expect(rows("Hello Netflix, your "+claim)[0].description).toBe('No cell. I don\'t read "Netflix".');
 });
 
@@ -78,7 +87,7 @@ const bounds = [
 ];
 it.each(bounds.flatMap(bound=>markers.flatMap(marker=>[marker+" "+bound,bound+" "+marker])))(
   "cannot turn a bound into a comparison: %s", words=>{
-    const reason = words.includes("up to") ? oneMove : undefined;
+    const reason = words.includes("up to") ? limit : undefined;
     noCell("FY2025 revenue was "+words+" $912.0M.",1,reason);
     noCell("FY2025 revenue: "+words+" $912.0M.",1,reason);
   },
@@ -111,9 +120,13 @@ it.each(joins)("uses both stated years with %s", join=>{
     {status:"same",fiscalYear:2025},{status:"no_cell"},
   ]);
 });
+it.each(joins)("accepts a short comparison year after %s",join=>{
+  expect(rows(`FY2025 revenue was $912.0M, ${join} $835.3M in FY24.`)).toMatchObject([
+    {status:"same",fiscalYear:2025},{status:"same",fiscalYear:2024},
+  ]);
+});
 it.each(joins.flatMap(join=>[
   `FY2025 revenue was $912.0M, ${join} $835.3M in FY2025.`,
-  `FY2025 revenue was $912.0M, ${join} $835.3M in FY24.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in CY2024.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M last year.`,
   `FY2025 revenue was $912.0M, ${join} at most $835.3M in FY2024.`,

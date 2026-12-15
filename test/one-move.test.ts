@@ -5,12 +5,12 @@ import type { Company, Dataset } from "../src/model.ts";
 
 const data: Dataset = JSON.parse(readFileSync(new URL("../data/sec-subset.json",import.meta.url),"utf8"));
 
-function blocked(c: Company, text: string, word: string, count: number) {
+function blocked(c: Company, text: string, word: string, count: number, reason?: string) {
   const {figures,summary} = checkDraft(text,c);
   expect(summary).toEqual({figures:count,same:0,different:0,no_cell:count});
   for (const f of figures) {
     expect(f.status).toBe("no_cell");
-    expect(f.description).toBe(`No cell. I check "${word}" only in a sentence with one move.`);
+    expect(f.description).toBe(reason ?? `No cell. I check "${word}" only in a sentence with one move.`);
     expect(f.cell).toBeUndefined();
     expect(f.fiscalYear).toBeUndefined();
     expect(text.slice(f.start,f.end)).toBe(f.raw);
@@ -25,8 +25,8 @@ it.each([
   ["MRCY","FY2025 revenue fell to $912.0M, and FY2026 gross margin rose to 28.6%.","fell",2],
   ["MRCY","In FY2025, revenue fell to $912.0M while net loss was $37.9M.","fell",2],
   ["MRCY","FY2025 revenue fell to $912.0M while FY2025 net loss was $37.9M.","fell",2],
-  ["MRCY","FY2025 revenue was $912.0M, down from $983.6M in FY2026.","down",2],
-  ["MRCY","FY2025 revenue was $912.0M, up from $983.6M in FY2026.","up",2],
+  ["MRCY","FY2025 revenue was $912.0M, down from $983.6M in FY2026.","down",2,"No cell. FY2026 comes after FY2025, so it can't be the starting year."],
+  ["MRCY","FY2025 revenue was $912.0M, up from $983.6M in FY2026.","up",2,"No cell. FY2026 comes after FY2025, so it can't be the starting year."],
   ["RMD","FY2025 revenue rose to $5.15B and FY2026 revenue was $5.65B.","rose",2],
   ["RMD","FY2025 net income fell to $1.40B, and FY2026 capex was $156.3M.","fell",2],
   ["ANET","FY2024 revenue rose to $7.00B, and FY2024 inventory rose to $1.83B.","rose",2],
@@ -35,9 +35,9 @@ it.each([
   ["MRCY","FY2024 revenue rose to $835.3M and FY2026 revenue was $983.6M.","rose",2],
   ["ENPH","FY2024 revenue rose to $1.33B, and FY2025 operating income was $157.5M.","rose",2],
   ["ANET","FY2025 inventory fell to $2.25B whereas FY2025 revenue was $9.01B.","fell",2],
-] as const)("%s rejects the entire reviewed sentence — %s",(ticker,text,word,count)=>{
+] as const)("%s rejects the entire reviewed sentence — %s",(ticker,text,word,count,reason?: string)=>{
   const c = JSON.parse(readFileSync(new URL(`../public/snapshot/${ticker}.json`,import.meta.url),"utf8")).company;
-  blocked(c,text,word,count);
+  blocked(c,text,word,count,reason);
 });
 
 // Literal levels, absolute rates and directions from the SEC subset.
@@ -97,21 +97,21 @@ for (const [ticker,n,prior,metric,x,y,rate,[verb,opposite,trend,reverse]] of ser
   });
 
   it.each([
-    [`${d1} in FY${prior}`,verb,1],
+    [`${d1} in FY${prior}`,verb,1,`No cell. I don't read "in FY${prior}".`],
     [`${d1}, with gross margin of 27.9%`,verb,2],
     [`${d1} and FY${prior} ${metric} was ${y}`,verb,2],
     [`${d1} while FY${prior} ${metric} was ${y}`,verb,2],
     [`${d2} and ${x} in FY${n}`,trend,3],
     [`${d2}, ${trend} ${rate}`,trend,3],
     [`${d2}, whereas gross margin rose to 27.9%`,trend,3],
-    [`FY${prior} ${metric} was ${y}, ${reverse} from ${latest}`,reverse,2],
+    [`FY${prior} ${metric} was ${y}, ${reverse} from ${latest}`,reverse,2,`No cell. FY${n} comes after FY${prior}, so it can't be the starting year.`],
     [`${g1} from ${base}`,verb,3],
     [`${g1} in FY${prior}`,verb,2],
     [`${g2} and gross margin was 27.9%`,trend,3],
     [`Gross margin was 27.9%, and ${d1}`,verb,2],
-    [`${subject} ${verb} ${rate} versus FY${n+1}`,verb,1],
-    [`${subject} ${verb} ${rate} over FY${prior-1}`,verb,1],
-  ] as const)(ticker+" rejects an extra claim or date — %s",(text,word,count)=>blocked(c,text+".",word,count));
+    [`${subject} ${verb} ${rate} versus FY${n+1}`,verb,1,`No cell. FY${n+1} comes after FY${n}, so it can't be the starting year.`],
+    [`${subject} ${verb} ${rate} over FY${prior-1}`,verb,1,`No cell. FY${n} growth uses FY${prior}. You gave FY${prior-1}.`],
+  ] as const)(ticker+" rejects an extra claim or date — %s",(text,word,count,reason?: string)=>blocked(c,text+".",word,count,reason));
 }
 
 const mercury = data.companies.find(c=>c.ticker==="MRCY")!;
@@ -140,16 +140,16 @@ it.each([
   ["FY2025 revenue was $912.0M, up from $835.3M in FY2024 and rising.","up",2],
   ["FY2025 revenue was $912.0M and up 9.2%.","up",2],
   ["FY2025 revenue was $912.0M, up 9.2% from FY2024, compared with FY2023.","up",2],
-  ["FY2025 revenue increased to $912.0M and another claim followed.","increased",1],
-  ["FY2025 revenue rose to 9.2%.","rose",1],
-  ["FY2025 revenue climbed to $912.0M in FY2026.","climbed",1],
+  ["FY2025 revenue increased to $912.0M and another claim followed.","increased",1,"No cell. I don't read \"and another claim followed\"."],
+  ["FY2025 revenue rose to 9.2%.","rose",1,"No cell. No matching unit for \"9.2%\"."],
+  ["FY2025 revenue climbed to $912.0M in FY2026.","climbed",1,"No cell. I don't read \"in FY2026\"."],
   ["FY2025 revenue dropped to $912.0M, versus $835.3M in FY2024.","dropped",2],
-  ["FY2025 revenue decreased from $912.0M in FY2025 to $835.3M.","decreased",2],
-  ["Revenue declined from $983.6M in FY2026 to $912.0M in FY2025.","declined",2],
+  ["FY2025 revenue decreased from $912.0M in FY2025 to $835.3M.","decreased",2,"No cell. The starting year must come before FY2025."],
+  ["Revenue declined from $983.6M in FY2026 to $912.0M in FY2025.","declined",2,"No cell. FY2026 comes after FY2025, so it can't be the starting year."],
   ["FY2025 revenue was $912.0M, an increase of 9.2% and net loss was $37.9M.","increase",3],
   ["FY2025 revenue was $912.0M, a decrease of 9.2% while inventory was $332.9M.","decrease",3],
-  ["Hello Netflix, your FY2025 revenue grew 9.2%.","grew",1],
-  ["I saw that FY2025 deferred revenue grew 9.2%.","grew",1],
+  ["Hello Netflix, your FY2025 revenue grew 9.2%.","grew",1,"No cell. I don't read \"Netflix\"."],
+  ["I saw that FY2025 deferred revenue grew 9.2%.","grew",1,"No cell. I don't read \"deferred revenue\"."],
   ["Your FY2025 revenue rose to CAD $912.0M.","rose",1],
-  ["Your FY2025 revenue rose to $912.0M per share.","rose",1],
-] as const)("requires the entire sentence to fit — %s",(text,word,count)=>blocked(mercury,text,word,count));
+  ["Your FY2025 revenue rose to $912.0M per share.","rose",1,"No cell. I don't read \"per share\"."],
+] as const)("requires the entire sentence to fit — %s",(text,word,count,reason?: string)=>blocked(mercury,text,word,count,reason));

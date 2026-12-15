@@ -59,8 +59,8 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     const wrapped = await call("check_draft", { ticker: "MRCY", text: draft });
     expect(wrapped.summary).toEqual({ figures: 1, same: 0, different: 0, no_cell: 1 });
     const scoped = await call("check_draft", { ticker: "MRCY", text: mixed });
-    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "same"]);
-    expect(scoped.numbers[1].description).toContain("Mercury Systems · FY2025 Revenue");
+    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "no_cell"]);
+    expect(scoped.numbers[1].description).toContain("ResMed:");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

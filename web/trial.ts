@@ -27,7 +27,9 @@ const modelName = (id: string) => id.replace(/^claude-sonnet-(\d+)-(\d+)$/, "Son
 
 type Revision = (ticker: string, text: string, activate: boolean) => void;
 type Recording = Trial["companies"][number];
-const rawLink = (ticker: string) => link(`https://github.com/PohTeyToe/celestica-demo/blob/0bee9cd/runs/${ticker}/v1.md`, "Original brief");
+// Keep all evidence on the same immutable revision as the recording folder.
+const recording = $<HTMLAnchorElement>("runs").href.replace("/tree/","/blob/");
+const rawLink = (ticker: string) => link(`${recording}/${ticker}/v1.md`, "Original brief");
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 
 function showInspection(cls: Company, mercury: Company, first: Trial, second: Trial, revise: Revision, luminar: Company, notice: string, sentence: string) {
@@ -213,7 +215,7 @@ function results(d: Trial, saved: Map<string, Company>, followup: boolean) {
     <p>${v2.verified-text} figures matched XBRL cells and ${text} matched the business text. ${v2.citationsResolved} of ${v2.citations} citations resolved to a saved cell or excerpt.</p>
     ${followup ? "<p>The business excerpt tool failed for all three companies. The figures come from saved snapshots.</p>" : ""}
     <p class="fine">These are the recorded number and citation scores. Today’s editor counts only comparisons with a named filing cell.</p>
-    ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/src/server.ts", "December server")}`);
+    ${link(new URL("../src/server.ts",recording+"/").href, "December server")}`);
 }
 
 function luminarContext(sentence: string) {

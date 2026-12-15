@@ -1,6 +1,6 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
-import { addresses, fiscalDate, growthPeriod, prepare, readClaim, type Parse, type Reading } from "./draft-grammar.ts";
+import { addresses, fiscalDate, fiscalYearToken, growthPeriod, prepare, readClaim, recipient, type Parse, type Reading } from "./draft-grammar.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export const MAX_DRAFT = 25_000;
@@ -65,14 +65,20 @@ type Token = {number: ReturnType<typeof parse>; raw: string; start: number; end:
 function tokenize(sentence: string, offset: number) {
   const blank = (s:string) => "#".repeat(s.length);
   const masked = sentence.replace(CITATION, blank)
-    .replace(/^\s*\[\^?\d+\]:/,blank)
+    .replace(/^[ \t]*\[\^?\d+\]:/gm,blank)
     .replace(/\b\d{4}-\d\d-\d\d\b|\b(?:fy\s*)?\d{4}\s*[/–-]\s*\d{2,4}\b/gi,blank)
     .replace(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) +\d\d?\b(?:,? +\d{4}\b)?|\bISO +\d+\b/gi,blank)
-    .replace(/\b(?:fiscal\s+['’]\d{2}|\d+\s+(?:days?|weeks?|months?|quarters?|years?)|10-[kq]|item \d+)\b/gi,blank);
+    .replace(fiscalYearToken,blank)
+    .replace(/\b(?:\d+\s+(?:days?|weeks?|months?|quarters?|years?)|10-[kq]|item \d+)\b/gi,blank);
+  let bareYear: string | undefined;
   const tokens: Token[] = [];
   for (const m of [...masked.matchAll(literal), ...masked.matchAll(spelled)]) {
     let raw = m[0];
-    if (/^(?:19|20)\d\d$/.test(raw) || /^\d+$/.test(raw) && /[a-z]/i.test(masked[m.index+raw.length] ?? "")) continue;
+    if (/^\(?(?:19|20)\d\d\)?$/.test(raw)) {
+      bareYear ??= raw.replace(/[()]/g,"");
+      continue;
+    }
+    if (/^\d+$/.test(raw) && /[a-z]/i.test(masked[m.index+raw.length] ?? "")) continue;
     if (raw.endsWith(")") && !raw.includes("(")) raw = raw.slice(0,-1);
     tokens.push({number:parse(raw), raw, start:offset+m.index, end:offset+m.index+raw.length, refs:[]});
   }
@@ -92,7 +98,7 @@ function tokenize(sentence: string, offset: number) {
     }
     parts.push(rest);
   }
-  return {tokens,parts};
+  return {tokens,parts,bareYear};
 }
 
 function cited(ref: string, inputs: Fact[]) {
@@ -170,14 +176,33 @@ function movementVerb(change: number) {
   return change > 0 ? "rose" : change < 0 ? "fell" : "was unchanged";
 }
 
-function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, change: number, note: string): DraftFigure {
+// Carry enough precision to show which filed value was higher, even
+// when the usual one-decimal percentages look identical.
+function distinguish(current: FilingCell, prior: FilingCell) {
+  if (current.display !== prior.display || current.value === prior.value) return false;
+  const [,decimals,unit] = current.display.match(/(\.\d+)?([KMB%])$/)!;
+  const scale = 10 ** (scales[unit.toLowerCase()] ?? 0);
+  const show = (n: number, digits: number) => (n < 0 ? "-" : "")+(current.unit === "USD" ? "$" : "")+
+    (Math.abs(n)/scale).toFixed(digits)+unit;
+  for (let digits = decimals?.length ?? 1; digits <= 15; digits++) {
+    current.display = show(current.value,digits);
+    prior.display = show(prior.value,digits);
+    if (current.display !== prior.display) break;
+  }
+  return true;
+}
+
+function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, change: number, year: number | undefined, approximate: boolean, detailed: boolean): DraftFigure {
   const later = row.cell!;
+  const note = notice(year,later.fiscalYear,approximate,row.raw);
   const verb = movementVerb(change);
   const name = metricName(later.label,loss);
   const shown = loss ? earlier.display.replace(/^-/, "") : earlier.display;
-  const movement = name+" "+verb+" from "+shown+" in FY"+earlier.fiscalYear+".";
+  const more = detailed ? " to "+(loss ? later.display.replace(/^-/,"") : later.display)+" in FY"+later.fiscalYear : "";
+  const movement = name+" "+verb+" from "+shown+" in FY"+earlier.fiscalYear+more+".";
+  const precision = approximate || detailed ? " at this precision" : "";
   const description = row.status === "same"
-    ? note+"Wrong direction. "+row.raw+" matches the filing, but "+movement+" · "+cellName(later)
+    ? note+"Wrong direction. "+row.raw+" matches the filing"+precision+", but "+movement+" · "+cellName(later)
     : row.description+". "+movement[0].toUpperCase()+movement.slice(1);
   return {...row,status:"different",description};
 }
@@ -201,6 +226,9 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   if (!cell) return none(reading.end ?? "FY"+year+" "+METRIC_LABELS[metric],"No filing data for");
   const missing = refs.find(ref => !cited(ref,cell.inputs));
   if (missing !== undefined) return none(missing,"No matching source for");
+  if (reading.role === "suffix" && !number.signed && !sign) {
+    return {...base,status:"no_cell",description:'No cell. Give "a change of" a + or − sign.'};
+  }
   const {places} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
   // A verb still asserts a direction at 0%. A signed numeral alone does not.
@@ -230,22 +258,39 @@ function compare(token: Token, context: string, reading: Parse, company: Company
     description:note+result+" · "+cellName(cell)};
 }
 
+function unread({raw,start,end}: Token, context: string, description: string): DraftFigure {
+  return {raw,start,end,context,status:"no_cell",description};
+}
+
+function baseReason(base: number, target: number) {
+  if (base > target) return `No cell. FY${base} comes after FY${target}, so it can't be the starting year.`;
+  if (base === target) return `No cell. The starting year must come before FY${target}.`;
+  return `No cell. FY${target} growth uses FY${target-1}. You gave FY${base}.`;
+}
+
+const directions = /\b(?:rose|grew|increased|climbed|fell|declined|decreased|dropped|up|down|increase|decrease)\b/gi;
+
 // Keep the words between amounts intact. Only these four complete shapes
 // can assign a direction. Plain statements still use the local year rules.
 function checkSentence(parts: string[], tokens: Token[], context: string, company: Company, derived: Derived[], hasYear: boolean): DraftFigure[] {
   const row = (r: Parse,i: number, direction?: 1 | -1) => compare(tokens[i],context,r,company,derived,hasYear,direction);
-  const clauses = prepare(parts,company);
-  const body = Array.isArray(clauses) ? [...clauses.map(c=>c.left),clauses.at(-1)!.right] : parts;
-  const words = body.join(" ").match(/\b(?:rose|grew|increased|climbed|fell|declined|decreased|dropped|up|down|increase|decrease)\b/gi);
+  const clauses = prepare(parts);
+  const body = [...clauses.map(c=>c.left),clauses.at(-1)!.right];
+  const words = body.join(" ").match(directions);
   if (!words) {
-    if (!Array.isArray(clauses)) return tokens.map((_,i)=>row(clauses,i));
     return addresses(clauses,company,tokens.map(t=>({raw:t.raw,percent:t.number?.percent}))).map((r,i)=>row(r,i));
   }
 
-  const reject = () => tokens.map((_,i)=>row({
-    unknown:words[0],message:"I check",suffix:"only in a sentence with one move",
-  },i));
-  if (!Array.isArray(clauses) || words.length !== 1 || tokens.length > 2) return reject();
+  // Explain failed templates without using individual phrases to grant cells.
+  const reject = (description?: string) => {
+    if (!description && body.some(s=>/\bup to\b/i.test(s))) description = 'No cell. "up to" gives a limit.';
+    if (!description && body.slice(1).some(s=>/^(?:(?:basis|percentage) )?points?\b/i.test(s))) {
+      description = "No cell. I don't check changes in points.";
+    }
+    const reason = description ?? `No cell. I check "${words[0]}" only in a sentence with one move.`;
+    return tokens.map(t=>unread(t,context,reason));
+  };
+  if (words.length !== 1 || tokens.length > 2) return reject();
   const head = clauses[0].left;
   const tail = clauses.at(-1)!.right;
   const word = words[0].toLowerCase();
@@ -258,7 +303,8 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   if (clauses[1] && !gap) return reject();
   const between = gap?.[1] ?? "";
   const join = gap?.[2].toLowerCase();
-  const claim = (right: string) => readClaim({left:verb ? verb[1] : head,right,bare:!!verb},company);
+  const subject = verb && (word === "up" || word === "down") ? verb[1].replace(/ was$/i,"") : verb?.[1];
+  const claim = (right: string) => readClaim({left:subject ?? head,right,bare:!!verb},company);
   const at = (r: Reading,i: number, direction?: 1 | -1) => row({...r,approximate:!!clauses[i].marker},i,direction);
 
   // D1: "rose to X". D2: "rose from Y to X", "rose to X from Y"
@@ -267,24 +313,39 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   const baseLast = (prep === "to" && join === "from") || (!verb && (join === "up from" || join === "down from"));
   if ((prep === "to" && !join) || baseFirst || baseLast) {
     const level = claim(baseLast ? between : tail);
-    if ("unknown" in level || level.baseYear || level.role) return reject();
+    if ("unknown" in level) return tokens.length === 1 ? [row(level,0)] : reject();
+    if (level.baseYear || level.role) return reject();
     const i = baseFirst ? 1 : 0;
     const current = at(level,i);
     const cell = current.cell;
     let base: DraftFigure | undefined;
     if (baseFirst || baseLast) {
-      const year = fiscalDate(baseFirst ? between : tail);
-      if (!year || !level.year || year >= level.year || level.ratio?.endsWith("_growth")) return reject();
+      const date = baseFirst ? between : tail;
+      const year = fiscalDate(date);
+      if ((date && !year) || level.ratio?.endsWith("_growth")) return reject();
+      if (!year || !level.year) return reject("No cell. Give both amounts a fiscal year.");
+      if (year >= level.year) return reject(baseReason(year,level.year));
       base = at({...level,year,end:undefined},1-i);
-      if (!cell || !base.cell) return reject();
+      if (!base.cell) return reject(base.description);
     }
-    if (!cell) return !level.year && hasYear ? [current] : reject();
+    if (!cell) return reject(current.description);
     const prior = base?.cell ?? resolve(company,{metric:level.metric,ratio:level.ratio,year:cell.fiscalYear-1},derived);
     if (!prior) return [row({unknown:"FY"+(cell.fiscalYear-1),message:"No prior filing for"},i)];
+    const detailed = distinguish(cell,prior);
+    if (detailed) {
+      for (const [n,figure] of [[i,current],[1-i,base]] as const) {
+        if (!figure || figure.status !== "same") continue;
+        const {value,places} = tokens[n].number!;
+        const filed = figure.cell!;
+        const approx = !!clauses[n].marker;
+        figure.description = notice(level.year,filed.fiscalYear,approx,figure.raw)+
+          verdict(filed,value,places,true,approx)+" · "+cellName(filed);
+      }
+    }
     const loss = level.sign === -1;
     const change = (cell.value-prior.value)*(loss ? -1 : 1);
     const result = Math.sign(change) === sign ? current
-      : wrongDirection(current,prior,loss,change,notice(level.year,cell.fiscalYear,!!clauses[i].marker,current.raw));
+      : wrongDirection(current,prior,loss,change,level.year,!!clauses[i].marker,detailed);
     return !base ? [result] : baseFirst ? [base,result] : [result,base];
   }
 
@@ -294,39 +355,82 @@ function checkSentence(parts: string[], tokens: Token[], context: string, compan
   if (!rateFirst && !rateLast) return reject();
   const i = rateLast ? 1 : 0;
   const rateTail = rateFirst && join ? between : tail;
-  const period = rateTail.match(growthPeriod);
+  const period = growthPeriod(rateTail);
   const afterRate = rateTail.slice(0,period?.index);
   const afterLevel = rateLast ? between : join ? tail : "";
   if (afterRate && afterLevel) return reject();
   const level = claim(afterRate || afterLevel);
-  if ("unknown" in level || level.ratio || level.sign || (period?.[1] && level.year !== Number(period[1])+1)) return reject();
+  if ("unknown" in level) return tokens.length === 1 && tokens[0].number ? [row(level,0)] : reject();
+  if (level.ratio || level.sign) return reject();
+  if (period?.base) {
+    if (!level.year) return reject("No cell. Give the fiscal year for the growth rate.");
+    if (period.base !== level.year-1) return reject(baseReason(period.base,level.year));
+  }
   if (!tokens[i].number?.percent || (join && tokens[1-i].number?.percent !== false)) return reject();
   const rate = at({...level,ratio:level.metric+"_growth"},i,sign);
-  if (!rate.cell) return !level.year && hasYear ? tokens.map((_,n)=>row(level,n)) : reject();
+  if (!rate.cell) return reject(rate.description);
   if (!join) return [rate];
   const amount = at(level,1-i);
-  if (!amount.cell) return reject();
+  if (!amount.cell) return reject(amount.description);
   return rateLast ? [amount,rate] : [rate,amount];
 }
 
-// Break at sentences, list items, headings and paragraphs. Keep soft wraps in
-// amounts and units. A later sentence cannot supply a missing fiscal year.
+// A line wrap or heading can carry a qualifier or a direction. Keep it
+// with the claim. A final initial in an initialism is also a single letter.
+const abbreviation = /(?<![\p{L}\p{N}_'’)])(?:\p{L}|adj|est|incl|excl|ex|approx|vs|no|inc|corp|ltd|co|e\.g|i\.e|fy|q)$/iu;
+// A completed citation followed by a blank line and a Markdown section
+// starts a new block in the recorded briefs. Keep the section title.
+const stops = /(?<=\d{10}-\d{2}-\d{6}\])(?:\r?\n){2,}(?=#)|[!?](?=\s|$)|\.(?=\s+[\p{Lu}\p{Sc}\d]|\s*$)|$/gu;
+
+// A run of complete, dated list entries is still a list. Check the
+// entire block for direction words before separating any of its entries.
+const datedLine = "[ \\t]*(?:[-*•] +)?"+fiscalYearToken.source+" +";
+const listBreak = new RegExp("^"+datedLine+"[^$%\\r\\n]*[$%][^\\r\\n]*(?:\\r\\n?|\\n)(?="+datedLine+")","gim");
+function* entries(block: string, offset: number) {
+  let from = 0;
+  if (block.search(directions) < 0) {
+    for (const line of block.matchAll(listBreak)) {
+      if (/(?:[,:]|\bto|\bfrom)\s*$/i.test(line[0])) continue;
+      const end = line.index+line[0].length;
+      yield {text:block.slice(from,end).trimEnd().replace(/\.$/,""),offset:offset+from};
+      from = end;
+    }
+  }
+  yield {text:block.slice(from),offset:offset+from};
+}
+
 export function checkDraft(text: string, company: Company): DraftReport {
   const figures: DraftFigure[] = [];
-  // A date elsewhere disables the default. It never supplies a date here.
-  const hasYear = /\b(?:(?:fy\s*|fiscal\s+(?:year\s+)?)(?:19|20)\d\d|year ended\s+(?:[a-z]+\s+\d{1,2},?\s+)?\d{4})\b/i.test(text);
-  let derived: Derived[] | undefined;
-  const breaks = /(?<=:|\bfy\d{4})[ \t]*[\r\n]+|(?<!\bapprox|\bvs|\binc|\bcorp|\bltd|\bs\.a|\bco)[.!?](?=\s|$)|(?:\r?\n){2,}|[\r\n\u2028\u2029]+(?=\s*(?:[-*•]\s|#+ |\[\^?\d+\]:|fy\s*\d{4}\s+\w|[^\n\r]{1,80}:[ \t]*[\r\n]))|$/gi;
+  const sentences = [];
+  let hasYear = text.search(fiscalYearToken) >= 0 || /\byear ended\s+(?:[a-z]+\s+\d{1,2},?\s+)?\d{4}\b/i.test(text);
+  let unknownRecipient: string | undefined;
   let start = 0;
-  for (const boundary of text.matchAll(breaks)) {
-    const block = text.slice(start,boundary.index);
-    const heading = block.match(/^\s*#+ [^\n\r]+[\r\n]+/)?.[0] ?? "";
-    const sentence = block.slice(heading.length);
-    const {tokens,parts} = tokenize(sentence,start + heading.length);
+  for (const boundary of text.matchAll(stops)) {
+    const sentence = text.slice(start,boundary.index);
+    if (boundary[0] === "." && abbreviation.test(sentence)) continue;
+    if (boundary[0].length === 1 && /(?:^|[\r\n])[ \t]*(?:#+|[-*] )[^\r\n]*$/.test(sentence) &&
+        /^[ \t]*[\r\n]/.test(text.slice(boundary.index+1))) continue;
+    for (const entry of entries(sentence,start)) {
+      const {tokens,parts,bareYear} = tokenize(entry.text,entry.offset);
+      const hello = recipient(entry.text,company);
+      unknownRecipient ??= hello?.unknown;
+      hasYear ||= !!bareYear;
+      if (!tokens.length) continue;
+      if (hello?.length) parts[0] = parts[0].slice(hello.length);
+      sentences.push({tokens,parts,bareYear,context:entry.text.trim(),unknown:hello?.unknown});
+    }
     start = boundary.index + boundary[0].length;
-    if (!tokens.length) continue;
+  }
+  let derived: Derived[] | undefined;
+  for (const {tokens,parts,context,bareYear,unknown} of sentences) {
+    const name = unknown ?? (/\b(?:you|your|our)\b/i.test(context) ? unknownRecipient : undefined);
+    if (name || bareYear) {
+      const reason = name ? `No cell. I don't read "${name}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`;
+      figures.push(...tokens.map(t=>unread(t,context,reason)));
+      continue;
+    }
     if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
-    figures.push(...checkSentence(parts,tokens,sentence.trim(),company,derived ?? [],hasYear));
+    figures.push(...checkSentence(parts,tokens,context,company,derived ?? [],hasYear));
   }
   const summary = {figures:figures.length,same:0,different:0,no_cell:0};
   for (const f of figures) summary[f.status]++;

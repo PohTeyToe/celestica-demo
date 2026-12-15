@@ -12,13 +12,13 @@ const same = "same", wrong = "different", none = "no_cell";
 // Review 8. Arista, Luminar and the ResMed inventory cells are in the
 // saved annual statements, outside the four-company SEC subset.
 it.each([
-  ["MRCY","FY2025 revenue was $912.0M, down from $835.3M.",[none,none],'I check "down" only in a sentence with one move.'],
-  ["MRCY","FY2025 revenue decreased from $835.3M to $912.0M.",[none,none],'I check "decreased" only in a sentence with one move.'],
-  ["MRCY","FY2024 revenue grew from $973.9M to $835.3M.",[none,none],'I check "grew" only in a sentence with one move.'],
+  ["MRCY","FY2025 revenue was $912.0M, down from $835.3M.",[none,none],'Give both amounts a fiscal year.'],
+  ["MRCY","FY2025 revenue decreased from $835.3M to $912.0M.",[none,none],'Give both amounts a fiscal year.'],
+  ["MRCY","FY2024 revenue grew from $973.9M to $835.3M.",[none,none],'Give both amounts a fiscal year.'],
   ["MRCY","FY2025 revenue was $912.0M, up from $973.9M in FY2023.",[wrong,same],"revenue fell from $973.9M in FY2023."],
   ["MRCY","FY2026 revenue was $983.6M, down from $835.3M in FY2024.",[wrong,same],"revenue rose from $835.3M in FY2024."],
   ["ANET","FY2025 revenue was $9.01B, down from $5.86B in FY2023.",[wrong,same],"revenue rose from $5.86B in FY2023."],
-  ["ANET","FY2023 revenue was $5.86B, up from $7.00B in FY2024.",[none,none],'I check "up" only in a sentence with one move.'],
+  ["ANET","FY2023 revenue was $5.86B, up from $7.00B in FY2024.",[none,none],"FY2024 comes after FY2023, so it can't be the starting year."],
   ["ENPH","FY2025 revenue was $1.47B, up from $2.29B in FY2023.",[wrong,same],"revenue fell from $2.29B in FY2023."],
   ["LAZR","FY2025 net loss was $366.3M, up from $571.3M in FY2023.",[wrong,same],"net loss fell from $571.3M in FY2023."],
   ["RMD","FY2026 inventory was $945.8M, down from $822.3M in FY2024.",[wrong,same],"inventory rose from $822.3M in FY2024."],
@@ -56,26 +56,27 @@ for (const [ticker,year,x,prior,y,first,z,upAcrossGap,downAcrossGap] of series) 
     [`Revenue fell from ${oldest} to ${latest}.`,[same,downAcrossGap]],
     [`Revenue rose to ${latest} from ${oldest}.`,[upAcrossGap,same]],
     [`Revenue declined to ${latest} from ${oldest}.`,[downAcrossGap,same]],
-    [`Revenue was ${oldest}, up from ${latest}.`,[none,none]],
-    [`Revenue was ${oldest}, down from ${latest}.`,[none,none]],
-    [`Revenue was ${x}, up from ${previous}.`,[none,none]],
-    [`${lead}, down from ${y}.`,[none,none]],
-    [`Revenue was ${x}, down from ${z}.`,[none,none]],
-    [`Revenue increased from ${y} to ${latest}.`,[none,none]],
-    [`Revenue fell from ${oldest} to ${x}.`,[none,none]],
-    [`Revenue rose from ${z} to ${x}.`,[none,none]],
-    [`Revenue fell to ${latest} from ${z}.`,[none,none]],
+    [`Revenue was ${oldest}, up from ${latest}.`,[none,none],`No cell. FY${year} comes after FY${first}, so it can't be the starting year.`],
+    [`Revenue was ${oldest}, down from ${latest}.`,[none,none],`No cell. FY${year} comes after FY${first}, so it can't be the starting year.`],
+    [`Revenue was ${x}, up from ${previous}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`${lead}, down from ${y}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`Revenue was ${x}, down from ${z}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`Revenue increased from ${y} to ${latest}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`Revenue fell from ${oldest} to ${x}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`Revenue rose from ${z} to ${x}.`,[none,none],"No cell. Give both amounts a fiscal year."],
+    [`Revenue fell to ${latest} from ${z}.`,[none,none],"No cell. Give both amounts a fiscal year."],
     [`${lead}, down from ${previous}, compared with ${oldest}.`,[none,none,none]],
     [`${lead}, up from ${y}, compared with ${oldest}.`,[none,none,none]],
     [`${lead}, compared with ${previous}, up from ${z}.`,[none,none,none]],
     [`Revenue was ${oldest}, and FY${prior} revenue was ${y}, and FY${year} revenue fell to ${x}.`,[none,none,none]],
     [`Revenue was ${previous}, down from ${latest}, versus ${oldest}.`,[none,none,none]],
-  ] as const)(ticker+" checks the written endpoints — %s",(draft,statuses)=>{
+  ] as const)(ticker+" checks the written endpoints — %s",(draft,statuses,reason?: string)=>{
     const {figures} = checkDraft(draft,company);
     expect(figures.map(f=>f.status)).toEqual(statuses);
     for (const f of figures) {
       if (f.status === none) {
-        expect(f.description).toContain("only in a sentence with one move.");
+        if (reason) expect(f.description).toBe(reason);
+        else expect(f.description).toContain("only in a sentence with one move.");
         expect(f.cell).toBeUndefined();
       }
       if (f.status === wrong) expect(f.description).toContain("Wrong direction.");

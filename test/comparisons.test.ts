@@ -32,9 +32,10 @@ it("rejects the whole comparison when it adds a rate",()=>{
   ]);
 });
 
+const missingYear = {status:"no_cell",description:"No cell. Give both amounts a fiscal year."};
 it("explains why neither side has a cell",()=>{
   const result = rows("Revenue was $983.6M, up from $912.0M.");
-  expect(result).toMatchObject([blocked("up"),blocked("up")]);
+  expect(result).toMatchObject([missingYear,missingYear]);
 });
 
 // Amounts, years and expected outcomes are literal examples from the annual reports.
@@ -75,8 +76,7 @@ it.each(undated.flatMap(([ticker,year,metric,current,base])=>[...joins,"from","u
 }))))("never dates the base by subtraction for $ticker — $draft",({ticker,year,join,base,draft})=>{
   const result = rows(draft,ticker);
   if (join === "up from" || join === "down from") {
-    const reason = blocked(join.split(" ")[0]);
-    expect(result).toMatchObject([reason,reason]);
+    expect(result).toMatchObject([missingYear,missingYear]);
   } else {
     expect(result).toMatchObject([
       {status:"no_cell",description:expect.stringContaining("No fiscal year")},
@@ -175,7 +175,7 @@ it.each([
     }
   }
   const [growth] = rows("Revenue grew "+right+" from FY2023.",ticker);
-  expect(growth).toMatchObject(blocked("grew"));
+  expect(growth).toMatchObject({status:"no_cell",description:"No cell. Give the fiscal year for the growth rate."});
 });
 
 it.each([
@@ -192,9 +192,14 @@ it.each([
     const [growth] = rows(`${claim} ${prep} FY2024.`);
     expect(growth).toMatchObject({status:"same",cell:{label,fiscalYear:2025}});
     expect(growth.cell?.inputs.map(f=>f.fiscalYear)).toEqual([2025,2024]);
-    for (const base of ["FY2020","FY2023","FY2025","FY2026"]) {
+    for (const [base,description] of [
+      ["FY2020","No cell. FY2025 growth uses FY2024. You gave FY2020."],
+      ["FY2023","No cell. FY2025 growth uses FY2024. You gave FY2023."],
+      ["FY2025","No cell. The starting year must come before FY2025."],
+      ["FY2026","No cell. FY2026 comes after FY2025, so it can't be the starting year."],
+    ]) {
       const [bad] = rows(`${claim} ${prep} ${base}.`);
-      expect(bad).toMatchObject(blocked(verb));
+      expect(bad).toMatchObject({status:"no_cell",description});
     }
   }
   expect(rows(claim+", and gross margin was 28.6% in FY2026.").map(f=>f.status)).toEqual(["no_cell","no_cell"]);

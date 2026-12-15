@@ -310,11 +310,11 @@ function start() {
   $("rules").onclick = () => openDetail("How it works", `
     <p>Try “FY2025 revenue was $12.39B.” with Celestica selected.</p>
     <p>Figures come from original annual filings as filed. Amendments and later restatements are excluded.</p>
-    <p>Give a measure such as revenue or gross margin. A simple sentence can share one year. Only a draft with no fiscal years uses the latest filing. For comparisons or multiple years, date each claim. “Last year” and quarters have no cell.</p>
-    <p>Put a personal greeting on its own line. In the same sentence, the greeting must name the selected company.</p>
+    <p>Give a measure such as revenue or gross margin. A simple sentence can share one year. Write FY25 or FY2025. A bare year like 2025 leaves the figure without a cell. Only a draft with no years uses the latest filing. For comparisons or multiple years, date each claim. “Last year” and quarters have no cell.</p>
+    <p>Use the selected company or a recognized name like Dana in a greeting. With an unknown recipient, “your” can’t identify the company.</p>
     <p>Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” and “~” all mean I compare at the precision you wrote. I round or truncate to those digits. Bounds like “almost” and “at least” have no cell.</p>
     <p>Extra words like "deferred" in "deferred revenue" or "per share" can leave a number without a cell.</p>
-    <p>Give each move its own sentence. "Revenue rose to" checks the prior year. For "up from" or "down from", date both amounts and start from the earlier year. For annual growth, give at most one amount and one rate. An extra claim leaves every number in that sentence without a cell.</p>
+    <p>End each move with a period. A line break can keep a heading or qualifier attached. "Revenue rose to" checks the prior year. For "up from" or "down from", date both amounts and start from the earlier year. For annual growth, give at most one amount and one rate. Write “was up” or “was down”, or give “a change of” a + or − sign. An extra claim leaves every number in that sentence without a cell.</p>
     <p>Editing stays in this tab. Only Run check_draft sends your text to the server.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>

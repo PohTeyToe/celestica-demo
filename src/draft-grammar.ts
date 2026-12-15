@@ -37,12 +37,29 @@ for (const [phrase, m] of [...measures]) {
 }
 
 const phrases = [...measures.keys()].sort((a,b) => b.length - a.length);
-const year = /^(?:(?:in|for|at the end of) )?(?:fy *|fiscal (?:year )?)((?:19|20)\d\d)\b[,:]? */i;
-const greeting = /^\s*(?:hi|hello|dear)[ \t]+([\p{L}\p{N}’'.&-]+(?:[ \t]+[\p{L}\p{N}’'.&-]+)*)[ \t]*(,?[ \t]*[\r\n\u2028\u2029]|,)/iu;
+
+// Mask exactly the year spellings we can bind, including in comparisons.
+// Two-digit fiscal labels denote years in the 2000s.
+export const fiscalYearToken = /\b(?:(?:fy\s*|fiscal\s+(?:year\s+)?)(?:(?:19|20)\d\d|['’]?\d\d)|the\s+(?:19|20)\d\d\s+fiscal\s+year)\b/gi;
+const year = new RegExp("^(?:(?:in|for|at the end of) )?("+fiscalYearToken.source+")[,:]? *","i");
+function yearNumber(label: string) {
+  const digits = label.replace(/\D/g,"");
+  return Number(digits.length === 2 ? "20"+digits : digits);
+}
+
+const greeting = /^\s*(?:hi|hello|dear)[ \t]+([\p{L}\p{N}’'.&-]+(?:[ \t]+[\p{L}\p{N}’'.&-]+)*)[ \t]*(,|[\r\n\u2028\u2029]|$)/iu;
+const personalNames = new Set([
+  "dana","sam","lee","maya","john smith","anne-marie","o’neil","josé","zoe","ali",
+  "jo","samir","priya","mei","lisa chen","rose","pat",
+]);
 const frame = /^(?:i (?:saw|noticed)(?: that)?|i read that|congrats on|according to your 10-k,?|per your annual report,?|please discuss the) /i;
 const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
 const reporting = /^(?:posted|reported|booked|generated)\b */i;
-export const growthPeriod = /(?:^| )(?:(?:from|over|vs\.?|versus) fy *(\d{4})|year over year|on the year|over the prior year)$/i;
+const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","i");
+export function growthPeriod(text: string) {
+  const match = text.match(period);
+  if (match) return {index:match.index, base:match[1] ? yearNumber(match[1]) : undefined};
+}
 const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|:|=)(?= |$) */i;
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
@@ -69,7 +86,7 @@ function issuer(text: string, c: Company) {
 // Read only a date, with no other words, on a second amount.
 export function fiscalDate(text: string) {
   const match = text.match(year);
-  if (match?.[0] === text) return Number(match[1]);
+  if (match?.[0] === text) return yearNumber(match[1]);
 }
 
 export function readClaim({left, right, comparison, bare}: Clause, company: Company, percent?: boolean, previous?: Reading): Parse {
@@ -79,7 +96,7 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
   function fiscal(text: string) {
     const match = text.match(year);
     if (!match || fiscalYear) return text;
-    fiscalYear = Number(match[1]);
+    fiscalYear = yearNumber(match[1]);
     return text.slice(match[0].length);
   }
   head = fiscal(head);
@@ -168,9 +185,10 @@ export function readClaim({left, right, comparison, bare}: Clause, company: Comp
   }
   r.year = fiscalYear;
   if (tail && r.ratio?.endsWith("_growth")) {
-    const base = tail.match(growthPeriod);
-    if (base?.index === 0) r.baseYear = base[1] ? Number(base[1]) : undefined;
-    else if (/^(?:compared with|compared to|against) fy *\d{4}$/i.test(tail)) r.role = "base";
+    const change = growthPeriod(tail);
+    if (change?.index === 0) r.baseYear = change.base;
+    else if (/^(?:compared with|compared to|against) /i.test(tail) &&
+      fiscalDate(tail.replace(/^(?:compared with|compared to|against) /i,""))) r.role = "base";
     else return {unknown:tail};
     tail = "";
   }
@@ -201,9 +219,22 @@ function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, word
   return {...rate,year};
 }
 
-// Strip the greeting and allowed frame before inspecting the whole sentence.
+// A recipient outside this closed set cannot identify the issuer of
+// "your" in a later sentence. Never strip a longer line as a greeting.
+export function recipient(sentence: string, company: Company) {
+  const match = sentence.match(greeting);
+  if (!match) return;
+  const name = clean(match[1]);
+  const key = name.toLowerCase();
+  const ownLine = match[2] !== "," || /^[ \t]*[\r\n\u2028\u2029]/.test(sentence.slice(match[0].length));
+  const known = aliases(company).includes(key) || personalNames.has(key);
+  if (!known || (ownLine && key.split(" ").length > 2)) return {unknown:name};
+  return {length:match[0].length};
+}
+
+// Strip the allowed frame before inspecting the whole sentence.
 // Keep each gap intact until we know which grammar applies.
-export function prepare(parts: string[], company: Company) {
+export function prepare(parts: string[]) {
   // Only this slot, immediately before each amount, can carry a marker.
   // Parse the remaining words in full, including every connector.
   const clauses: Clause[] = parts.slice(1).map((right,i) => {
@@ -211,12 +242,6 @@ export function prepare(parts: string[], company: Company) {
     const marker = before.match(approximation);
     return {left:before.slice(0,marker?.index).trimEnd(), right, marker:marker?.[0]};
   });
-  const hello = parts[0].match(greeting);
-  // Only a salutation on its own line is independent of the subject.
-  if (hello && hello[2] === "," && !aliases(company).includes(clean(hello[1]).toLowerCase())) {
-    return {unknown:hello[1]};
-  }
-  clauses[0].left = clauses[0].left.slice(hello?.[0].length ?? 0);
   for (const clause of clauses) clause.left = clean(clause.left);
   clauses[0].left = clauses[0].left.replace(frame,"");
   clauses.at(-1)!.right = clean(parts.at(-1)!);

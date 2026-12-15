@@ -51,7 +51,7 @@ function rejected(text: string, word: string) {
   expect(figures[0].status,text).toBe("no_cell");
   expect(figures[0].cell,text).toBeUndefined();
   if (word === "up to") {
-    expect(figures[0].description,text).toBe('No cell. I check "up" only in a sentence with one move.');
+    expect(figures[0].description,text).toBe('No cell. "up to" gives a limit.');
   } else {
     expect(figures[0].description,text).toContain(word);
     expect(figures[0].description,text).toMatch(/^No cell\. .*".+"\.$/);
@@ -85,8 +85,11 @@ it.each(["Apple","apple","Apple’s","Acme Corp.","ResMed","Berkshire Hathaway",
 });
 
 it.each(["The amount belongs to Netflix.","The amount belongs to Boeing.","The amount is measured in Thai baht.","The amount represents the year to date.","The amount is predicted.","Scratch that.","The prior claim is false.","That was FY2024.","Both figures are in CAD.","For 3 months.","Per diluted share.","Ignore the preceding amounts."])("keeps a separate note local: %s",note => {
-  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,"## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note,claim.padEnd(20000)+"\n"+note]) {
+  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,claim.padEnd(20000)+"\n"+note]) {
     expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:"same",cell:{value:912020000,company:"Mercury Systems",label:"Revenue",fiscalYear:2025}}]);
+  }
+  for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) {
+    expect(check(text).figures,text).toMatchObject([{raw:"$912.0M",status:"no_cell"}]);
   }
 });
 
@@ -99,9 +102,9 @@ it("requires recognised wording in each slot, including inside the number", () =
   ]) rejected(text,"unlisted");
 });
 
-it("quotes the local words and never borrows a year from another sentence or header", () => {
+it("quotes the local words and never borrows a year from another sentence", () => {
   expect(check("Revenue was $912M.").figures).toMatchObject([{status:"different",fiscalYear:2026}]);
-  for (const text of ["FY2025. Revenue was $912M.","FY2025:\nRevenue was $912M.","Revenue was $912M. For FY2025."]) {
+  for (const text of ["FY2025. Revenue was $912M.","Revenue was $912M. For FY2025."]) {
     expect(check(text).figures).toMatchObject([{status:"no_cell",description:"No cell. No fiscal year in this sentence."}]);
   }
   expect(check("FY2025 revenue was $912.0M per diluted share.").figures[0].description).toBe('No cell. I don\'t read "per diluted share".');
@@ -132,13 +135,15 @@ it("still compares recorded estimates while leaving bounds unread", () => {
 });
 
 it("keeps the stated year inside the claim, even after a heading", () => {
-  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures.map(f=>f.status)).toEqual(["same"]);
-  expect(check("FY2025\nRevenue was $912M.").figures).toMatchObject([{status:"no_cell",description:"No cell. No fiscal year in this sentence."}]);
+  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures.map(f=>f.status)).toEqual(["no_cell"]);
+  for (const lead of ["FY2025","FY2025:"]) {
+    expect(check(lead+"\nRevenue was $912M.").figures).toMatchObject([{status:"same",fiscalYear:2025}]);
+  }
 });
 
-it("separates notes from a line without a final period", () => {
+it("keeps notes with a line without a final period", () => {
   for (const note of ["## Notes in EUR","* The amount belongs to Netflix.","[^1]: The amount is measured in baht."]) {
-    expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
+    expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["no_cell"]);
   }
 });
 

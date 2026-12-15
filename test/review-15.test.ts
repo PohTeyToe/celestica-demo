@@ -108,3 +108,11 @@ it.each(["Final draft","Head office","New project","Team operations","London off
     expect(rows(text.replace(label,label+" revenue"))).toMatchObject([{status:"no_cell"}]);
   }
 });
+it.each(["From the 10-Q.","From the 8-K.","From the quarterly report.","From our budget.",
+  "Converted to CAD.","Adjusted basis.","Restated totals."])("reads a short source or basis fragment: %s",fragment=>{
+  for (const gap of [" ","\n\n"]) expect(rows(claim+gap+fragment)).toMatchObject([{status:"no_cell"}]);
+});
+it("shows an annual source and blocks a quarterly source",()=>{
+  expect(rows(claim+" From the 10-K.")[0].description).toContain('note "From the 10-K"');
+  expect(rows("For Dev, from the 10-Q:\n- "+claim)).toMatchObject([{status:"no_cell"}]);
+});

@@ -36,6 +36,9 @@ it.each(review)("review 12 %s, %s %s %s %s",(id,ticker,_kind,_ordinary,_case,tex
     // even to the last bullet. These three have "I can send ..." there.
     if (i === 1 && ["A137","A183","A229"].includes(id)) {
       expect(f.status,text).toBe("no_cell");
+    } else if (id === "A376") {
+      // The label "Peer comparison" does not identify an annual filing.
+      expect(f.status,text).toBe("no_cell");
     } else if ([live,previous].includes("Same") || /\(FY\d+\)/.test(text)) {
       expect(f.status,text).toBe("same");
     }
@@ -89,3 +92,25 @@ for (const set of ["field-emails","field-lists"]) {
     }
   });
 }
+
+it.each([
+  ["Hi Morgan and the Netflix team,\nYour FY25 revenue was $12.39B.", "N"],
+  ["Dear the Jabil team,\nYour FY25 gross margin was 12.1%.", "N"],
+  ["Hello Ms. Soto, Mr. Tang and Jo,\nYour FY25 revenue was $12.39B.", "S"],
+  ["To: Mei\n\nMei\nYour FY25 revenue was $12.39B.", "S"],
+  ["Aki & María\nYour FY25 revenue was $12.39B.", "S"],
+  ["أحمد\nYour FY25 revenue was $12.39B.\nBest,\nSam", "S"],
+  ["Hi Vera,\nRevenue was $12.39B.\nCheers,\nVera\nFY24 account team\n416-555-0100", "S"],
+  ["$12.39B in FY25 revenue\n$832.5M in FY25 net income","SS"],
+  ["FY25 revenue: $12.39B.\nAdjusted totals\nFY25 inventory: $2.19B\nFY25 net income: $832.5M", "SNN"],
+  ["FY25 revenue: $12.39B\nExcluding the new division\nFY25 net income: $832.5M", "NS"],
+  ["FY25 revenue: $12.39B\nExcluding that division\n- FY25 net income: $832.5M", "NN"],
+  ["FY25 revenue: $12.39B\nOn a pro forma basis\n\nFY25 net income: $832.5M", "NS"],
+  ["FY25 numbers\n- Revenue: $12.39B\n- Inventory: $2.19B\n\nFY24 numbers\n- Net income: $428.0M","SSS"],
+  ["Adjusted figures\n- FY25 gross margin: 12.1%\n- FY25 inventory: $2.19B", "NN"],
+  ["The annual figures we checked:\n- FY25 gross margin: 12.1%\n- FY25 inventory: $2.19B", "SS"],
+  ["US results\n- FY25 revenue: $12.39B","N"],
+  ["Quick notes on the call\n- FY25 sales: $12.39B\n- FY25 operating income: $1.04B","SS"],
+])("keeps names, wraps and scope unambiguous in %s",(draft,codes)=>{
+  expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));
+});

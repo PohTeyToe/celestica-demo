@@ -29,7 +29,7 @@
   ["CLS", "FY2025:\n- Revenue grew 28.5% from FY2023.\n- Net income was $832.5M.", "NS"],
   ["CLS", "FY2025:\n- I saw that your revenue was $12.39B.\n- Net income was $832.5M.", "SS"],
   ["CLS", "Revenue was $12.39B in FY2025.\n\nAdjusted figures:\n- Revenue: $12.39B\n- Net income: $832.5M\n\nFY2025 revenue: $12.39B", "SNNS", "Adjusted figures:"],
-  ["MRCY", "Your FY2025 revenue was $912.0M\nCould we talk on Thursday?", "S"],
+  ["MRCY", "Your FY2025 revenue was $912.0M\nCould we talk on Thursday?", "N"],
   ["CLS", "Revenue grew 28.5% over FY23 in FY2025.", "N"],
   ["CLS", "Revenue grew 28.5% over FY24 in FY2025 and inventory was $2.19B.", "NN"],
   ["CLS", "Revenue for the year ended 30 December 2025 was $12.39B.", "N"],

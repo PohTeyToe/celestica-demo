@@ -1,0 +1,80 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { checkDraft } from "../src/draft-check.ts";
+import type { Company } from "../src/model.ts";
+
+const read = (name:string)=>JSON.parse(readFileSync(new URL("../"+name+".json",import.meta.url),"utf8"));
+const companies = new Map<string,Company>();
+function check(text:string,ticker="CLS") {
+  if (!companies.has(ticker)) companies.set(ticker,read("public/snapshot/"+ticker).company);
+  const {figures} = checkDraft(text,companies.get(ticker)!);
+  for (const row of figures) expect(text.slice(row.start,row.end)).toBe(row.raw);
+  return figures;
+}
+
+type Draft = [string,string,string,string,[string,string,string,string,string][]];
+const cases:Draft[] = read("test/fixtures/review-16").drafts;
+it.each(cases)("review 16 %s %s %s",(_,ticker,kind,text,labels)=>{
+  const rows = check(text,ticker);
+  expect(rows,text).toHaveLength(labels.length);
+  for (const [i,[amount,truth,prior]] of labels.entries()) {
+    if (amount) expect(rows[i].raw).toBe(amount);
+    const verdict = truth==="S" ? "same" : truth==="D" ? "different" : "no_cell";
+    // Ordinary claims can still be outside the grammar. Never reverse the
+    // label, lose a pre-round-19 comparison or silently drop an amount.
+    if (kind.startsWith("trap:") || prior!=="NoCell" || rows[i].status!=="no_cell") {
+      expect(rows[i].status,text).toBe(verdict);
+    }
+  }
+});
+
+const traps:[string,string,string,string,string][] = read("test/fixtures/traps-21").drafts;
+it.each(traps)("new %s trap %s",(family,word,ticker,text)=>{
+  const rows = check(text,ticker);
+  expect(rows,text).toMatchObject([{status:"no_cell"}]);
+  expect(rows[0].description,family).toContain(word);
+});
+
+const claim = "FY2025 revenue was $12.39B";
+it.each(["I wish","I heard that","I'm told that","I bet","I hope","I imagine","Feels like","Sounds like",
+  "Looks like","I surmise","We suspect","They forecast","We're targeting","They missed","They hoped for",
+  "Although","Unless","Not true:","Hypothetically,","Wrong:","Assuming no loss,","In Ontario,","Provided,",
+  "Ignoring the divestiture,","Contrary to the 10-K,","Santa Clara only,","In the Q4 report,","Per the 10-Q,",
+  "According to a competitor's annual report,","In the revised 10-K,","(Absent the tax credit)"])("rejects %s",intro=>{
+  expect(check(intro+" "+claim+".")).toMatchObject([{status:"no_cell"}]);
+});
+it.each(["I saw","I read that","We noticed","We found that","I checked","I confirmed","I can confirm",
+  "The 10-K shows","FYI","So","Ok","BTW","Heads up,","Also,","For context,","For your QBR,",
+  "Per the 10-K,","In the annual report,","(per the 10-K)","Saw in the annual report that"])("quotes %s",intro=>{
+  const [r]=check(intro+" "+claim+".");
+  expect(r.status).toBe("same");
+  expect(r.description).toContain(intro.replace(/^\(|[,)]$/g,""));
+});
+it.each(["(per the 10-K)","(source: 10-K)",", nice",", which is wild"," and that's huge"," (congrats!)"])("shows %s",tail=>{
+  const [r]=check(claim+tail+".");
+  expect(r.status).toBe("same");
+  expect(r.description).toContain(tail.replace(/^[ (,]+|\)$/g,""));
+});
+it.each(["posted","reported","booked","generated","had","did","made","earned","brought in","came in at",
+  "landed at","clocked in at","hit","reached"])("accepts the past reporting predicate %s",verb=>{
+  expect(check("Celestica "+verb+" $12.39B of revenue in FY2025.")).toMatchObject([{status:"same"}]);
+});
+it.each(["Jabil is the main rival.","We met Google's infra team.","Our distributor is Arrow.",
+  "Ventanor submitted the quote.","We met Hanleigh.","Quincera is growing."])("scopes third person after %s",line=>{
+  for (const sentence of ["Their "+claim+".","They posted $12.39B of revenue in FY2025.","The company's "+claim+"."]) {
+    expect(check(line+" "+sentence)).toMatchObject([{status:"no_cell"}]);
+    expect(check(line+"\n\n"+sentence)).toMatchObject([{status:"same"}]);
+  }
+  expect(check(line+" Celestica's "+claim+".")).toMatchObject([{status:"same"}]);
+});
+it.each(["Thanks for everything this year!","Thanks for everything this quarter!","I'll send everything from our Q1 review tomorrow."])("ignores a personal object in %s",note=>{
+  const [r] = check(claim+". "+note);
+  expect(r.status).toBe("same");
+  expect(r.description).not.toContain(note.slice(0,-1));
+});
+it.each(["Figures below are what we forecast.\n- "+claim,"Numbers below are what we projected.\n- "+claim+"\n- "+claim,
+  claim+", the number you budgeted.","Here is what we forecast: FY2025 revenue of $12.39B.",
+  "We're targeting FY2025 revenue of $12.39B.",claim+". The number you budgeted.",
+  "Everything here is pro forma.\n\n"+claim,claim+", NICE.",claim+", Nice."])("keeps attribution in %s",text=>{
+  expect(check(text).map(f=>f.status)).toEqual(text.match(/\$/g)!.map(()=>"no_cell"));
+});

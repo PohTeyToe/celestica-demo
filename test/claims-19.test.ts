@@ -79,3 +79,30 @@ it("does not choose a sales concept when the same year has two",()=>{
     status:"no_cell",description:expect.stringMatching(/SalesRevenueNet/),
   }]);
 });
+
+it.each([
+  ["We forecast FY25 revenue of $12.39B.","no_cell"],
+  ["I estimated FY25 revenue of $12.39B.","no_cell"],
+  ["I expect their FY25 revenue was $12.39B.","no_cell"],
+  ["If helpful, here are the numbers: FY25 revenue was $12.39B.","same"],
+  ["FY25 revenue was $12.39B, less a discount.","no_cell"],
+  ["FY25 revenue was $12.39B, a maximum.","no_cell"],
+  ["FY25 revenue was $12.39B — nearly double.","no_cell"],
+  ["I saw that FY25 revenue was $12.39B, which is a record.","same"],
+  ["For reference, FY25 revenue was $12.39B — down sharply.","no_cell"],
+  ["FY25 revenue was $12.39B, if funding comes through.","no_cell"],
+  ["Revenue was $12.39B for the year ended December 31, 2025.","same"],
+  ["Per the U.S. filing, revenue was $12.39B in FY2025.","same"],
+  ["FY25 revenue was $12.39B, which I expected.","same"],
+  ["FY25 revenue was $12.39B, which I expected, before tax.","no_cell"],
+  ["A year ago, their FY25 revenue was $12.39B.","no_cell"],
+  ["Flex's numbers: FY25 revenue was $12.39B.","no_cell"],
+  ["FY25 revenue was $12.39B, after adjustments.","no_cell"],
+  ["FY25 revenue was $12.39B, compared with FY24.","no_cell"],
+  ["FY25 revenue was $12.39B, less than forecast.","no_cell"],
+  ["I estimated that their FY25 revenue was $12.39B.","no_cell"],
+  ["The company's FY25 revenue was $12.39B — as filed.","same"],
+  ["Looks like FY25 sales were $12.39B, per EDGAR.","same"],
+])("preserves the whole assertion in %s",(text,status)=>{
+  expect(check("CLS",text)).toMatchObject([{status}]);
+});

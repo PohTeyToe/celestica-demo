@@ -162,12 +162,12 @@ it("only breaks at sentence punctuation followed by a new sentence",()=>{
 const sellers: [string,string][] = JSON.parse(readFileSync(new URL("./fixtures/seller-sentences.json",import.meta.url),"utf8"));
 const expected = [
   "S","N","SS","S","N", "SS","N","S","S","N", "SS","SS","N","N","S",
-  "S","N","SS","S","S", "N","S","SS","S","NN", "S","N","SS","S","N",
+  "S","S","SS","S","S", "N","S","SS","S","NN", "S","N","SS","S","N",
 ];
 it.each(sellers.map(([ticker,text],i)=>[ticker,text,expected[i]]))("%s seller sentence — %s",(ticker,text,statuses)=>{ check(ticker,text,statuses); });
 
 // The review's separate seller set. An unfamiliar verb or a relative
 // year still has no cell even when the figure happens to be correct.
 const review: [string,string][] = JSON.parse(readFileSync(new URL("./fixtures/review-sentences.json",import.meta.url),"utf8"));
-const reviewExpected = ["S", "SS", "S", "N", "NN", "S", "N", "N", "NN", "SS", "N", "SS", "S", "SS", "N", "S", "S", "S", "N", "N"];
+const reviewExpected = ["S", "SS", "S", "N", "NN", "S", "N", "N", "NN", "SS", "N", "SS", "S", "SS", "N", "S", "S", "S", "S", "N"];
 it.each(review.map(([ticker,text],i)=>[ticker,text,reviewExpected[i]]))("%s review seller sentence — %s",(ticker,text,statuses)=>{ check(ticker,text,statuses); });

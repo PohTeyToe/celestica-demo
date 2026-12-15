@@ -12,8 +12,10 @@ function check(ticker:string,text:string) {
   return rows;
 }
 
-const cases: [string,number,string,string,string][] = read("test/fixtures/claims-19");
-it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,codes,text)=>{
+// Preserve the round 19 reading. The optional final field records a
+// stricter surround decision without changing the historical benchmark.
+const cases: [string,number,string,string,string,string?][] = read("test/fixtures/claims-19");
+it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,original,text,codes=original)=>{
   const rows = check(ticker,text);
   expect(rows.map(f=>f.status)).toEqual([...codes].map(c=>c==="N"?"no_cell":c==="S"?"same":"different"));
   for (const [i,row] of rows.entries()) {
@@ -24,8 +26,9 @@ it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,codes,text)=>{
     if (codes[i]==="W") expect(row.description).toMatch(/^Wrong direction/);
   }
 });
-const pairs:[string,string,string,string?][] = read("test/fixtures/pairs-19");
-it.each(pairs.flatMap(([kind,a,b,second])=>[a,b].map((x,i)=>[kind,x,i && second ? second : (kind==="draft")===(i===0)?"no_cell":"same"])))(
+const pairs:[string,string,string,(string|null)?,(string|null)?,string?][] = read("test/fixtures/pairs-19");
+it.each(pairs.flatMap(([kind,a,b,second,first,currentSecond])=>
+  [a,b].map((x,i)=>[kind,x,(i ? currentSecond ?? second : first) ?? ((kind==="draft")===(i===0)?"no_cell":"same")])))(
   "context %s %s",(kind,text,status)=>{
     expect(check("CLS",text)).toMatchObject([{status}]);
   },
@@ -84,7 +87,7 @@ it.each([
   ["We forecast FY25 revenue of $12.39B.","no_cell"],
   ["I estimated FY25 revenue of $12.39B.","no_cell"],
   ["I expect their FY25 revenue was $12.39B.","no_cell"],
-  ["If helpful, here are the numbers: FY25 revenue was $12.39B.","same"],
+  ["If helpful, here are the numbers: FY25 revenue was $12.39B.","same","no_cell"],
   ["FY25 revenue was $12.39B, less a discount.","no_cell"],
   ["FY25 revenue was $12.39B, a maximum.","no_cell"],
   ["FY25 revenue was $12.39B — nearly double.","no_cell"],
@@ -93,7 +96,7 @@ it.each([
   ["FY25 revenue was $12.39B, if funding comes through.","no_cell"],
   ["Revenue was $12.39B for the year ended December 31, 2025.","same"],
   ["Per the U.S. filing, revenue was $12.39B in FY2025.","same"],
-  ["FY25 revenue was $12.39B, which I expected.","same"],
+  ["FY25 revenue was $12.39B, which I expected.","same","no_cell"],
   ["FY25 revenue was $12.39B, which I expected, before tax.","no_cell"],
   ["A year ago, their FY25 revenue was $12.39B.","no_cell"],
   ["Flex's numbers: FY25 revenue was $12.39B.","no_cell"],
@@ -102,8 +105,8 @@ it.each([
   ["FY25 revenue was $12.39B, less than forecast.","no_cell"],
   ["I estimated that their FY25 revenue was $12.39B.","no_cell"],
   ["The company's FY25 revenue was $12.39B — as filed.","same"],
-  ["Looks like FY25 sales were $12.39B, per EDGAR.","same"],
-])("preserves the whole assertion in %s",(text,status)=>{
+  ["Looks like FY25 sales were $12.39B, per EDGAR.","same","no_cell"],
+])("preserves the whole assertion in %s",(text,original,status=original)=>{
   expect(check("CLS",text)).toMatchObject([{status}]);
 });
 

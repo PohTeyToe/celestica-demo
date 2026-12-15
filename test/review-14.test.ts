@@ -72,7 +72,7 @@ it.each([
   [claim+"\n\nAll figures exclude services.\n\n"+claim,"nn"],
   ["Everything below is non-GAAP.\n- "+claim,"n"],
   ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"nn"],
-  [claim+" That's great. It excludes inventory.","s"],
+  [claim+" That's great. It excludes inventory.","n"], // Previously s. The subject refers to the figure.
   [claim+" I'll bring the forecast. Will you join us?","s"],
   ["Revenue was $12.39B.\n\nAdjusted:\n- "+claim,"nn"],
 ])("context is local or directed in %s",(text,expected)=>{

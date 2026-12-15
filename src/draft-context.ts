@@ -5,10 +5,11 @@ import { savedScopes } from "./filing-scopes.ts";
 import codesByCountry from "../data/region-codes.json" with {type:"json"};
 import regions from "../data/regions.json" with {type:"json"};
 import { aliases, fiscalYearToken, measures } from "./draft-grammar.ts";
+import { meeting, neutral } from "./draft-surround.ts";
+import { clause, documentName, escape, named, personName, startsWithVerb, words as wholeWords } from "./draft-words.ts";
 import { known, otherIssuer } from "./draft-mail.ts";
 import type { Company } from "./model.ts";
 
-export const documentName = /\b(?:(?:10-[kq]|8-k|20-f|40-f)|sec|edgar|xbrl)\b/gi;
 // A day is a calendar point. A month by itself is a reporting period.
 const month = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const day = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
@@ -30,7 +31,7 @@ const relative = [
 const basis = [
   "blend(?:ed|s|ing)","(?:strip(?:s|ped|ping)?|leav(?:e|es|ing)|tak(?:e|es|ing)) out","deferred","unearned","one offs?","amended","incl","excl","adj","adjusted","non ?gaap","gaap","pro forma","organic","constant currenc(?:y|ies)","normalized","normalised",
   "underlying","core","like for like","standalone","stand alone","exclud(?:ing|es?|ed)","includ(?:ing|es?|ed)",
-  "net of","gross of","without","ex(?=[–—-])","recurring","continuing operations","discontinued operations",
+  "omit(?:s|ted|ting)?","net of","gross of","without","ex(?=[–—-])","recurring","continuing operations","discontinued operations",
 ];
 const scope = [
   "verticals?","segments?","divisions?","subsidiar(?:y|ies)","regions?","regional","channels?","retail",
@@ -38,7 +39,7 @@ const scope = [
 ];
 const status = [
   "at (?:most|least)","minimum","maximum","doubt(?:s|ed|ful)?","apparent(?:ly)?","never","nearly","almost","as much as",
-  "guidance","estimat(?:e[sd]?|ing)","forecasts?","outlook","budgets?","consensus","street",
+  "guidance","estimat(?:e[sd]?|ing)","forecast(?:s|ed|ing)?","outlook","budget(?:s|ed|ing)?","consensus","street",
   "project(?:ed|ions?)","expect(?:s|ed|ations?)?","internal","preliminary","unaudited","restated","revised",
   "rumou?r(?:s|ed)?","unconfirmed","unverified","unofficial","uncertain","unsubstantiated","speculative",
   "ballpark","give or take","back of (?:the )?envelope","mid ?point","roughly","approx(?:imate(?:ly)?)?","indicative","illustrative","hypothetical","scenarios?",
@@ -78,15 +79,15 @@ const geography = [
     "Ugandan Ukrainian Uruguayan Uzbek Venezuelan Vietnamese Yemeni Zambian Zimbabwean").split(" "),
 ];
 
-function vocabulary(words:string[],flags="iu") {
-  return new RegExp("(?<![\\p{L}\\d])(?:"+words.join("|").replaceAll(" ","[ –—-]") + ")(?![\\p{L}\\d])",flags);
+function vocabulary(list:string[],flags="i") {
+  return wholeWords(list.join("|").replaceAll(" ","[ –—-]"),flags);
 }
 const modifier = vocabulary([
   "sites?","plants?","facilit(?:y|ies)","factor(?:y|ies)","locations?","offices?","campus(?:es)?",
   "program(?:me)?s?","platforms?","end markets?","solutions?","branch(?:es)?","stores?",
   "warehouses?","depots?","operations?","territor(?:y|ies)","portfolios?","brands?","projects?","departments?",
   "drafts?","rough","potential","possible","plausible","likely","unlikely",
-],"giu");
+],"gi");
 const finance = vocabulary([...period,...relative,...basis,...scope,...status,...party,...other,...new Set(geography)]);
 // All compared SEC facts are USD. Full currency names are from SIX/CLDR.
 // Bare denominations are also used without their country adjective.
@@ -96,12 +97,11 @@ const denominations = [
   "florins?","guilders?","manats?","korun(?:as?|y)","zlotys?","reais","reals","lei","leu","kwachas?",
   "rupiahs?","drachmas?","rands?","bol[ií]vars?","escudos?","cedis?","meticals?","c[oó]rdobas?","soles",
 ];
-const escape = (s:string)=>s.replace(/[.*+?^$()|[\]\\]/g,"\\$&");
 const foreign = Object.entries(currencies).filter(([code])=>code !== "USD");
 const money = vocabulary([...new Set(foreign.flatMap(([,names])=>names.map(escape))),...denominations]);
 const codes = new Set(foreign.map(([code])=>code));
 const perUnit = /\bper[ –—-]+(?:(?:basic|diluted|active|occupied|full[ -]time|available|square|metric|licensed|registered|paid) +)?(?:share|employee|worker|technician|capita|customer|client|account|subscriber|user|member|team|person|patient|visit|bed|seat|site|location|store|facility|kiosk|vehicle|unit|item|device|machine|workstation|licen[sc]e|port|rack|wafer|chip|order|transaction|shipment|contract|dollar|ton|tonne|pound|gallon|mile|foot|meter|hour|day|week|month|quarter|year)s?\b(?!['’])/i;
-const nouns = new RegExp("\\b(?:"+[...measures.keys()].sort((a,b)=>b.length-a.length).join("|")+"|margins?|income|profits?|loss(?:es)?|earnings)\\b","gi");
+const nouns = wholeWords([...measures.keys()].sort((a,b)=>b.length-a.length).join("|")+"|margins?|income|profits?|loss(?:es)?|earnings","gi");
 
 // A standalone identifier in a label (e.g. "Region 7") is context.
 // A bare amount attached to a measure remains an editor row.
@@ -109,17 +109,36 @@ export function numberedLabel(text:string) {
   return /\p{L}/u.test(text) && text.search(nouns)<0 && !/\b(?:was|were|is|at|of|to|from) +\d/i.test(text);
 }
 
-// Prose must point at the figures. Prefer explicit destinations over
-// generic quantifiers. Object "it" takes a complement, subject "it" a
-// copula. A fragment has a bare qualifier or modifier, not a new subject.
+// Resolve explicit references first. A pronoun with a predicate can
+// refer back to a claim. A separate nominal fragment following a claim
+// must be a recognizable aside, otherwise it restricts the amount.
+// Check subjects in a main clause and after a complementizer or colon.
+const subject = /(?:^| that |: )(it|that|this|they|these|those|which) +(.+)$/i;
+const closing = /^(?:thank(?:s| you)|congrat(?:s|ulations)|many thanks|much appreciated|cheers|(?:kind |best |warm )?(?:regards|wishes)|best|sincerely)(?=$|[,!]| +(?:again|for|so much|on|to)\b)/i;
+export function followUp(text:string,company:Company) {
+  const phrase=text.trim().replace(/[.?!]+$/,"").replace(/\s+/g," ");
+  if (!phrase || closing.test(phrase)) return;
+  const ref=phrase.match(subject);
+  if (ref && (/^(it|they)$/i.test(ref[1]) || startsWithVerb(ref[2]) || pronoun.test(phrase))) {
+    // A possessive meeting object concerns the reader's appointment.
+    const object=ref[2].slice(ref[2].indexOf(" ")+1);
+    if (/^(?:my|our|your) /i.test(object) && meeting.test("for "+object)) return;
+    if (points(phrase) || qualifies(phrase,company,undefined,false,"note")) return "note";
+    return;
+  }
+  if (clause(phrase) || phrase.search(fiscalYearToken)>=0) return;
+  if (personName(phrase) || neutral(phrase,true,company)) return "note";
+  return "fragment";
+}
+
 const copula = /\b(?:is|are|was|were|(?:it|that)['’]s|(?:these|those)['’]re)\b/i;
 const attribute = /(?:^|\bnote )(?:the )?(?:currency|basis|source|rate|period|units?|scope|data)(?=$|:| +(?:is|are|was|were|\w+(?:ed|s))\b)/i;
 const pronoun = /\b(?:these|those|both|each|this|that|all)(?=$|[,.'’]| +(?:is|are|was|were|\w+ed|\w+(?<!ing)s)\b| +(?:as|from|in|to|on|of|for|before|after|pre|post) +\w)/i;
 export function points(text:string) {
   if (/\babove\b/i.test(text)) return "above";
   if (/\b(?:below|following(?! up)|what follows)\b/i.test(text)) return "below";
-  if (/\b(?:attached|everything|all (?:figures|numbers|amounts)|throughout|in this (?:note|email|message|draft))\b/i.test(text)) return "all";
-  const phrase = text.replace(/^[^\w\p{Sc}]+|[.!?)]+$/gu,"").replace(/^note: */i,"");
+  if (/^(?:note: *)?everything\b/i.test(text) || /\b(?:attached|all (?:figures|numbers|amounts)|throughout|in this (?:note|email|message|draft))\b/i.test(text)) return "all";
+  const phrase = text.replace(/^[^\p{L}\p{M}\p{N}_\p{Sc}]+|[.!?)]+$/gu,"").replace(/^note: */i,"");
   if (/^(?:these|those|both|each) (?!\w+(?:s|ing)\b)/i.test(phrase) || attribute.test(phrase) || pronoun.test(text) || /\b(?:figures?|numbers?|amounts?|totals?|results?)\b/i.test(text) ||
       /\bit(?:['’]s| is| was)\b|\S +it +(?:on|from|in|as|to|at)\b/i.test(text)) return "local";
   // Short nominal and prepositional fragments, including a bare qualifier.
@@ -136,14 +155,13 @@ const weak = /\b(?:if|will|plans?|targets?|models?|goals?|cases?|growth|business
 const measure = /^(?:measure|figures?|numbers?|amounts?|values?|metrics?|results?|financials?|rates?|totals?|data|only|performance|estimates?|economics|output)\b/i;
 const commonSegment = /^(?:enterprise|communications|industrial|land|space|product|service|devices|systems)$/i;
 const courtesy = /^(?:(?:(?:it|this|that)(?:['’]s| is| would be) )?(?:useful|helpful|convenient|of interest)|(?:it|this|that) helps|you (?:need|want|like|prefer|would like))\b/i;
-const meeting = /^(?:for|before|after) +(?:[\p{L}’']+ +){0,3}(?:call|meeting|chat|sync|discussion|review|workshop|presentation|visit|conversation|conference|demo|session|briefing)\b/iu;
 const placeholder = new RegExp("\\b(?:company|issuer|entity|firm|vendor|supplier|account) +(?:[a-z]|"+count+")\\b","i");
 const schedule = new RegExp("\\bdates? +in +(?:"+month+")\\b","gi");
 const numberedLine = new RegExp("\\b"+count+" +lines?\\b","i");
 const byScope = new WeakMap<string[],RegExp>();
 function complement(words:string, company:Company, mode:string) {
   const names = company.businessNames ?? savedScopes[company.filings.at(-1)?.accession ?? ""] ?? [];
-  if (!byScope.has(names) && names.length) byScope.set(names,vocabulary(names.map(escape),"giu"));
+  if (!byScope.has(names) && names.length) byScope.set(names,vocabulary(names.map(escape),"gi"));
   const label = words.replace(/^(?:re|fw|fwd): +|^#+\s*|[ :;,.!?()*/-]+$/gi,"").replace(nouns,"measure").replace(numberedLine,"").trim();
   for (const pattern of [byScope.get(names),modifier,weak]) {
     if (!pattern) continue;
@@ -151,7 +169,7 @@ function complement(words:string, company:Company, mode:string) {
       const word=m[0], left=label.slice(0,m.index).trim(), right=label.slice(m.index+word.length).trim();
       if (measure.test(right)) return word;
       if (pattern===modifier) {
-        if (mode==="claim" || mode==="note" && !right && /\b(?:one|the \w+)$/i.test(left)) return word;
+        if (mode==="note" && !right && /\b(?:one|the \w+)$/i.test(left)) return word;
         continue;
       }
       if (pattern!==weak) {
@@ -169,18 +187,18 @@ function complement(words:string, company:Company, mode:string) {
 // Labels need no pointer. Codes that double as ordinary words require
 // a denomination cue or an isolated label. Only a label listing the
 // item's measure may name other measures alongside it.
-export function qualifies(text:string, company:Company, item?:string, explicit=false, mode:"label"|"note"|"claim"="label"):string | undefined {
-  // A comparison with the writer's expectation is a relative clause.
+export function qualifies(text:string, company:Company, item?:string, explicit=false, mode:"label"|"note"="label"):string | undefined {
+  // A comparison with a personal expectation is not the source of the figure.
   // Preserve any qualifiers outside that clause.
   text = text.replace(/\s+/g," ").replace(/^note: +/i,"")
-    .replace(/\b(which|(?<=\S )(?:what|where|as|than|figures?|numbers?|amounts?|totals?|results?)) (?:I|we|you) (?:\w+ly |had |have )*\w+(?=$|[.,;]| +(?:it|them)\b)/gi,"$1");
+    .replace(/\b((?:than|where|as|(?:matches|match|beats?|exceeds?|close to|consistent with) what) )(?:I|we|you) (?:\w+ly |had |have )*(?:expected|forecast|projected|budgeted|estimated|assumed)(?=$|[.,;]| +(?:it|them)\b)/gi,"$1");
   const direct = text.match(money) ?? text.match(/\b(?:10-Q|8-K)\b|^each$/i) ?? text.match(perUnit) ?? text.match(relativePeriod);
   if (direct) return direct[0];
   const issuer = otherIssuer(text,company);
   if (issuer && (issuer!==issuer.toLowerCase() || text===issuer || issuer.includes(" ") || /[’']s\b/i.test(text)) &&
       (issuer.search(weak)<0 || issuer.includes(" ") || new RegExp(escape(issuer)+"[’']s\\b","i").test(text))) return issuer;
-  const own = aliases(company).sort((a,b)=>b.length-a.length);
-  const words = text.replace(new RegExp("\\b(?:"+own.map(escape).join("|")+")(?=[^\\p{L}\\d]|$)","giu")," ")
+  const own = aliases(company);
+  const words = text.replace(named(own,"gi")," ")
     .replace(/\b(?:usd|(?:u\.?s\.?|united states) dollars?)\b/gi," ")
     .replace(calendarDate,"@").replace(/(?:\bas of +)?@/gi," ")
     .replace(documentName," ").replace(fiscalYearToken," ")
@@ -195,8 +213,8 @@ export function qualifies(text:string, company:Company, item?:string, explicit=f
   // A bare attribution can name an issuer outside the SEC snapshot.
   const source = words.match(/^(?:(?:[A-Z][a-z]+ +)*[A-Z][a-z]+['’]s|(?:Above|Below|Attached) (?:is|are) [A-Z][\w.-]+)(?= *[:,]|$)/);
   if (source) return source[0];
-  const named = complement(words,company,mode) ?? (!explicit && words.match(/\b(?:peers?|benchmarks?)\b/i)?.[0]);
-  if (named) return named;
+  const modifier = complement(words,company,mode) ?? (!explicit && words.match(/\b(?:peers?|benchmarks?)\b/i)?.[0]);
+  if (modifier) return modifier;
   for (const m of words.matchAll(/\b(?:[A-Z]\.){2,}|\b[A-Za-z]{2,}\b/g)) {
     const code=m[0].replaceAll(".",""), before=words.slice(0,m.index), after=words.slice(m.index+m[0].length);
     if (places.has(code) || codes.has(code.toUpperCase())) {

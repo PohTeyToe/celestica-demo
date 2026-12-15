@@ -1,5 +1,6 @@
 // Read a complete local claim. Every step consumes a prefix, and both sides of
 // the number must be exhausted. Nothing here searches for a familiar substring.
+import { words } from "./draft-words.ts";
 import { EXAMPLES } from "./examples.ts";
 import type { Company, Metric } from "./model.ts";
 
@@ -10,7 +11,7 @@ export type Reading = Measure & {
   role?: "base" | "from" | "destination" | "suffix";
   baseYear?: number; targetYear?: number;
 };
-type Clause = { left: string; right: string; marker?: string; comparison?: string; bare?: boolean };
+export type Clause = { left: string; right: string; marker?: string; comparison?: string; bare?: boolean };
 export type Parse = Reading | { unknown: string; message?: string; suffix?: string };
 
 export const measures = new Map<string, Measure>();
@@ -46,26 +47,28 @@ const phrases = [...measures.keys()].sort((a,b) => b.length - a.length);
 
 // Mask exactly the year spellings we can bind, including in comparisons.
 // Two-digit fiscal labels denote years in the 2000s.
-export const fiscalYearToken = /\b(?:(?:fy\s*|fiscal\s+(?:year\s+)?)(?:(?:19|20)\d\d|['’]?\d\d)|the\s+(?:19|20)\d\d\s+fiscal\s+year)\b/gi;
-const trailingYear = new RegExp("^\\(("+fiscalYearToken.source+")\\)$","i");
-const year = new RegExp("^(?:(?:in|for|at the end of) )?("+fiscalYearToken.source+")[,:]? *","i");
+export const fiscalYearToken = words("(?:fy\\s*|fiscal\\s+(?:year\\s+)?)(?:(?:19|20)\\d\\d|['’]?\\d\\d)|the\\s+(?:19|20)\\d\\d\\s+fiscal\\s+year","gi");
+export const trailingYear = new RegExp("^\\(("+fiscalYearToken.source+")\\)$","iu");
+const year = new RegExp("^(?:(?:in|for|at the end of) )?("+fiscalYearToken.source+")[,:]? *","iu");
 function yearNumber(label: string) {
   const digits = label.replace(/\D/g,"");
   return Number(digits.length === 2 ? "20"+digits : digits);
 }
 
 const approximation = /(?<=^|[\s:=])(?:about|approximately|approx\.|roughly|around|~)$/i;
-const reporting = /^(?:posted|reported|booked|generated)\b */i;
-const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","i");
+// Completed reports only. The same predicate can precede a metric or its amount.
+const recorded = "posted|reported|booked|generated|had|did|made|earned|brought in|came in at|landed at|clocked in at|hit|reached";
+const reporting = new RegExp("^(?:"+recorded+")(?= |$) *","i");
+const period = new RegExp("(?:^| )(?:(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+")|year over year|on the year|over the prior year)$","iu");
 // A stated target can also follow the base in "over FY24 in FY25".
-const baseThenTarget = new RegExp("^(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+") (in "+fiscalYearToken.source+")$","i");
+const baseThenTarget = new RegExp("^(?:from|over|vs\\.?|versus) ("+fiscalYearToken.source+") (in "+fiscalYearToken.source+")$","iu");
 export function growthPeriod(text: string, allowTarget = false) {
   const reversed = allowTarget && text.match(baseThenTarget);
   if (reversed) return {index:0,base:yearNumber(reversed[1]),target:reversed[2]};
   const match = text.match(period);
   if (match) return {index:match.index, base:match[1] ? yearNumber(match[1]) : undefined};
 }
-const link = /^(?:was|were|is|of|at|hit|reported|posted|stood at|came in at|came to|ran at|totaled|totalled|reached|amounted to|[-–—]|:|=)(?= |$) */i;
+const link = new RegExp("^(?:"+recorded+"|was|were|is|of|at|stood at|came to|ran at|totaled|totalled|amounted to|[-–—]|:|=)(?= |$) *","i");
 const clean = (s: string) => s.trim().replace(/\s+/g," ");
 const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase) && /^(?:[ ,:]|$)/.test(s.slice(phrase.length));
 
@@ -78,7 +81,7 @@ export function aliases(c: Company) {
 }
 
 function issuer(text: string, c: Company) {
-  const pronoun = text.match(/^(?:(?:you|your|they|their|the company(?:['’]s)?) |(?:this|that|it)(?: is|['’]s)$)/i);
+  const pronoun = text.match(/^(?:you|your|they|their|the company(?:['’]s)?) /i);
   if (pronoun) return text.slice(pronoun[0].length);
   for (const name of aliases(c)) {
     for (const ending of ["'s","’s","’","'",""]) {
@@ -239,48 +242,7 @@ function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, word
   return {...rate,year};
 }
 
-// A surround ends at a clause boundary, never at a familiar metric.
-// Leave a leading fiscal year, a noun modifier and every link intact.
-// The caller applies the same qualifier check as for a context line.
-// Keep every gap between amounts for the comparison and move templates.
-const metricNoun = new RegExp("\\b(?:"+phrases.join("|")+")\\b","i");
-// Other ways of describing a comparison cannot be dropped as an aside.
-// Only the existing move templates may actually bind a direction.
-const comparisonWord = /\b(?:versus|vs|compar(?:e[ds]?|ing|ison)|against|while|whereas|above|below|than|higher|lower|less|fewer|ahead|behind|outpaced?|beat|exceeded|unchanged|flat|year (?:on|over) year)\b/i;
-const movement = /\b(?:ris(?:e|ing)|fall|declin(?:e|ing)|drop|increas(?:e|ing)|decreas(?:e|ing)|climb|gain|dip|jump|double|triple|improve|worsen|shrink|shrank|narrow|widen|grow|growth|rebound|slide|slid|surge)(?:s|d|ed|ing|ped|ping|ment)?\b/i;
-const separator = /[,;:](?: +|$)| +[–—-] +/;
-const clauseStart = /^(?:[\p{L}’']+ (?:like|on)|(?:I|we)(?:['’]m|['’]re)? \p{L}+(?: that| at)?|please \p{L}+ the) +/iu;
 const emphasis = /(^|\s)(\*{1,3}|_{1,3})([^*_\n]+?)\2(?=[:\s]|$)/g;
-
-export function surround(clauses: Clause[], company: Company, directions: RegExp) {
-  const first = clauses[0], last = clauses.at(-1)!;
-  const outside: string[] = [];
-  const protectedText = (s:string) => s.search(fiscalYearToken)>=0 || metricNoun.test(s) ||
-    s.search(directions)>=0 || comparisonWord.test(s) || movement.test(s);
-  const names = aliases(company).filter(n=>n.includes(","));
-  for (;;) {
-    const boundary = first.left.match(separator);
-    if (!boundary?.index || names.some(n=>first.left.toLowerCase().startsWith(n))) break;
-    const prefix = first.left.slice(0,boundary.index);
-    if (protectedText(prefix)) break;
-    outside.push(prefix);
-    first.left = first.left.slice(boundary.index+boundary[0].length);
-  }
-  const lead = first.left.match(clauseStart)?.[0];
-  if (lead && !protectedText(lead)) {
-    outside.push(lead.trim());
-    first.left = first.left.slice(lead.length);
-  }
-  const tail = last.right.match(/(?:^| )[–—-] +|[,;] +(?!\d{4}\b)/);
-  if (tail) {
-    const words = last.right.slice(tail.index!+tail[0].length);
-    if (!protectedText(words)) {
-      outside.push(words);
-      last.right = last.right.slice(0,tail.index).trim().replace(trailingYear,"in $1");
-    }
-  }
-  return outside;
-}
 
 export function prepare(parts: string[]) {
   // Only this slot, immediately before each amount, can carry a marker.
@@ -293,7 +255,6 @@ export function prepare(parts: string[]) {
   for (const clause of clauses) {
     clause.left = clean(clause.left.replace(emphasis,"$1$3")).replace(/(\p{L})([–—-])$/u,"$1 $2");
   }
-  clauses[0].left = clauses[0].left.replace(/^p\.?s\.?(?: *[:–—-])? /i,"");
   clauses.at(-1)!.right = clean(parts.at(-1)!).replace(trailingYear,"in $1");
   return clauses;
 }

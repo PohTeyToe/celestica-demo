@@ -140,7 +140,20 @@ function check() {
   $("draft-note").textContent = mode === "stale"
     ? `Mock mix-up · FY${fy-1} figures under an FY${fy} label.`
     : "Tap a result to select the number.";
-  const { summary, figures } = checkDraft(draft.value,company);
+  let result;
+  try {
+    result = checkDraft(draft.value,company);
+  } catch {
+    // Rows and highlights are valid only for the exact text just checked.
+    $("checking").textContent = "";
+    $("review").textContent = "I couldn’t read this draft.";
+    $("highlights").textContent = draft.value + "\n";
+    response.replaceChildren();
+    send.disabled = true;
+    syncHighlights();
+    return;
+  }
+  const { summary, figures } = result;
   $("checking").textContent = (summary.same + summary.different) + " compared";
   $("review").innerHTML = `
     <div class="counts">${summaryText(summary)}</div>
@@ -309,7 +322,9 @@ function start() {
   };
   $("rules").onclick = () => openDetail("How it works", `
     <p>I compare each amount with the named annual filing cell, using the latest year only when the draft gives none.</p>
-    <p>I quote neutral headings, subject lines and notes that point to the figures, so you can check my reading.</p>
+    <p>A bare year like 2025 or “last year” gives no cell. Write FY2025. For “up from” or “down from”, date both amounts.</p>
+    <p>About, approximately, approx., roughly, around and ~ use the precision you wrote.</p>
+    <p>I quote the introductions, comments, headings and notes I read as neutral beside each comparison.</p>
     <p>Edits stay in this tab until you run check_draft.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>

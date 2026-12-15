@@ -39,8 +39,8 @@ it.each(review)("review 13 %s %s %s",(_id,ticker,family,text,record)=>{
 });
 
 // The optional last column is the current verdict. Historical scoring still reads the original.
-const field: [string,string,string,string?][] = read("test/fixtures/context");
-it.each(field)("builder context %s %s",(ticker,text,original,codes=original)=>{
+const field: [string,string,string,string?,string?][] = read("test/fixtures/context");
+it.each(field)("builder context %s %s",(ticker,text,original,previous=original,codes=previous)=>{
   const rows = check(ticker,text);
   expect(rows.map(f=>f.raw)).toEqual(text.match(/-?\$[\d.]+[MB]|[\d.]+%/g));
   rows.forEach((f,i)=>{
@@ -82,8 +82,8 @@ it.each([
 
 it.each([
   ["A couple of numbers before Thursday:\n- FY25 revenue: $12.39B","S"],
-  ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","S"],
-  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","S"],
+  ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","N"], // Previously S. The subject after "that" refers back.
+  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","N"], // Previously S. The subject refers to the figure.
   ["FY25 revenue was $12.39B.\nThese are adjusted.","N"],
   ["FY25 revenue was $12.39B\nNote these are adjusted","N"],
   ["FY25 revenue was $12.39B.\n\nThese are adjusted.","N"],

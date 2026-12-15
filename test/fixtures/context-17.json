@@ -18,7 +18,7 @@
   ["time","note","That covers the four weeks before close."],
   ["time","note","These are from a decade ago."],
   ["time","note","Note this is as of the transfer date."],
-  ["time","note","It runs until the handover.","same"],
+  ["time","note","It runs until the handover.","same","no_cell"],
   ["time","note","This is the figure to date."],
 
   ["currency","heading","Values in Swiss francs"],
@@ -59,7 +59,7 @@
   ["scope","heading","The main campus only"],
   ["scope","heading","Pilot program economics"],
   ["scope","heading","The automotive vertical"],
-  ["scope","note","It covers the satellite office.","same"],
+  ["scope","note","It covers the satellite office.","same","no_cell"],
   ["scope","note","That is for one facility."],
   ["scope","note","This is on the original platform."],
   ["scope","note","Those numbers belong to the new plant."],

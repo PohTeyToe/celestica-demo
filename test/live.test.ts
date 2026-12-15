@@ -70,3 +70,11 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     mock.mockRestore();
   }
 });
+
+it.each(["Subject: Hello,", "To: Dana,", "Subject: Results,\nTo: Dana,\nFrom: Jay,"])(
+  "returns no MCP rows while composing headers in %s", async text=>{
+    const result = await call("check_draft", {ticker:"CLS",text});
+    expect(result.numbers).toEqual([]);
+    expect(result.summary).toMatchObject({same:0,different:0,no_cell:0});
+  },
+);

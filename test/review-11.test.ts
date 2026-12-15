@@ -22,7 +22,7 @@ function check(ticker:string, text:string, expected:string) {
 // own corrections and the explicit annual-cell and paragraph rules here.
 const decisions = new Map<number,string>([
   [247,"S"],  // The day 31 belongs to the date, leaving just the amount.
-  [264,"S"],  // A named source after “per” is not a unit.
+  [264,"N"],  // Previously S. A person after “per” is not a filing, audience or meeting.
   [281,"SW"], // Only the later level carries a direction.
   [290,"SN"], // The second bullet cannot qualify the first.
   [293,"N"],  // A growth base alone does not state the target year.

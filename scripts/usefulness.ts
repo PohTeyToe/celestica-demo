@@ -101,7 +101,37 @@ function measureClaims(version:string,check:typeof checkDraft) {
   }
 }
 
+// Keep the reviewer's labels independent of the checker. Ten traps have
+// a real cell whose value is different. They are outside the ordinary 50.
+function measureSurround(version:string,check:typeof checkDraft) {
+  const review: [string,string,string,string,[string,string][]][] = read("test/fixtures/review-16.json").drafts;
+  let green=0, caught=0, trueCells=0, otherCell=0, missing=0;
+  for (const [,ticker,kind,text,labels] of review) {
+    const rows=check(text,accounts.get(ticker)!).figures;
+    for (const [i,[,truth]] of labels.entries()) {
+      const status=rows[i]?.status;
+      if (!status) missing++;
+      if (status==="same") truth==="S" ? trueCells++ : green++;
+      if (status==="different" && truth==="D") kind.startsWith("trap:") ? otherCell++ : caught++;
+    }
+  }
+  console.log(version,"review-16 wrong greens",green,"caught",caught+"/50","true",trueCells+"/108","other cell",otherCell+"/10","missing",missing);
+  const traps: [string,string,string,string][] = read("test/fixtures/traps-21.json").drafts;
+  const refused=traps.filter(([,,ticker,text])=>{
+    const rows=check(text,accounts.get(ticker)!).figures;
+    return rows.length===1 && rows[0].status==="no_cell";
+  });
+  console.log(version,"builder traps refused",refused.length+"/"+traps.length);
+  const variants: [string,string,string,string][] = read("test/fixtures/perturbations-21.json").drafts;
+  const matched=variants.filter(([,ticker,text,codes])=>{
+    const rows=check(text,accounts.get(ticker)!).figures;
+    return rows.map(r=>r.status[0]).join("")===codes.toLowerCase();
+  });
+  console.log(version,"perturbations",matched.length+"/"+variants.length);
+}
+
 function measure(version: string, check: typeof checkDraft) {
+  measureSurround(version,check);
   measureClaims(version,check);
   measureLayout(version,check);
   const fresh: [string,string][] = read("test/fixtures/context-20.json");
@@ -149,7 +179,7 @@ function measure(version: string, check: typeof checkDraft) {
 }
 
 if (process.argv.includes("--history")) {
-  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06","6190633","61791fe"]) {
+  for (const rev of ["5eb31af","76c5176","1a1a9eb","1a95b77","01265ab","cfcba06","6190633","61791fe","5076624"]) {
     const dir = mkdtempSync(join(tmpdir(),"celestica-reader-"));
     try {
       const files = execFileSync("git",["ls-tree","-r","--name-only",rev,"src","data"],{encoding:"utf8"})

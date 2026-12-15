@@ -127,3 +127,35 @@ it.each(["Not True","False","Incorrect","Wrong","No","Contrary To The Filing","U
     }
   },
 );
+
+it.each(["Per the 10-K","For your QBR","For the board","In the annual report","As reported"])(
+  "keeps the same source or audience across wraps for %s",intro=>{
+    for (const sep of [", ",",\n",": ",":\n"]) {
+      const [row]=check(intro+sep+claim+".");
+      expect(row.status,intro+sep).toBe("same");
+      expect(row.description).toContain(intro);
+    }
+  },
+);
+it.each(["In Ontario","Excluding Toronto","Under IFRS","From Jabil","Hypothetically","Wrong"])(
+  "does not treat %s as a second recipient",intro=>{
+    for (const hello of ["Hi Dana, ","Dear ","Hello Dana & ","Dana, "]) {
+      for (const sep of [", ",",\n"]) {
+        const text=hello+intro+sep+claim+".";
+        expect(check(text),text).toMatchObject([{status:"no_cell"}]);
+      }
+    }
+  },
+);
+
+it.each(["Which excludes fees.","Which was a projection.","Which includes an estimate."])(
+  "recognizes a relative pronoun with its own predicate in %s",note=>{
+    expect(check(claim+". "+note)).toMatchObject([{status:"no_cell"}]);
+  },
+);
+
+it.each(["Note that it excludes acquisitions.","Remember that they omit fees.","Caution: this excludes freight."])(
+  "checks the subject of the embedded clause in %s",note=>{
+    expect(check(claim+". "+note)).toMatchObject([{status:"no_cell"}]);
+  },
+);

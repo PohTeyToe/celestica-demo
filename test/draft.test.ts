@@ -264,5 +264,5 @@ suite("A qualifier cannot be hidden by whitespace, a numeral or a citation", [
   ["FY2025 revenue was USD [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] $912M.", "U"],
   ["FY2025 revenue was $912M, an increase of -9.2%.", "UU"],
   ["FY2025 revenue was $912M, an increase of $9.2M.", "UU"],
-  ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "VV"],
+  ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "UU"], // Previously VV. The denial applies to both amounts.
 ]);

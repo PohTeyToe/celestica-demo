@@ -172,10 +172,10 @@
   ["CLS", 2025, "revenue", "D", "FY25 revenue rose to $13.4B."],
   ["CLS", 2025, "net_income", "DS", "FY25 net earnings hit $809M, vs. $428M in FY24."],
   ["CLS", 2025, "revenue", "DS", "FY25 revenue was $10B, up from $9.65B in FY24."],
-  ["CLS", 2025, "revenue", "D", "FY25 revenue growth was 33.3% over FY24."],
+  ["CLS", 2025, "revenue_growth", "D", "FY25 revenue growth was 33.3% over FY24."],
   ["MRCY", 2025, "revenue", "W", "FY25 sales fell to $912.0M."],
   ["MRCY", 2025, "revenue", "W", "FY25 revenue decreased to $912.0M."],
-  ["MRCY", 2025, "revenue", "W", "FY25 revenue was $912.0M, down from $835.3M in FY24."],
+  ["MRCY", 2025, "revenue", "WS", "FY25 revenue was $912.0M, down from $835.3M in FY24."],
   ["MRCY", 2025, "gross_profit", "W", "FY25 gross profit declined to $254.5M."],
   ["MRCY", 2025, "inventory", "W", "FY25 inventories rose to $332.9M."],
   ["MRCY", 2025, "capex", "W", "FY25 capex grew to $19.8M."]

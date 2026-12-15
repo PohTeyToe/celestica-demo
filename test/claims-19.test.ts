@@ -70,3 +70,12 @@ it("names the alternatives to bare profit",()=>{
     status:"no_cell",description:expect.stringMatching(/operating income.*net income/i),
   }]);
 });
+
+it("does not choose a sales concept when the same year has two",()=>{
+  const c:Company=read("public/snapshot/CLS").company;
+  const revenue=c.facts.find(f=>f.metric==="revenue"&&f.fiscalYear===2025)!;
+  c.facts.push({...revenue,tag:"us-gaap:SalesRevenueNet",value:7000000000});
+  expect(checkDraft("Their FY25 sales were $12.39B.",c).figures).toMatchObject([{
+    status:"no_cell",description:expect.stringMatching(/SalesRevenueNet/),
+  }]);
+});

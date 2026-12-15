@@ -160,18 +160,14 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean,
 function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[]): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
-  function none(words: string, message = "I don't read"): DraftFigure {
-    return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'".'};
+  function none(words: string, message = "I don't read", afterComparison = false): DraftFigure {
+    const suffix = afterComparison ? " after a comparison." : ".";
+    return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'"'+suffix};
   }
-  if ("unknown" in reading) return none(reading.unknown,reading.message);
+  if ("unknown" in reading) return none(reading.unknown,reading.message,reading.afterComparison);
   const {metric,sign,ratio,approximate} = reading;
-  const year = reading.year ?? latestYear(company) - (reading.prior ? 1 : 0);
-  let note = "";
-  if (!reading.year) {
-    note = reading.prior
-      ? "No year in the draft. Compared with FY"+year+", the year before the latest filing. "
-      : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
-  }
+  const year = reading.year ?? latestYear(company);
+  let note = reading.year ? "" : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
   if (approximate) note += "About "+raw+". ";
   const {number} = token;
   if (!number || number.percent !== !!ratio) return none(raw,"No matching unit for");
@@ -183,7 +179,7 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   const {places,percent} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
   let directionNote = "";
-  if (reading.direction && !reading.prior) {
+  if (reading.direction) {
     const growth = ratio?.endsWith("_growth") && sign !== undefined;
     const prior = growth ? undefined : resolve(company,{metric,ratio,year:year-1},derived);
     if (!growth && !prior) return none("FY"+(year-1),"No prior filing for");
@@ -214,7 +210,7 @@ export function checkDraft(text: string, company: Company): DraftReport {
     const {tokens,parts} = tokenize(sentence,start + heading.length);
     start = boundary.index + boundary[0].length;
     if (!tokens.length) continue;
-    const readings = addresses(parts,company,tokens.map(t => t.number?.percent));
+    const readings = addresses(parts,company,tokens.map(t => ({raw:t.raw,percent:t.number?.percent})));
     const context = sentence.trim();
     for (const [i,token] of tokens.entries()) {
       if (token.number?.percent) derived ??= derivedValues(company);

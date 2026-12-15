@@ -116,7 +116,7 @@ it("checks the direction of a comparison with a prior amount exactly once", () =
   const correct = rows("FY2025 revenue was $912.0M, up from $835.3M in FY2024.");
   expect(correct).toMatchObject([{status:"same",fiscalYear:2025},{status:"same",fiscalYear:2024}]);
   const wrong = rows("FY2025 revenue was $912.0M, down from $835.3M.");
-  expect(wrong.map(r=>r.status)).toEqual(["different","same"]);
+  expect(wrong.map(r=>r.status)).toEqual(["different","no_cell"]);
   expect(wrong[0].description).toContain("up from $835.3M in FY2024");
   expect(rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.").map(r=>r.status)).toEqual(["no_cell","no_cell"]);
   expect(rows("FY2025 revenue fell from $835.3M.")).toMatchObject([{status:"no_cell"}]);

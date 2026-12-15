@@ -109,15 +109,20 @@ it.each(joins)("uses both stated years with %s", join=>{
   ]);
 });
 it.each(joins.flatMap(join=>[
-  `FY2025 revenue was $912.0M, ${join} $835.3M.`,
   `Revenue was $912.0M, ${join} $835.3M in FY2024.`,
-  `Revenue was $912.0M, ${join} $835.3M.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in FY2025.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in FY24.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in CY2024.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M last year.`,
   `FY2025 revenue was $912.0M, ${join} at most $835.3M in FY2024.`,
 ]))("requires two distinct fiscal years for a comparison: %s",text=>noCell(text,2));
+
+it.each(joins.flatMap(join=>[
+  [`FY2025 revenue was $912.0M, ${join} $835.3M.`,"same",2025],
+  [`Revenue was $912.0M, ${join} $835.3M.`,"different",2026],
+] as const))("leaves only the undated comparison base without a cell: %s",(text,status,fiscalYear)=>{
+  expect(rows(text)).toMatchObject([{status,fiscalYear},{status:"no_cell"}]);
+});
 
 it("accepts the amount on either side of a complete metric phrase",()=>{
   expect(rows("$912.0M in FY2025 revenue with 27.9% gross margin")).toMatchObject([
@@ -131,10 +136,10 @@ it("accepts the amount on either side of a complete metric phrase",()=>{
   noCell("a $254.5M gross margin in FY2025");
 });
 
-it("discloses the latest filing on every yearless row, including a mismatch",()=>{
+it("limits the latest filing to the lead figure, including a mismatch",()=>{
   const result = rows("Revenue was $912.0M and inventory was $367.0M. FY2025.");
-  expect(result).toMatchObject([{status:"different",fiscalYear:2026},{status:"same",fiscalYear:2026}]);
-  for (const r of result) expect(r.description).toMatch(/^No year in the draft\. Compared with the latest filed year, FY2026\. /);
+  expect(result).toMatchObject([{status:"different",fiscalYear:2026},{status:"no_cell"}]);
+  expect(result[0].description).toMatch(/^No year in the draft\. Compared with the latest filed year, FY2026\. /);
   const cls = checkDraft("Revenue was $12.39B.",snapshot("CLS"));
   expect(cls.figures[0].description).toContain("No year in the draft. Compared with the latest filed year, FY2025. Same as filing ($12.39B)");
   expect(rows("Revenue was about $983.6M.")[0].description).toContain("FY2026. About $983.6M. Same as filing at this precision");

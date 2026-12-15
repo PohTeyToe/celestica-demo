@@ -138,8 +138,10 @@ it("accepts the amount on either side of a complete metric phrase",()=>{
   noCell("a $254.5M gross margin in FY2025");
 });
 
-it("uses the latest filing throughout an undated sentence without a comparison",()=>{
-  const result = rows("Revenue was $912.0M and inventory was $367.0M. FY2025.");
+it("uses the latest filing only in an undated draft without a comparison",()=>{
+  const undated = {status:"no_cell",description:"No cell. No fiscal year in this sentence."};
+  expect(rows("Revenue was $912.0M and inventory was $367.0M. FY2025.")).toMatchObject([undated,undated]);
+  const result = rows("Revenue was $912.0M and inventory was $367.0M.");
   expect(result).toMatchObject([{status:"different",fiscalYear:2026},{status:"same",fiscalYear:2026}]);
   expect(result[0].description).toMatch(/^No year in the draft\. Compared with the latest filed year, FY2026\. /);
   const cls = checkDraft("Revenue was $12.39B.",snapshot("CLS"));

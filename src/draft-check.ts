@@ -1,6 +1,6 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
-import { addresses, type Parse, type Reading } from "./draft-grammar.ts";
+import { addresses, type Move, type Parse, type Reading } from "./draft-grammar.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
 export const MAX_DRAFT = 25_000;
@@ -157,13 +157,62 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean,
   return "Same as filing"+precisionNote+" ("+amount(display)+")";
 }
 
-function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], paired?: FilingCell): DraftFigure {
+function noCell({raw,start,end,context}: DraftFigure, reason: string): DraftFigure {
+  return {raw,start,end,context,status:"no_cell",description:"No cell. "+reason};
+}
+
+// Explain the filing in chronological order, including when the writer
+// put the earlier year first. A falling loss is a rise in signed income.
+function wrongDirection(row: DraftFigure, earlier: FilingCell, loss: boolean, reversed = false, note = ""): DraftFigure {
+  const later = row.cell!;
+  const change = (later.value-earlier.value)*(loss ? -1 : 1);
+  const verb = change > 0 ? "rose" : change < 0 ? "fell" : "was unchanged";
+  const name = later.label.replace(" income (loss)",loss ? " loss" : " income").replace(/^[A-Z](?!&)/,c=>c.toLowerCase());
+  const shown = (cell: FilingCell) => loss ? cell.display.replace(/^-/, "") : cell.display;
+  const movement = name+" "+verb+" from "+shown(earlier)+" in FY"+earlier.fiscalYear+
+    (reversed ? " to "+shown(later)+" in FY"+later.fiscalYear : "")+".";
+  const description = row.status === "same"
+    ? note+"Wrong direction. "+row.raw+" matches the filing, but "+movement+" · "+cellName(later)
+    : row.description+". "+movement[0].toUpperCase()+movement.slice(1);
+  return {...row,status:"different",description};
+}
+
+// Resolve both levels first. A missing year, bad unit or unusable source
+// must never leave a positive result on the other half of the move.
+function checkMoves(rows: DraftFigure[], readings: Parse[], moves: Move[]) {
+  if (!moves.length) return rows;
+  const results = rows.slice();
+  for (const {from,to,direction,loss} of moves) {
+    const a = rows[from].cell, b = rows[to].cell;
+    if (!a || !b || a.fiscalYear === b.fiscalYear) {
+      const missing = !a ? from : to;
+      const reason = a && b ? "both amounts have the same fiscal year."
+        : "unknown" in readings[from] && "unknown" in readings[to] ? "neither amount has a fiscal year."
+        : "unknown" in readings[missing] ? '"'+rows[missing].raw+'" has no fiscal year.'
+        : '"'+rows[missing].raw+'" has no cell. '+rows[missing].description.slice("No cell. ".length);
+      for (const i of [from,to]) results[i] = noCell(rows[i],"I can't check the direction because "+reason);
+      continue;
+    }
+    if (Math.sign((b.value-a.value)*(loss ? -1 : 1)) === direction) continue;
+    const reversed = a.fiscalYear > b.fiscalYear;
+    const later = reversed ? from : to;
+    const reading = readings[later];
+    if (results[later].cell && !("unknown" in reading)) {
+      const note = reading.approximate ? "About "+rows[later].raw+". " : "";
+      results[later] = wrongDirection(rows[later],reversed ? b : a,loss,reversed,note);
+    }
+  }
+  return results;
+}
+
+function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], hasYear: boolean): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
   function none(words: string, message = "I don't read", suffix = ""): DraftFigure {
     return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'"'+(suffix ? " "+suffix : "")+"."};
   }
   if ("unknown" in reading) return none(reading.unknown,reading.message,reading.suffix);
+  if (!reading.year && hasYear) return {...base,status:"no_cell",description:"No cell. No fiscal year in this sentence."};
   const {metric,sign,ratio,approximate} = reading;
   const year = reading.year ?? latestYear(company);
   let note = reading.year ? "" : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
@@ -177,28 +226,28 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   if (missing !== undefined) return none(missing,"No matching source for");
   const {places,percent} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
-  let directionNote = "";
-  if (reading.direction && (reading.pair === undefined || paired)) {
-    const growth = ratio?.endsWith("_growth") && sign !== undefined;
-    const prior = paired ?? (growth ? undefined : resolve(company,{metric,ratio,year:year-1},derived));
-    if (!growth && !prior) return none("FY"+(year-1),"No prior filing for");
-    // Falling losses mean rising income. A growth cell already carries
-    // the change from the prior year, whereas a level needs two readings.
-    const change = prior ? (cell.value-prior.value)*(sign ?? 1) : cell.value;
-    if (Math.sign(change) !== reading.direction) {
-      const trend = change > 0 ? "up" : change < 0 ? "down" : "unchanged";
-      directionNote = " ("+trend+" from "+(prior ? prior.display+" in " : "")+"FY"+(year-1)+")";
-    }
+  const same = matchesAtPrecision(value,cell.value,places,true);
+  const row: DraftFigure = {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
+    description:note+verdict(cell,value,places,same,approximate)+" · "+cellName(cell)};
+  if (!reading.direction) return row;
+  if (ratio?.endsWith("_growth") && sign !== undefined) {
+    if (Math.sign(cell.value) === reading.direction) return row;
+    const trend = cell.value > 0 ? "up" : cell.value < 0 ? "down" : "unchanged";
+    return {...row,status:"different",description:note+verdict(cell,value,places,false,approximate)+
+      " ("+trend+" from FY"+(year-1)+") · "+cellName(cell)};
   }
-  const same = !directionNote && matchesAtPrecision(value,cell.value,places,true);
-  return {...base,metric,fiscalYear:year,cell,status:same ? "same" : "different",
-    description:note+verdict(cell,value,places,same,approximate)+directionNote+" · "+cellName(cell)};
+  const prior = resolve(company,{metric,ratio,year:year-1},derived);
+  if (!prior) return none("FY"+(year-1),"No prior filing for");
+  if (Math.sign((cell.value-prior.value)*(sign ?? 1)) === reading.direction) return row;
+  return wrongDirection(row,prior,sign === -1,false,note);
 }
 
 // Break at sentences, list items, headings and paragraphs. Keep soft wraps in
 // amounts and units. A later sentence cannot supply a missing fiscal year.
 export function checkDraft(text: string, company: Company): DraftReport {
   const figures: DraftFigure[] = [];
+  // A date elsewhere disables the default. It never supplies a date here.
+  const hasYear = /\b(?:(?:fy\s*|fiscal\s+(?:year\s+)?)(?:19|20)\d\d|year ended\s+(?:[a-z]+\s+\d{1,2},?\s+)?\d{4})\b/i.test(text);
   let derived: Derived[] | undefined;
   const breaks = /(?<=:|\bfy\d{4})[ \t]*[\r\n]+|(?<!\bapprox|\bvs|\binc|\bcorp|\bltd|\bs\.a|\bco)[.!?](?=\s|$)|(?:\r?\n){2,}|[\r\n\u2028\u2029]+(?=\s*(?:[-*•]\s|#+ |\[\^?\d+\]:|fy\s*\d{4}\s+\w|[^\n\r]{1,80}:[ \t]*[\r\n]))|$/gi;
   let start = 0;
@@ -209,15 +258,11 @@ export function checkDraft(text: string, company: Company): DraftReport {
     const {tokens,parts} = tokenize(sentence,start + heading.length);
     start = boundary.index + boundary[0].length;
     if (!tokens.length) continue;
-    const readings = addresses(parts,company,tokens.map(t => ({raw:t.raw,percent:t.number?.percent})));
+    const {readings,moves} = addresses(parts,company,tokens.map(t => ({raw:t.raw,percent:t.number?.percent})));
     const context = sentence.trim();
     if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
-    const row = (i: number, paired?: FilingCell) => compare(tokens[i],context,readings[i],company,derived ?? [],paired);
-    for (const [i,r] of readings.entries()) {
-      // A dated partner can still fail its unit, sign, citation or filing check.
-      const prior = "pair" in r && r.pair !== undefined ? row(r.pair).cell : undefined;
-      figures.push(row(i,prior));
-    }
+    const rows = tokens.map((t,i) => compare(t,context,readings[i],company,derived ?? [],hasYear));
+    figures.push(...checkMoves(rows,readings,moves));
   }
   const summary = {figures:figures.length,same:0,different:0,no_cell:0};
   for (const f of figures) summary[f.status]++;

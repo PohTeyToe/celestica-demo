@@ -170,8 +170,8 @@ describe("draft check", () => {
     expect(statuses("In FY2025, revenue grew 28.5% and operating income rose 73.7%.")).toEqual(["same", "same"]);
   });
   it("does not infer the year of an undated base", () => {
-    expect(statuses("Revenue was $12.39B in FY2025, up from $9.65B.")).toEqual(["same", "no_cell"]);
-    expect(statuses("Revenue rose 28.5% from $9.65B to $12.39B in FY2025.")).toEqual(["no_cell", "no_cell", "same"]);
+    expect(statuses("Revenue was $12.39B in FY2025, up from $9.65B.")).toEqual(["no_cell", "no_cell"]);
+    expect(statuses("Revenue rose 28.5% from $9.65B to $12.39B in FY2025.")).toEqual(["no_cell", "no_cell", "no_cell"]);
   });
   it("leaves bounds on increases and declines for review", () => {
     const lazr = JSON.parse(readFileSync(new URL("../public/snapshot/LAZR.json", import.meta.url), "utf8")).company;

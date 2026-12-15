@@ -56,7 +56,10 @@ it.each([
     for (const phrase of [`${verb} ${rate}`,`${verb} to ${amount}`]) {
       const result = rows(`${prefix} ${phrase}.`);
       expect(result,phrase).toMatchObject([{status:correct ? "same" : "different"}]);
-      if (!correct) expect(result[0].description).toContain(trend+" from");
+      if (!correct) {
+        const word = phrase.endsWith(rate) ? trend : trend === "up" ? "rose" : "fell";
+        expect(result[0].description).toContain(word+" from");
+      }
     }
   }
 });
@@ -110,7 +113,7 @@ it("keeps the level when the stated base is two years earlier", () => {
 });
 it("distinguishes a loss from unsigned income and a decline from growth", () => {
   expect(rows("FY2025 net income of $37.9M.")).toMatchObject([{status:"different",cell:{value:-37904000}}]);
-  expect(rows("FY2025 revenue fell to $912.0M.")[0].description).toContain("Different, filing says $912.0M (up from $835.3M in FY2024)");
+  expect(rows("FY2025 revenue fell to $912.0M.")[0].description).toContain("Wrong direction. $912.0M matches the filing, but revenue rose from $835.3M in FY2024.");
   expect(rows("FY2025 net loss fell to $37.9M.")).toMatchObject([{status:"same"}]);
   expect(rows("FY2025 gross margin rose to 27.9%.")).toMatchObject([{status:"same"}]);
   expect(rows("FY2025 operating margin fell to -2.2%.")).toMatchObject([{status:"different"}]);
@@ -120,8 +123,10 @@ it("checks the direction of a comparison with a prior amount exactly once", () =
   const correct = rows("FY2025 revenue was $912.0M, up from $835.3M in FY2024.");
   expect(correct).toMatchObject([{status:"same",fiscalYear:2025},{status:"same",fiscalYear:2024}]);
   const wrong = rows("FY2025 revenue was $912.0M, down from $835.3M.");
-  expect(wrong.map(r=>r.status)).toEqual(["same","no_cell"]);
-  expect(wrong[0].description).not.toContain("up from");
-  expect(rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.").map(r=>r.status)).toEqual(["same","same"]);
+  expect(wrong.map(r=>r.status)).toEqual(["no_cell","no_cell"]);
+  for (const row of wrong) expect(row.description).toContain('"$835.3M" has no fiscal year');
+  const gap = rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.");
+  expect(gap.map(r=>r.status)).toEqual(["different","same"]);
+  expect(gap[0].description).toContain("revenue fell from $973.9M in FY2023.");
   expect(rows("FY2025 revenue fell from $835.3M.")).toMatchObject([{status:"no_cell"}]);
 });

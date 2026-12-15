@@ -96,8 +96,9 @@ it("requires recognised wording in each slot, including inside the number", () =
 });
 
 it("quotes the local words and never borrows a year from another sentence or header", () => {
-  for (const text of ["Revenue was $912M.","FY2025. Revenue was $912M.","FY2025:\nRevenue was $912M.","Revenue was $912M. For FY2025."]) {
-    expect(check(text).figures).toMatchObject([{status:"different",fiscalYear:2026}]);
+  expect(check("Revenue was $912M.").figures).toMatchObject([{status:"different",fiscalYear:2026}]);
+  for (const text of ["FY2025. Revenue was $912M.","FY2025:\nRevenue was $912M.","Revenue was $912M. For FY2025."]) {
+    expect(check(text).figures).toMatchObject([{status:"no_cell",description:"No cell. No fiscal year in this sentence."}]);
   }
   expect(check("FY2025 revenue was $912.0M per diluted share.").figures[0].description).toBe('No cell. I don\'t read "per diluted share".');
 });
@@ -128,7 +129,7 @@ it("still compares recorded estimates while leaving bounds unread", () => {
 
 it("keeps the stated year inside the claim, even after a heading", () => {
   expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures.map(f=>f.status)).toEqual(["same"]);
-  expect(check("FY2025\nRevenue was $912M.").figures).toMatchObject([{status:"different",fiscalYear:2026}]);
+  expect(check("FY2025\nRevenue was $912M.").figures).toMatchObject([{status:"no_cell",description:"No cell. No fiscal year in this sentence."}]);
 });
 
 it("separates notes from a line without a final period", () => {

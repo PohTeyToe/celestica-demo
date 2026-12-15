@@ -1,13 +1,15 @@
 // Read a complete local claim. Every step consumes a prefix, and both sides of
 // the number must be exhausted. Nothing here searches for a familiar substring.
+import { EXAMPLES } from "./examples.ts";
 import type { Company, Metric } from "./model.ts";
 
 type Measure = { metric: Metric; ratio?: string; sign?: 1 | -1 };
 export type Reading = Measure & {
   year?: number; end?: string; approximate?: boolean; direction?: 1 | -1;
-  role?: "base" | "start" | "destination" | "suffix";
-  baseYear?: number; targetYear?: number; pair?: number;
+  role?: "base" | "from" | "start" | "destination" | "suffix";
+  baseYear?: number; targetYear?: number;
 };
+export type Move = {from: number; to: number; direction: 1 | -1; loss: boolean};
 type Clause = { left: string; right: string; marker?: string; comparison?: string };
 export type Parse = Reading | { unknown: string; message?: string; suffix?: string };
 
@@ -50,8 +52,9 @@ const starts = (s: string, phrase: string) => s.toLowerCase().startsWith(phrase)
 
 function aliases(c: Company) {
   const names = [c.legalName,c.name,c.ticker];
-  if (c.ticker === "MRCY") names.push("Mercury");
-  return names.map(name => name.toLowerCase());
+  const example = EXAMPLES.find(e => e.cik === c.cik);
+  if (example) names.push(example.fullName ?? example.name,example.shortName);
+  return [...new Set(names.map(name => name.toLowerCase()))];
 }
 
 function issuer(text: string, c: Company) {
@@ -84,14 +87,14 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
     tail = fiscal(tail);
     if (tail) return {unknown:tail};
     const directed = /^(up|down) from$/i.test(head);
-    if (directed && previous.direction) return {unknown:head};
+    if (directed && previous.direction && previous.role !== "from") return {unknown:head};
     const growth = previous.ratio?.endsWith("_growth");
     return {metric:previous.metric, ratio:growth && !percent ? undefined : previous.ratio,
-      sign:previous.ratio ? undefined : previous.sign, year:fiscalYear, role:"base",
-      direction:directed ? (rising.test(head) ? 1 : -1) : previous.direction,
+      sign:previous.ratio ? undefined : previous.sign, year:fiscalYear, role:"from",
+      direction:directed ? (rising.test(head) ? 1 : -1) : previous.role === "from" ? undefined : previous.direction,
       targetYear:growth && !percent ? previous.year : undefined};
   }
-  if (previous && !comparison && /^to$/i.test(head) && (previous.role === "start" || previous.role === "base" || previous.ratio?.endsWith("_growth"))) {
+  if (previous && !comparison && /^to$/i.test(head) && (previous.role === "start" || previous.role === "from" || previous.ratio?.endsWith("_growth"))) {
     tail = fiscal(tail);
     if (tail) return {unknown:tail};
     const growth = previous.ratio?.endsWith("_growth");
@@ -101,7 +104,8 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
       // The written subject of "FY2025 revenue grew 9% to X" dates X.
       targetYear:growth && previous.role !== "suffix" ? previous.year : undefined,
       ratio:growth ? undefined : previous.ratio, sign:growth ? undefined : previous.sign,
-      direction:previous.role === "start" ? previous.direction : undefined};
+      // In "grew 9% to X", only the rate states a direction.
+      direction:growth && previous.role !== "suffix" ? undefined : previous.direction};
   }
 
   // In "$912M in FY2025 revenue" and "a 27.9% gross margin in FY2025"
@@ -218,9 +222,34 @@ function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, word
   return {...rate,year};
 }
 
+// Keep the endpoints of the written move even when one has no date.
+// "X up from Y" and "from Y to X" both run from Y to X.
+function levelMoves(readings: Reading[]): Move[] {
+  const moves: Move[] = [];
+  function add(from: number, to: number, direction?: 1 | -1) {
+    const a = readings[from], b = readings[to];
+    if (!direction || !a || !b || a.metric !== b.metric || a.ratio !== b.ratio || a.ratio?.endsWith("_growth")) return;
+    moves.push({from,to,direction,loss:b.sign === -1});
+  }
+  for (let i=1; i<readings.length; i++) {
+    const r = readings[i], prev = readings[i-1];
+    if (r.role === "from") {
+      add(i,prev.role === "suffix" ? i-2 : i-1,r.direction);
+    } else if (r.role === "destination") {
+      add(prev.role === "suffix" ? i-2 : i-1,i,r.direction);
+    } else if (r.role !== "start" && readings[i+1]?.role !== "from") {
+      // A fresh claim can repeat the measure ("and FY2026 sales fell to X").
+      if (r.direction) add(i-1,i,r.direction);
+      else if (!prev.role && moves.at(-1)?.to !== i-1) add(i,i-1,prev.direction);
+    }
+  }
+  return moves;
+}
+
 // Only split *between* two figures, on an explicit coordinating join. An
 // unrecognised gap belongs to both neighbours. A heading never sets a year.
-export function addresses(parts: string[], company: Company, figures: {raw:string; percent?:boolean}[]): Parse[] {
+export function addresses(parts: string[], company: Company, figures: {raw:string; percent?:boolean}[]): {readings: Parse[]; moves: Move[]} {
+  const invalid = (error: Parse) => ({readings:figures.map(() => error),moves:[]});
   // Only this slot, immediately before each amount, can carry a marker.
   // Parse the remaining words in full, including every connector.
   const clauses: Clause[] = parts.slice(1).map((right,i) => {
@@ -231,7 +260,7 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
   const hello = parts[0].match(greeting);
   // Only a salutation on its own line is independent of the subject.
   if (hello && hello[2] === "," && !aliases(company).includes(clean(hello[1]).toLowerCase())) {
-    return clauses.map(() => ({unknown:hello[1]}));
+    return invalid({unknown:hello[1]});
   }
   clauses[0].left = clean(clauses[0].left.slice(hello?.[0].length ?? 0)).replace(frame,"");
   for (let i=1; i<clauses.length; i++) {
@@ -261,14 +290,14 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
     const result = read(clause,company,figures[i].percent,linked ? prior : undefined);
     // Unknown words leave the sentence outside this grammar. The next
     // sentence starts with its own subject, year and set of readings.
-    if ("unknown" in result) return clauses.map(() => result);
+    if ("unknown" in result) return invalid(result);
     result.approximate = !!clause.marker;
     const join = clause.comparison;
     if (join && !/^(while|whereas)$/i.test(join) && result.year && result.year === prior?.year) {
-      return clauses.map(() => ({unknown:join,message:"Give two different fiscal years for"}));
+      return invalid({unknown:join,message:"Give two different fiscal years for"});
     }
     if (result.role === "start" && (figures[i].percent !== !!result.ratio || !/^to$/i.test(clean(clauses[i+1]?.left ?? "")))) {
-      return clauses.map(() => ({unknown:clause.left}));
+      return invalid({unknown:clause.left});
     }
     readings.push(result);
   }
@@ -277,11 +306,11 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
   // require a year on each clause. Otherwise share the one stated year,
   // or leave it unset for the latest-filing notice on every row.
   const dates = readings.filter(r => r.year);
-  const comparison = readings.findIndex((r,i) => clauses[i].comparison || r.role === "base" || r.role === "start");
-  const local = comparison >= 0 || dates.length > 1 || readings.some((r,i) =>
-    r.baseYear || (r.role === "destination" && readings[i-1].role === "suffix"));
+  const comparison = readings.findIndex((r,i) => clauses[i].comparison || r.role === "base" || r.role === "from" || r.role === "start");
+  const moves = levelMoves(readings);
+  const local = comparison >= 0 || dates.length > 1 || moves.length > 0 || readings.some(r => r.baseYear);
   const sentence = {readings,dates,comparison,local};
-  return readings.map((r,i) => {
+  const parsed = readings.map((r,i): Parse => {
     const {comparison:join,left,marker,right} = clauses[i];
     const prefix = r.role === "start" ? "from" : left;
     const words = clean([join,prefix,marker,figures[i].raw,r.baseYear && right].filter(Boolean).join(" "));
@@ -290,14 +319,7 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
     const year = r.year ?? (r.role === "destination" ? r.targetYear : undefined);
     if (!year) return {unknown:words,message:"No fiscal year for"};
 
-    // A direction belongs to the link between two stated levels. Only
-    // the later row can use it, whichever way the amounts were written.
-    for (const pair of [i-1,i+1]) {
-      const other = readings[pair];
-      if (other?.metric !== r.metric || other.ratio !== r.ratio || other.year !== year-1) continue;
-      const link = readings[Math.max(i,pair)];
-      if (link.direction && link.role !== "start") return {...r,year,direction:link.direction,pair};
-    }
     return {...r,year,direction:undefined};
   });
+  return {readings:parsed,moves};
 }

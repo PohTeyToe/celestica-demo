@@ -30,11 +30,12 @@ it("keeps both dated amounts and quotes the ambiguous growth clause",()=>{
   ]);
 });
 
-it("requires both years and quotes the undated base",()=>{
+const neither = "No cell. I can't check the direction because neither amount has a fiscal year.";
+it("explains why neither side has a cell",()=>{
   const result = rows("Revenue was $983.6M, up from $912.0M.");
   expect(result).toMatchObject([
-    {status:"no_cell",description:'No cell. No fiscal year for "Revenue was $983.6M".'},
-    {status:"no_cell",description:'No cell. No fiscal year for "up from $912.0M".'},
+    {status:"no_cell",description:neither},
+    {status:"no_cell",description:neither},
   ]);
 });
 
@@ -76,9 +77,10 @@ it.each(undated.flatMap(([ticker,year,metric,current,base])=>[...joins,"from","u
   ticker,year,join,base,draft:`${metric} was ${current}, ${join} ${base}.`,
 }))))("never dates the base by subtraction for $ticker — $draft",({ticker,year,join,base,draft})=>{
   const result = rows(draft,ticker);
+  const directed = join === "up from" || join === "down from";
   expect(result).toMatchObject([
-    {status:"no_cell",description:expect.stringContaining("No fiscal year")},
-    {status:"no_cell",description:`No cell. No fiscal year for "${join} ${base}".`},
+    {status:"no_cell",description:directed ? neither : expect.stringContaining("No fiscal year")},
+    {status:"no_cell",description:directed ? neither : `No cell. No fiscal year for "${join} ${base}".`},
   ]);
   expect(result[0].description).not.toContain("FY"+year);
 });
@@ -96,13 +98,13 @@ it.each([
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, and net income was -$37.9M.",["same","same","no_cell"]],
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, and FY2025 net income was -$37.9M.",["same","same","same"]],
   ["FY2025 revenue was $912.0M, versus $835.3M in FY2024, up nearly 9.2%.",["no_cell","no_cell","no_cell"]],
-  ["FY2025 revenue grew 9.2% from $835.3M to $912.0M.",["no_cell","no_cell","same"]],
+  ["FY2025 revenue grew 9.2% from $835.3M to $912.0M.",["no_cell","no_cell","no_cell"]],
   ["Revenue was $983.6M, up from $912.0M, up 7.9%.",["no_cell","no_cell","no_cell"]],
   ["Revenue was $983.6M, up 7.9%.",["same","same"]],
   ["Revenue was $983.6M and gross margin was 28.6%.",["same","same"]],
   ["Revenue was $983.6M. Gross margin was 28.6%.",["same","same"]],
   ["Revenue grew from $912.0M to $983.6M.",["no_cell","no_cell"]],
-  ["FY2025 revenue grew from $835.3M to $912.0M, up 9.2%.",["no_cell","same","no_cell"]],
+  ["FY2025 revenue grew from $835.3M to $912.0M, up 9.2%.",["no_cell","no_cell","no_cell"]],
 ] as const)("keeps each comparison local — %s",(text,expected)=>{
   expect(rows(text).map(f=>f.status)).toEqual(expected);
 });

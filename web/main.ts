@@ -363,7 +363,7 @@ function start() {
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>
     ${["Check each difference against its source.","Look up figures with no cell and review estimates.","Check for a newer annual filing.","Open the source for a number you plan to quote.","Read the words, especially profit versus loss.","Turn uncertain supplier relationships into questions."].map(step => `<label class="step"><input type="checkbox">${step}</label>`).join("")}
-    ${link("https://github.com/PohTeyToe/celestica-demo/blob/astra-next/outputs/SOP.md", "Seller checklist")}`);
+    ${link("https://github.com/PohTeyToe/celestica-demo/blob/main/outputs/SOP.md", "Seller checklist")}`);
   $("agent").onclick = () => {
     $("tools").hidden = !$("tools").hidden;
     $("agent").setAttribute("aria-expanded",String(!$("tools").hidden));

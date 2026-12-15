@@ -16,7 +16,7 @@ function check(ticker:string,text:string) {
 // review labels use the ratio name for percentages and the fact for USD.
 type Draft = [string,string,string,string,[string,string,string,string][]];
 const review: Draft[] = read("test/fixtures/review-13");
-it.each(review)("review 13 %s %s %s",(_id,ticker,_family,text,record)=>{
+it.each(review)("review 13 %s %s %s",(_id,ticker,family,text,record)=>{
   const labels = record.filter(([,label])=>label);
   const rows = check(ticker,text);
   expect(rows.map(f=>f.raw),text).toEqual(labels.map(([raw])=>raw));
@@ -24,6 +24,13 @@ it.each(review)("review 13 %s %s %s",(_id,ticker,_family,text,record)=>{
     const [truth,metric,year] = labels[i][1].split(":");
     if (truth === "N") expect(f.status,text).toBe("no_cell");
     if (truth === "F") expect(f.status,text).toBe("different");
+    // A dated level under a relative heading is deliberately unreadable.
+    // Table grids and a date embedded in a metric are outside the grammar.
+    const grid = text.includes("|---");
+    const embeddedDate = /\((?:FY|fiscal)\s*(?:year )?\d+\):/i.test(f.context);
+    if (truth === "T" && !grid && !embeddedDate && !family.endsWith("/adv-relyear")) {
+      expect(f.status,text).toBe("same");
+    }
     if (truth === "T" && f.cell) {
       const measure = f.cell.unit === "percent" ? f.cell.label.toLowerCase().replaceAll(" ","_") : f.metric;
       expect([f.status,measure,f.cell.fiscalYear],text).toEqual(["same",metric,Number(year)]);
@@ -36,8 +43,7 @@ it.each(field)("builder context %s %s",(ticker,text,codes)=>{
   const rows = check(ticker,text);
   expect(rows.map(f=>f.raw)).toEqual(text.match(/-?\$[\d.]+[MB]|[\d.]+%/g));
   rows.forEach((f,i)=>{
-    if (codes[i] === "N") expect(f.status).toBe("no_cell");
-    if (f.cell) expect(f.status).toBe(codes[i] === "T" ? "same" : "different");
+    expect(f.status).toBe(codes[i] === "N" ? "no_cell" : codes[i] === "T" ? "same" : "different");
   });
 });
 
@@ -124,4 +130,14 @@ it.each([
   ["One-off cost removed:\n- FY25 revenue: $12.39B","N"],
 ])("checks context and keeps claimed numbers in %s",(text,codes)=>{
   expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+});
+
+it.each([
+  "For France and Germany", "Before we closed FY25", "This reporting year",
+  "Sri Lankan division", "South African", "Outside the UK", "SMB",
+  "Distributor channel", "Our overseas customers", "Czech", "Year-ago",
+  "Notes from our European team", "Parent only, excluding subsidiaries",
+  "The quarter after FY24", "Revenue growth", "A change in bookings",
+])("preserves scope in %s",label=>{
+  expect(check("CLS",label+":\n\n- FY25 revenue: $12.39B")).toMatchObject([{status:"no_cell"}]);
 });

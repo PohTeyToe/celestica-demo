@@ -78,3 +78,22 @@ it.each(["Figures below are what we forecast.\n- "+claim,"Numbers below are what
   "Everything here is pro forma.\n\n"+claim,claim+", NICE.",claim+", Nice."])("keeps attribution in %s",text=>{
   expect(check(text).map(f=>f.status)).toEqual(text.match(/\$/g)!.map(()=>"no_cell"));
 });
+
+it.each([
+  ["FY2025 summary —\n- Revenue $12.39B\n- Net income $832.5M","ss"],
+  ["FY2025 adjusted figures —\n- Revenue $12.39B\n- Net income $832.5M","nn"],
+  ["From the filing:\nMeasures    FY2025\nRevenue    $12.39B\nNet income    $823.5M","sd"],
+  ["Forecast:\nMeasure\tFY2025\nRevenue\t$12.39B\nNet income\t$832.5M","nn"],
+  ["From the filing:\nMetrics\tFY25\tFY24\nRevenue\t$12.39B\t$9.65B","nn"],
+  ["X. Revenue was $12.39B in FY2025.","n"],
+  ["For the board, FY2025 revenue was $12.39B, solid year.","s"],
+  ["Q. Revenue was $12.39B in FY2025.","n"],
+  ["Inventory for FY25 was $2.19B. Their FY25 revenue was $12.39B.","ss"],
+  ["Hi Jabil, their FY25 revenue was $12.39B.","n"],
+  ["Celestica was the buyer. Their FY25 revenue was $12.39B.","s"],
+  ["Revenue was $12.39B in FY2025, i.e. a record year.","s"],
+  ["Their FY2025 revenue was $12.39B, which is hypothetical.","n"],
+  ["Yesterday's sales were disputed. Their FY25 revenue was $12.39B.","n"],
+])("keeps labels, address and attribution distinct in %s",(draft,codes)=>{
+  expect(check(draft).map(f=>f.status[0]).join("")).toBe(codes);
+});

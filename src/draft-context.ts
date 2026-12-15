@@ -2,23 +2,28 @@
 // can veto a reading, never supply a metric or loosen the claim grammar.
 import currencies from "../data/currencies.json" with {type:"json"};
 import { savedScopes } from "./filing-scopes.ts";
+import codesByCountry from "../data/region-codes.json" with {type:"json"};
 import regions from "../data/regions.json" with {type:"json"};
 import { aliases, fiscalYearToken, measures } from "./draft-grammar.ts";
 import { known, otherIssuer } from "./draft-mail.ts";
 import type { Company } from "./model.ts";
 
 export const documentName = /\b(?:(?:10-[kq]|8-k|20-f|40-f)|sec|edgar|xbrl)\b/gi;
-const calendar = /\b(?:(?:before|after|this|last|next|previous|following) +)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|yesterday)\b/gi;
+// A day is a calendar point. A month by itself is a reporting period.
+const month = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const day = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
+export const calendarDate = new RegExp("\\b(?:(?:"+month+")\\.? +"+day+"|"+day+" +(?:"+month+")\\.?)(?:,? +\\d{4})?\\b","gi");
+// ISO 3166-1 alpha-2/alpha-3, plus common regional abbreviations.
+const places = new Set([...codesByCountry.flat(),"UK","EU","APAC","EMEA","LATAM","MEA","ANZ","NA","GCC"]);
 const period = [
   "q[1-4]", "[1-4]q", "h[12]", "[12]h", "quarters?", "qtrs?", "half", "halves", "semiannual", "semiannually",
-  "jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "june?", "july?", "aug(?:ust)?",
-  "sep(?:t(?:ember)?)?", "oct(?:ober)?", "nov(?:ember)?", "dec(?:ember)?",
+  month,
   "ytd","ttm","ltm","year to date","trailing","annualiz(?:e|ed|ing)","annualis(?:e|ed|ing)","run rate",
   "daily","weekly","monthly","quarterly","interim",
 ];
 const count = "(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
 const relative = [
-  "prior","previous","last","next","before","after","this","current","earlier","later","following","preceding",
+  "earlier","later","preceding","year (?:immediately )?(?:before|after)",
   "ago","since","until","as of","to date","so far","upcoming","subsequent","forthcoming","rolling",
   count+" (?:(?:fiscal|calendar) )?(?:days?|weeks?|months?|quarters?|halves|half|years?|decades?)",
 ];
@@ -28,18 +33,14 @@ const basis = [
   "net of","gross of","ex(?=[–—-])","recurring","continuing operations","discontinued operations",
 ];
 const scope = [
-  "segments?","divisions?","units?","business(?:es)?","subsidiar(?:y|ies)","regions?","regional","products?",
-  "customers?","channels?","partners?","manufacturing","hardware","software","services?","retail",
+  "segments?","divisions?","subsidiar(?:y|ies)","regions?","regional","channels?","retail",
   "sites?","plants?","facilit(?:y|ies)","factor(?:y|ies)","locations?","offices?","campus(?:es)?",
-  // A count of lines can describe the layout. A business or product
-  // qualifier still applies independently of the word "lines".
-  "(?<!\\b"+count+" )lines?",
   "program(?:me)?s?","platforms?","end markets?","verticals?","solutions?","branch(?:es)?","stores?",
   "warehouses?","depots?","operations?","territor(?:y|ies)","portfolios?","brands?","projects?","departments?",
-  "wholesale","distributors?","suppliers?","geographic(?:al)?","domestic","international","overseas","foreign","local","offshore","onshore",
+  "wholesale","distributors?","geographic(?:al)?","domestic","international","overseas","foreign","local","offshore","onshore",
 ];
 const status = [
-  "guidance","estimat(?:e[sd]?|ing)","forecasts?","outlook","targets?","budgets?","plans?","consensus","street",
+  "guidance","estimat(?:e[sd]?|ing)","forecasts?","outlook","budgets?","consensus","street",
   "project(?:ed|ions?)","expect(?:s|ed|ations?)?","internal","preliminary","unaudited","restated","revised",
   "rumou?r(?:s|ed)?","unconfirmed","unverified","unofficial","uncertain","unsubstantiated","speculative",
   "ballpark","rough(?:ly)?","approx(?:imate(?:ly)?)?","indicative","illustrative","hypothetical","scenarios?",
@@ -47,10 +48,10 @@ const status = [
   "what if","drafts?","tentative","provisional","potential","possible","plausible","likely","unlikely",
   "optimistic","pessimistic","upside","downside","sensitivit(?:y|ies)","simulat(?:ed|ion)","modell?ed",
   "guess(?:es)?","guesstimates?","putative","purported","alleged","unvalidated","unapproved",
-  "assum(?:es?|ing|ptions?)","if","proposed","could","would","might","will","predicted","predicts?",
+  "assum(?:es?|ing|ptions?)","proposed","predicted","predicts?",
 ];
 const party = [
-  "competitors?","competition","rivals?","industr(?:y|ies)","sectors?","markets?","benchmarks?",
+  "competitors?","competition","rivals?","industr(?:y|ies)","sectors?",
   "averages?","medians?","percentiles?","quartiles?","cohorts?","comparables?","counterpart(?:y|ies)",
 ];
 const other = [
@@ -99,7 +100,7 @@ const codes = foreign.map(([code])=>code).join("|");
 // without interpreting ordinary words such as "all" or "try" as codes.
 const currencyCode = new RegExp("\\b(?:"+codes+")\\b");
 const currencyCue = new RegExp("\\b(?:in |currency:? )("+codes+")\\b","i");
-const perUnit = /\bper[ –—-]+(?!(?:(?:your|the|our) )?(?:annual report|filing|form|10-[kq]|8-k|20-f|40-f|sec|edgar)\b)\p{L}[\p{L}'’-]*/iu;
+const perUnit = /\bper[ –—-]+(?!(?:my|your|our|his|her|their)\b|(?:the )?(?:annual report|filing|form|10-[kq]|8-k|20-f|40-f|sec|edgar)\b)\p{L}[\p{L}'’-]*/iu;
 const byScope = new WeakMap<string[],RegExp>();
 function business(text:string, company:Company) {
   const names = company.businessNames ?? savedScopes[company.filings.at(-1)?.accession ?? ""];
@@ -107,7 +108,7 @@ function business(text:string, company:Company) {
   if (!byScope.has(names)) byScope.set(names,vocabulary(names.map(escape)));
   return text.match(byScope.get(names)!)?.[0];
 }
-const nouns = new RegExp("\\b(?:"+[...measures.keys()].sort((a,b)=>b.length-a.length).join("|")+"|margins?|income|profits?|loss(?:es)?|earnings|growth)\\b","gi");
+const nouns = new RegExp("\\b(?:"+[...measures.keys()].sort((a,b)=>b.length-a.length).join("|")+"|margins?|income|profits?|loss(?:es)?|earnings)\\b","gi");
 
 // A standalone identifier in a label (e.g. "Region 7") is context.
 // A bare amount attached to a measure remains an editor row.
@@ -115,47 +116,70 @@ export function numberedLabel(text:string) {
   return /\p{L}/u.test(text) && text.search(nouns)<0 && !/\b(?:was|were|is|at|of|to|from) +\d/i.test(text);
 }
 
-// Return the actual words to quote, or nothing. Fiscal dates are bound
-// separately. Compare metric nouns with each item's resolved measure.
-export function qualifies(text:string, company:Company, item?:string, explicit=false):string | undefined {
-  const dated = /\byear\b/i.test(text) || text.search(fiscalYearToken) >= 0;
+// All the vocabularies above are strong. These classes require a complement:
+// a reporting period, an accounting event, or the head/modifier of a label.
+const relativePeriod = /\b(?:this|last|next|prior|previous|current|following) +(?:(?:reporting|calendar) +)?(?:year|quarter|half|month|period|fiscal|fy\d*)\b/i;
+const accounting = /\b(?:before|after) +(?:the +)?(?:(?:one[ -]time|currency|restructuring|special|exceptional|merger|noncash) +)?(?:charges?|tax(?:es)?|restatements?|acquisitions?|mergers?|divestitures?|adjustments?|items?|deal|buyout|write[ -]offs?|impairments?|interest|depreciation|amortization|expenses?|costs?|fees?|restructuring)\b/i;
+const counted = new RegExp("\\b"+count+"$","i");
+const weak = /\b(?:if|will|plans?|targets?|models?|goals?|cases?|growth|business(?:es)?|units?|lines?|products?|partners?|customers?|markets?|manufacturing|hardware|software|services?|suppliers?)\b/gi;
+const figureWord = /^(?:measure|figures?|numbers?|amounts?|values?|metrics?|results?|financials?|rates?|totals?|data|only|revenues?|sales|income|profit|margins?|inventory|spending|performance|estimates?)\b/i;
+function complement(words:string) {
+  const label = words.replace(/^#+\s*|^note[: ]+|[ :;,.!?()*/-]+$/gi,"").trim();
+  for (const match of label.matchAll(weak)) {
+    const left = label.slice(0,match.index).trim();
+    const right = label.slice(match.index+match[0].length).trim();
+    if (counted.test(left) && /^lines?$/i.test(match[0])) continue;
+    if (figureWord.test(right)) return match[0];
+    if (!left && /^if$/i.test(match[0]) && !/^(?:I|you|we)\b/i.test(right)) return match[0];
+    // A label can be followed by its period or audience. A noun inside
+    // a prepositional phrase is not the head of the label.
+    if (right && !/^(?:for|of|from)(?:$| )/i.test(right)) continue;
+    const subject = left.replace(/^.*\bmeasure +for +/i,"");
+    if (!/\b(?:for|of|from|in|on|to|at|with|about|how|what|they|we|you|our|a|an)\b/i.test(subject) && !(right && /^the$/i.test(subject))) return match[0];
+  }
+}
+
+// Return the qualifying words or nothing. Only a heading that explicitly
+// lists the item's measure may also name other measures.
+export function qualifies(text:string, company:Company, item?:string, explicit=false, heading=true):string | undefined {
   text = text.replace(/\s+/g," ");
-  const unit = text.match(perUnit);
+  const unit = text.match(perUnit) ?? text.match(relativePeriod);
   if (unit) return unit[0];
   const issuer = otherIssuer(text,company);
-  if (issuer) return issuer;
+  // A short trading name can also be an ordinary word (Target).
+  if (issuer && (issuer.search(weak)<0 || issuer.includes(" ") || new RegExp(escape(issuer)+"[’']s\\b","i").test(text))) return issuer;
+  const denomination = text.match(money);
+  if (denomination) return denomination[0];
   const own = aliases(company).sort((a,b)=>b.length-a.length);
   const words = text
     .replace(new RegExp("\\b(?:"+own.map(escape).join("|")+")(?=[^\\p{L}\\d]|$)","giu")," ")
     .replace(/\b(?:usd|(?:u\.?s\.?|united states) dollars?)\b/gi," ")
-    // A meeting time and an audience are not reporting periods or business lines.
-    .replace(/\b(?:before|after)\s+(?=(?:we|you|I|they)\s)/gi,match=>dated ? match : " ")
-    .replace(/\b(?:could|would)\s+(?=(?:we|you|I)\s)/gi,"")
-    .replace(/\bfor (?:a|an) (?:(\p{L}+) )?(?:partner|supplier|vendor|distributor)\s*$/iu,
-      (s,industry:string)=>industry && !/^(?:manufacturing|distribution|service)$/i.test(industry) ? s : "")
+    .replace(calendarDate,"@").replace(/(?:\bas of +)?@/gi," ")
+    .replace(documentName," ").replace(fiscalYearToken," ")
     .replace(/\b(?:[Ff]or|[Ww]ith) (\p{Lu}\p{Ll}+(?:(?:, | and | & )\p{Lu}\p{Ll}+)+)[: ]*$/gu,
       (s,names:string)=>names.split(/, | and | & /).every(n=>finance.test(n) || known(n)) ? s : "")
-    .replace(/^this\b(?!\s+(?:fiscal|year|quarter|half|month|week|period|FY))/i,word=>dated ? word : "")
-    .replace(calendar,match=>dated ? match.split(/ +/).slice(0,-1).join(" ") : " ")
-    .replace(documentName," ").replace(fiscalYearToken," ")
-    .replace(/\s+/g," ");
-  const hit = words.match(finance) ?? words.match(money) ?? words.match(currencyCode) ?? words.match(currencyCue) ?? words.match(/\d+|\p{Sc}/u);
+    .replace(/\s+/g," ").trim();
+  const hit = words.match(/\b(?:pre|post|mid)[‐‑–—-]\p{L}+|\bcompany +(?:[a-z]|one|two|three)\b/iu) ??
+    words.match(accounting) ?? words.match(finance) ??
+    words.match(currencyCode) ?? words.match(currencyCue) ?? words.match(/\d+|\p{Sc}/u);
   if (hit) return hit[0];
-  // A peer group has no single issuer. An item explicitly naming the
-  // selected issuer still identifies its own filing in such a group.
-  if (!explicit) {
-    const peer = words.match(/\bpeers?\b/i);
-    if (peer) return peer[0];
-  }
-  const named = business(words,company);
+  const named = business(words,company) ?? complement(words.replace(nouns,"measure"));
   if (named) return named;
-  for (const [token] of words.matchAll(/\b(?:[A-Z]\.){2,}|[\p{L}\p{M}]+/gu)) {
-    if (/^[A-Z.]{2,}$/.test(token)) return token;
+  const comparison = !explicit && words.match(/\b(?:peers?|benchmarks?)\b/i);
+  if (comparison) return comparison[0];
+  const modal = words.match(/\bthey (?:could|would|might|will)\b/i);
+  if (modal) return modal[0];
+  for (const [code] of words.matchAll(/(?<![\w;])(?:[A-Z]\.){2,}|(?<![\w;])[A-Z]{2,}(?![\w;])/g)) {
+    if (places.has(code.replaceAll(".","")) || known(code)) return code;
   }
+  let other: string|undefined;
   for (const [noun] of words.matchAll(nouns)) {
     const name = noun.toLowerCase();
     const measure = measures.get(name);
     const key = measure?.ratio ?? measure?.metric;
-    if (key ? key !== item : !item?.includes(name.replace(/s$/,""))) return noun;
+    if (key ? key === item : item?.includes(name.replace(/s$/,""))) {
+      if (heading) return;
+    } else other ??= noun;
   }
+  return other;
 }

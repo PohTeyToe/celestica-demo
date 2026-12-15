@@ -82,12 +82,15 @@ function salutation(line: string, addressed: boolean) {
   const address = comma < 0 ? rest : rest.slice(0,comma);
   if (!word && !addressed && !/[,–—-]$/.test(address) && !title.test(address.split(/\s/)[0])) return;
   const to = address.replace(/[,!.–—-]$/,"").trim();
-  const recipients = known(to) ? [to] : to.split(join);
+  // An ampersand inside a named team addresses one organization.
+  // A plain list of people still has independent recipients.
+  const organization = /\S +& +\S.* +team$/i.test(to);
+  const recipients = known(to) || organization ? [to] : to.split(join);
   for (const name of recipients) {
-    if (!name || known(name)) continue;
+    if (!name || organization || known(name)) continue;
     if (/[’']s$/i.test(name) || !name.split(/\s+/).every(s=>person.test(s) || title.test(s))) return;
   }
-  return {recipients,length:comma < 0 ? line.length : word.length+comma+1};
+  return {recipients,organization,length:comma < 0 ? line.length : word.length+comma+1};
 }
 
 export function mailBody(text: string, company: Company, qualified: (line:string)=>boolean, hasFigure: (s:string)=>boolean) {
@@ -95,6 +98,7 @@ export function mailBody(text: string, company: Company, qualified: (line:string
     line:m[0].trim(), offset:m.index+m[0].length-m[0].trimStart().length,
   })).filter(l=>l.line);
   const recipients: string[] = [];
+  let organization = false;
   let i = 0;
   for (; i<lines.length; i++) {
     const head = lines[i].line.match(header);
@@ -111,6 +115,7 @@ export function mailBody(text: string, company: Company, qualified: (line:string
     const hello = salutation(first.line,addressed);
     if (hello && (greeting.test(first.line) || known(first.line.replace(/,$/,"")) || !qualified(first.line))) {
       recipients.push(...hello.recipients);
+      organization = hello.organization;
       start += hello.length;
     }
     // A short comma line needs a following name. A dash carries its own.
@@ -136,7 +141,7 @@ export function mailBody(text: string, company: Company, qualified: (line:string
   }
   const own = aliases(company);
   const selected = new Set([...own.map(key),brand(company.legalName)]);
-  const other = recipients.map(n=>n.trim().replace(/^the |\s+team$/gi,"")).find(n=>known(n) && !selected.has(key(n)));
+  const other = recipients.map(n=>n.trim().replace(/^the |\s+team$/gi,"")).find(n=>(known(n) || organization && n.includes("&")) && !selected.has(key(n)));
   const subject = (s: string) => own.some(name=>name && new RegExp(
     "(?:^|\\s)"+name.replace(/[.*+?^$()|[\]{}\\]/g,"\\$&")+"(?=[’'.,\\s]|$)","i"
   ).test(s));

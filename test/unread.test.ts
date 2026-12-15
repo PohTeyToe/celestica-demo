@@ -2,14 +2,17 @@ import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
 import { account, drafts } from "./draft-fixtures.ts";
 import ledger from "./round-22.json" with {type: "json"};
+import changes from "./round-23.json" with {type: "json"};
 
 // Left of > is the 6b97dc4 editor. Right is the new contract. S/D are
 // plain comparisons, M/d have unread text, N has no cell, - has no rows.
 // Positions are 1-based, with b denoting the second member of a pair.
 it("preserves every comparison and records the new labels beside the original ones",()=>{
   const labels = new Map<string,string>();
-  for (const [set,changes] of Object.entries(ledger)) {
-    for (const [change,positions] of Object.entries(changes)) {
+  // Keep the round 22 ledger intact. Apply only changed labels and
+  // the newly frozen review 18 cases on top of its original results.
+  for (const round of [ledger,changes]) for (const [set,entries] of Object.entries(round)) {
+    for (const [change,positions] of Object.entries<string>(entries)) {
       const [before,after] = change.split(">");
       // Missing or extra contact numbers in old editor readings have no
       // cell. A compared number can never drop out or switch sides.
@@ -20,7 +23,8 @@ it("preserves every comparison and records the new labels beside the original on
       expect(i,change).toBe(previous.length);
       for (const position of positions.split(" ")) {
         const id = set+"/"+position;
-        expect(labels.has(id),id).toBe(false);
+        if (round===changes && set!=="review-18") expect(labels.get(id),id).toBe(before);
+        else expect(labels.has(id),id).toBe(false);
         labels.set(id,after);
       }
     }
@@ -36,7 +40,7 @@ it("preserves every comparison and records the new labels beside the original on
     }
     for (const row of rows) for (const quote of row.unread ?? []) {
       expect(row.description.includes('"'+quote+'"') ||
-        row.description.includes("Nearby text not read.") && nearby.some(n=>n.text===quote),id).toBe(true);
+        row.description.includes("Unread text nearby, listed above.") && nearby.some(n=>n.text===quote),id).toBe(true);
     }
     const actual = rows.map(r=>r.unread?.length ? r.status==="same" ? "M" : "d" : r.status[0].toUpperCase()).join("");
     expect(actual || "-",id+" "+text).toBe(labels.get(id));
@@ -61,7 +65,7 @@ it("keeps an unread difference visible even inside a long paragraph",()=>{
   const {figures:[row],summary} = check(long+". FY25 revenue was $11B. Thank you!");
   expect(row.status).toBe("different");
   expect(row.unread).toEqual([long]);
-  expect(row.description).toContain("Number differs, filing says $12.39B. Nearby text not read.");
+  expect(row.description).toContain("Number differs, filing says $12.39B. Unread text nearby, listed above.");
   expect(row.description).not.toContain(long);
   expect(summary.different).toBe(1);
   expect(summary.unread).toBe(1);
@@ -107,10 +111,11 @@ it.each(["Subject: Tuesday","re: Jabil","SUBJECT: Thanks","Re: FY24 revenue was 
     const draft = "  "+title+"  \r\nFrom: Both figures\r\nTo: Team\r\n\r\nYour "+claim+".\r\n\r\nFY25 net income was $929M.";
     const {figures,nearby,summary} = check(draft);
     expect(nearby).toEqual([{text:title,offset:2}]);
+    if (title.includes("$")) expect(figures.shift()).toMatchObject({raw:"$4B",status:"no_cell"});
     expect(figures.map(r=>r.unread)).toEqual([[title],[title]]);
     expect(summary).toMatchObject({same:1,different:1,unread:2});
     for (const r of figures) {
-      expect(r.description).toContain("Nearby text not read.");
+      expect(r.description).toContain("Unread text nearby, listed above.");
       expect(r.description).not.toContain(title);
     }
   });
@@ -118,14 +123,14 @@ it.each(["Subject: Tuesday","re: Jabil","SUBJECT: Thanks","Re: FY24 revenue was 
 it("leaves empty titles and address headers out of the quotes",()=>{
   const headers = "Subject:  \nRe:\t\nTo: Team\nFrom: These figures";
   expect(check(headers+"\n\n"+claim)).toEqual(check(" ".repeat(headers.length+2)+claim));
-  expect(check("Subject: FY25 revenue was $2B.")).toMatchObject({figures:[],nearby:[]});
+  expect(check("Subject: FY25 revenue was $2B.")).toMatchObject({figures:[{raw:"$2B",status:"no_cell"}],nearby:[]});
 });
 
 it("puts shared quotes in document order and keeps the row's own quote inline",()=>{
   const text = "Subject: Team\n\n## Plan\nFor review:\n- In Ontario, "+claim+". One plant only.\n- FY25 net income was $832.5M.\n\nThese are estimates.";
   const {nearby,figures:[first,second]} = check(text);
   expect(nearby.map(n=>n.text)).toEqual(["Subject: Team","## Plan","For review:","One plant only","These are estimates"]);
-  expect(first.description).toContain('Number matches the filing ($12.39B). Not read: "In Ontario". Nearby text not read.');
+  expect(first.description).toContain('Number matches the filing ($12.39B). Not read: "In Ontario". Unread text nearby, listed above.');
   expect(first.unread).toEqual(["In Ontario","One plant only","These are estimates","Subject: Team","## Plan","For review:"]);
   expect(second.unread).toEqual(["These are estimates","Subject: Team","## Plan","For review:"]);
 });

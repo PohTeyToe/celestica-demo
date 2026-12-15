@@ -21,7 +21,6 @@ function check(ticker:string, text:string, expected:string) {
 // The fixture preserves every original Expect entry. Apply the reviewer's
 // own corrections and the explicit annual-cell and paragraph rules here.
 const decisions = new Map<number,string>([
-  [411,"S"],  // Separate prose paragraph without a pointer.
   [247,"S"],  // The day 31 belongs to the date, leaving just the amount.
   [264,"N"],  // Previously S. A person after “per” is not a filing, audience or meeting.
   [281,"SW"], // Only the later level carries a direction.

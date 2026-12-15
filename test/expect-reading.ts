@@ -10,7 +10,7 @@ export function unchecked(row: DraftFigure, text: string) {
     return;
   }
   expect(row.unread?.length ?? 0,text).toBeGreaterThan(0);
-  expect(row.description,text).toMatch(/Not read:|Nearby text not read\./);
+  expect(row.description,text).toMatch(/Not read:|Unread text nearby, listed above\./);
   for (const quote of row.unread!) {
     expect(text).toContain(quote);
   }

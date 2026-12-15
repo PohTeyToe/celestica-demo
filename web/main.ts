@@ -9,8 +9,7 @@ import { replay } from "./trial.ts";
 
 type Scan = { url: string; mentions: Mention[] };
 type Snapshot = { company: LiveCompany; mentions: Scan };
-// Unread matches carry no check mark or green highlight. Keep every
-// difference prominent, including those with a quote.
+// Only a fully checked match is green. Keep every difference prominent.
 const rowStyle = ({status,unread}: {status:string; unread?:string[]}) =>
   status === "same" && unread?.length ? "unread" : status;
 const account = $<HTMLSelectElement>("account");
@@ -355,7 +354,7 @@ function start() {
     syncHighlights();
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>I find each figure, its measure and its fiscal year, and compare the number with the company's annual filing. I call a row checked only when I can account for every other word around it: the rest of its sentence, the rest of its paragraph and any heading above it. What I can't account for, I quote as not read, so you can judge it yourself. Text in other paragraphs is outside what I read, unless it points at the figures (these, those, the numbers above).</p>
+    <p>I find each figure, its measure and its fiscal year, and compare the number with the company's annual filing. A row is fully checked only when I can account for every other word around it: the rest of its sentence, the rest of its paragraph, any heading above it and the subject line. I accept a greeting, a sign-off, a thank-you and "per the 10-K" as they are. Everything else I quote as not read, so you can judge it yourself. Text in other paragraphs is outside what I read, unless it points at the figures (these, those, the numbers above).</p>
     <p>A bare year like 2025 or “last year” gives no cell. Write FY2025. For “up from” or “down from”, date both amounts.</p>
     <p>About, approximately, approx., roughly, around and ~ use the precision you wrote.</p>
     <p>Edits stay in this tab until you run check_draft.</p>`);

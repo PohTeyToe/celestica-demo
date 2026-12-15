@@ -31,15 +31,14 @@ for (const c of EXAMPLES) {
 }
 
 const role = /^(?:team|all|everyone|folks)$/i;
-const header = /^(subject|to|from|re):\s*(.*)$/i;
+export const header = /^(subject|to|from|re):\s*(.*)$/i;
 const greeting = /^(?:hi|hello|hey|dear|hola|greetings|(?:good\s+)?(?:morning|afternoon|evening))(?=$|[,\s])[,\t ]*/i;
 const person = /^(?:[\p{Lu}\p{Lt}\p{Lo}][\p{L}\p{M}’'.-]*|team|all|everyone|folks|the)$/u;
 const join = words("and|or");
 const recipientsSeparator = new RegExp("\\s*(?:,|&|"+join.source+")\\s*","iu");
 export const known = (s:string) => names.has(key(s)) || tickers.has(s);
 
-// The SEC directory is only for resolving who "you" refers to. Never
-// scan a heading or a neighbouring sentence for issuer names.
+// Resolve only the address, never surrounding prose, against the directory.
 function salutation(line: string) {
   const hello = line.match(greeting)?.[0] ?? "";
   const rest = line.slice(hello.length);
@@ -59,39 +58,59 @@ function salutation(line: string) {
 
 const reference = words("you|your|their|they|the company");
 export function mailBody(text: string, company: Company) {
-  const recipients: string[] = [], subjects: Note[] = [];
-  let organization = false, start = text.length, address: Note | undefined;
-  // Keep source positions intact even for headers after a forwarding line.
-  // Titles never supply recipients, dates or claims to the body reader.
-  const body = text.replace(/[^\r\n\u2028\u2029]+/g,(raw,at:number)=>{
-    const line = raw.trim();
-    if (!line) return raw;
-    const offset = at + raw.indexOf(line);
-    const head = line.match(header);
-    if (head) {
-      if (head[2] && /^(?:subject|re)$/i.test(head[1])) subjects.push({text:line,offset});
-      if (start===text.length && /^to$/i.test(head[1])) recipients.push(...head[2].split(recipientsSeparator));
-      return " ".repeat(raw.length);
-    }
-    if (start !== text.length) return raw;
-    start = offset;
-    const hello = salutation(line);
-    if (hello) {
-      // Capitalization alone cannot distinguish an address from a
-      // qualifier. Keep the ambiguous opener for the paragraph to quote.
-      const resolved = hello.recipients.every(name=>role.test(name) || known(name.replace(/ team$/i,"")) ||
-        title.test(name.split(" ")[0]) || recipients.some(r=>key(r)===key(name)));
-      if (!resolved) address = {text:line.slice(0,hello.length).replace(/,$/,""),offset};
-      recipients.push(...hello.recipients);
-      organization = hello.organization;
-      start += hello.length;
-    }
-    return raw;
-  });
+  const recipients: string[] = [], subjects: Note[] = [], headers: Note[] = [];
   const own = aliases(company);
   const selected = new Set([...own.map(key),brand(company.legalName)]);
-  const other = recipients.map(n=>n.trim().replace(/^the |\s+team$/gi,"")).find(n=>(known(n) || organization && n.includes("&")) && !selected.has(key(n)));
+  const recipient = (n:string) => n.trim().replace(/^the |\s+team$/gi,"");
+  const rival = (n:string) => known(n) && !selected.has(key(n));
+  let start = text.length, address: Note | undefined, organization = false;
+  const blank = /^(?:[ \t]*(?:\r?\n|\r(?!\n)|[\u2028\u2029])){2}/;
+  // A blank closes the envelope, as does the first non-header line.
+  // A lone To/From attached directly to prose could be a list label.
+  let envelope = true;
+  for (const m of text.matchAll(/[^\r\n\u2028\u2029]+/g)) {
+    const line = m[0].trim();
+    if (!line) continue;
+    const offset = m.index + m[0].indexOf(line);
+    const after = text.slice(offset+line.length);
+    const head = envelope && line.match(header);
+    if (head) {
+      const subject = /^(?:subject|re)$/i.test(head[1]);
+      const next = after.trimStart().match(/^[^\r\n\u2028\u2029]*/)?.[0] ?? "";
+      if (subject || headers.length || !next || blank.test(after) || header.test(next) ||
+          greeting.test(next) || /@/.test(head[2]) || person.test(head[2])) {
+        const note = {text:line,offset};
+        headers.push(note);
+        if (subject && head[2]) subjects.push(note);
+        if (/^to$/i.test(head[1])) recipients.push(...head[2].split(recipientsSeparator));
+        envelope = !blank.test(after);
+        continue;
+      }
+    }
+    start = m.index;
+    const hello = salutation(line);
+    if (hello) {
+      // An address header cannot vouch for arbitrary capitalised text.
+      // Keep ambiguous inline names, compound addresses and other issuers.
+      const [name] = hello.recipients;
+      const [honorific,surname,extra] = name?.split(" ") ?? [];
+      const separate = hello.length===line.length && blank.test(after);
+      const personal = !extra && (title.test(honorific) ? !!surname :
+        person.test(honorific) && (separate || !surname && recipients.some(r=>key(r)===key(name))));
+      const resolved = !name || hello.recipients.length === 1 && !rival(recipient(name)) &&
+        (role.test(name) || selected.has(key(recipient(name))) || personal);
+      if (!resolved) {
+        const note = {text:line.slice(0,hello.length).replace(/,$/,""),offset};
+        if (hello.recipients.some(n=>rival(recipient(n)))) subjects.push(note);
+        else address = note;
+      }
+      recipients.push(...hello.recipients);
+      organization = hello.organization;
+      start = offset + hello.length;
+    }
+    break;
+  }
+  const other = recipients.map(recipient).find(n=>rival(n) || organization && n.includes("&") && !selected.has(key(n)));
   const subject = named(own);
-  if (/^[ \t]*[\r\n\u2028\u2029][ \t]*[\r\n\u2028\u2029]/.test(body.slice(start).replaceAll("\r\n","\n"))) address = undefined;
-  return {body,start,subjects,address,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
+  return {start,headers,subjects,address,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
 }

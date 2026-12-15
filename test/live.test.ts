@@ -74,7 +74,7 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
         ({written,status,cell,description,unread})));
     }
     expect(scoped.numbers[1].unread).toEqual(["ResMed:"]);
-    expect(scoped.numbers[1].description).toContain("Nearby text not read.");
+    expect(scoped.numbers[1].description).toContain("Unread text nearby, listed above.");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

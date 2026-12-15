@@ -4,13 +4,11 @@ import { known } from "./draft-mail.ts";
 import type { Company } from "./model.ts";
 
 const thanks = /^(?:many thanks|thanks|thank you)(?: again)?$/i;
-const closing = /^(?:cheers|best|sincerely|(?:kind |warm |best )?regards|thanks|thank you)$/i;
-const signature = /^[\p{Lu}\p{Lt}\p{Lo}][\p{L}\p{M}’'.-]*(?: +[\p{Lu}\p{Lt}\p{Lo}][\p{L}\p{M}’'.-]*){0,2}$/u;
+export const closing = /^(?:cheers|best|sincerely|(?:kind |warm |best )?regards|thanks|thank you)$/i;
 const source = /^(?:per|as per|from|in|according to|source:?) (?:(?:the|your) )?(?:10-K|annual report|(?:annual )?filing)$/i;
 export function neutral(text: string) {
   const s = text.trim().replace(/[.,:!?]+$/,"").replace(/\s+/g," ");
-  const [bye,name,...rest] = s.split(/, */);
-  return thanks.test(s) || source.test(s) || (closing.test(bye) && !rest.length && (!name || signature.test(name)));
+  return thanks.test(s) || source.test(s) || closing.test(s);
 }
 
 const metric = words([...measures.keys()].join("|"),"gi");
@@ -50,7 +48,7 @@ export function surround(parts: string[], company: Company, directions: RegExp, 
   }
   // Without punctuation keep the subject, fiscal label and all words
   // attached to the measure. A complement can also precede an amount.
-  const complement = left.match(/\bthat(?:['’]s)?(?:\s+|$)/i) ?? left.match(/^p\.s\.\s+/i);
+  const complement = left.match(/\bthat(?:['’]s)?(?:\s+|$)/i);
   const starts = [left.search(issuer),left.search(subject),left.search(fiscalYearToken),
     complement ? complement.index!+complement[0].length : -1].filter(i=>i>=0);
   const at = Math.min(...starts);

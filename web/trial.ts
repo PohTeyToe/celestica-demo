@@ -111,7 +111,7 @@ function showInspection(cls: Company, mercury: Company, first: Trial, second: Tr
       <blockquote>${esc(omission)}</blockquote>
       <p>Celestica filed on ${shortDate(filing.filed)}. Revenue rose ${increase} (${growth.text}) in FY${year}.</p>
       ${receipt(cls,revenue)}${receipt(cls,previous)}${rawLink(cls.ticker)}`);
-    const email = `Hi Dana,\n\nCelestica’s FY${year} revenue was ${updated ? revenue.text : claim.raw}. FY${year} net income was ${fmtMoney(income.value)}. Could we talk Thursday about where you need more assembly capacity?`;
+    const email = `Hi Dana,\n\nCelestica’s FY${year} revenue was ${updated ? revenue.text : claim.raw}. FY${year} net income was ${fmtMoney(income.value)}.\n\nCould we talk Thursday about where you need more assembly capacity?`;
     revise(cls.ticker, email, activate);
   }
   function mercuryText() {

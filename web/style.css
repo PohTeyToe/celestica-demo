@@ -67,7 +67,7 @@ h1 span { color: var(--signal); white-space: nowrap }
 #folder-tab { position: absolute; top: -15px; left: 24px; font-size: 12px; letter-spacing: .1em; font-weight: 750; color: var(--slate) }
 #passage p { margin-block: 16px }
 #passage .text { margin-top: 10px }
-#review .same b:before { content: "✓ "; font-size: 12px }
+#review .same b:before, #review .unread b:before { content: "✓ "; font-size: 12px }
 #review .no_cell b:before { content: "? "; font-size: 14px }
 .go { fill: #638d83 }
 .match .stop { fill: #bb6471 }

@@ -9,6 +9,10 @@ import { replay } from "./trial.ts";
 
 type Scan = { url: string; mentions: Mention[] };
 type Snapshot = { company: LiveCompany; mentions: Scan };
+// Unread matches carry no check mark or green highlight. Keep every
+// difference prominent, including those with a quote.
+const rowStyle = ({status,unread}: {status:string; unread?:string[]}) =>
+  status === "same" && unread?.length ? "unread" : status;
 const account = $<HTMLSelectElement>("account");
 const input = $<HTMLInputElement>("ticker-input");
 const year = $<HTMLInputElement>("year");
@@ -157,12 +161,12 @@ function check() {
   $("checking").textContent = (summary.same + summary.different) + " compared";
   $("review").innerHTML = `
     <div class="counts">${summaryText(summary)}</div>
-    <ul>${figures.map((f,i) => `<li><button class="${f.status}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
+    <ul>${figures.map((f,i) => `<li><button class="${rowStyle(f)}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
       <b>${esc(f.raw)}</b><span>${esc(f.description)}</span></button></li>`).join("")}</ul>`;
   let at = 0;
   let html = "";
   for (const f of figures) {
-    html += esc(draft.value.slice(at,f.start)) + `<mark class="${f.status}">${esc(f.raw)}</mark>`;
+    html += esc(draft.value.slice(at,f.start)) + `<mark class="${rowStyle(f)}">${esc(f.raw)}</mark>`;
     at = f.end;
   }
   $("highlights").innerHTML = html + esc(draft.value.slice(at)) + "\n";
@@ -257,8 +261,8 @@ async function runTool() {
     }
     const { summary, numbers } = JSON.parse(reply);
     response.innerHTML = `<p>${summary.same + summary.different} compared · ${summaryText(summary)}</p>
-      <ul>${numbers.map((n: {written: string; description: string; status: string}) =>
-        `<li class="${esc(n.status)}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
+      <ul>${numbers.map((n: {written: string; description: string; status: string; unread?: string[]}) =>
+        `<li class="${esc(rowStyle(n))}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
       <details><summary>Full response</summary><pre></pre></details>`;
     response.querySelector("pre")!.textContent = reply;
   } catch {
@@ -321,10 +325,9 @@ function start() {
     syncHighlights();
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>I compare each amount with the named annual filing cell, using the latest year only when the draft gives none.</p>
+    <p>I find each figure, its measure and its fiscal year, and compare the number with the company's annual filing. I call a row checked only when I can account for every other word around it: the rest of its sentence, the rest of its paragraph and any heading above it. What I can't account for, I quote as not read, so you can judge it yourself. Text in other paragraphs is outside what I read, unless it points at the figures (these, those, the numbers above).</p>
     <p>A bare year like 2025 or “last year” gives no cell. Write FY2025. For “up from” or “down from”, date both amounts.</p>
     <p>About, approximately, approx., roughly, around and ~ use the precision you wrote.</p>
-    <p>I quote the introductions, comments, headings and notes I read as neutral beside each comparison.</p>
     <p>Edits stay in this tab until you run check_draft.</p>`);
   $("sop").onclick = () => openDetail("Before you send", `
     <p>Tick each step as you review the sales brief.</p>

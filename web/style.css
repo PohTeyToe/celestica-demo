@@ -130,8 +130,8 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 #review .different b { color: var(--red) }
 #review .same b { color: var(--green) }
 #review .no_cell b { color: var(--slate) }
-#review span, #response li { white-space: pre-line }
-#review span { font-weight: 520; overflow-wrap: anywhere }
+#review span, #response li { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0 }
+#review span { font-weight: 520 }
 #review li button:hover { background: var(--ice) }
 .beneath { margin-top: 20px }
 .beneath .text { flex-shrink: 0 }
@@ -314,6 +314,7 @@ dialog p { margin-block: 14px }
 #draft-text { position: relative; background: transparent; min-height: 198px }
 #highlights { position: absolute; inset: 1px auto 1px 1px; overflow: hidden; pointer-events: none; color: transparent }
 #highlights mark { color: transparent; border-radius: 3px; animation: none }
+#highlights .unread { background: #fff1ce; box-shadow: inset 0 -2px #966300 }
 #highlights .same { background: #d6f5e9; box-shadow: inset 0 -2px var(--green) }
 #highlights .different { background: #ffe0e7; box-shadow: inset 0 -2px var(--red) }
 #highlights .no_cell { background: #e4eaf1; box-shadow: inset 0 -2px var(--slate) }

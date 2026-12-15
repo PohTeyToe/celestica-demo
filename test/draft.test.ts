@@ -11,7 +11,7 @@ function snapshot(ticker: string): Company {
 }
 
 const mercury = snapshot("MRCY");
-const verdict: Record<string, DraftStatus> = { V: "same", W: "different", U: "no_cell" };
+const verdict: Record<string, DraftStatus> = { V: "same", W: "different", U: "no_cell", M: "same", D: "different" };
 
 // One result per amount, in source order. Also check what the editor will select.
 function suite(name: string, cases: [string, string][]) {
@@ -19,7 +19,10 @@ function suite(name: string, cases: [string, string][]) {
     it.each(cases)("%s", (sentence, expected) => {
       const report = checkDraft(sentence, mercury);
       expect(report.figures.map(f => f.status)).toEqual([...expected].map(code => verdict[code]));
-      for (const f of report.figures) expect(sentence.slice(f.start, f.end)).toBe(f.raw);
+      for (const [i,f] of report.figures.entries()) {
+        expect(sentence.slice(f.start, f.end)).toBe(f.raw);
+        if ("MD".includes(expected[i])) expect(f.unread?.length).toBeGreaterThan(0);
+      }
     });
   });
 }
@@ -45,7 +48,7 @@ suite("Mercury filing checks", [
   ["Calendar year 2025 revenue was $912.0M.", "U"],
   ["FY2025 revenue was EUR $912.0M.", "U"],
   ["FY2025 revenue was $912.0M CAD.", "U"],
-  ["FY2025 net income was $37.9M profit, not a loss.", "U"],
+  ["FY2025 net income was $37.9M profit, not a loss.", "D"],
   ["FY2025 revenue will be $912.0M.", "U"],
   ["FY2025 revenue was $912.0M per month.", "U"],
   ["FY2025 gross margin was $254.5M.", "U"],
@@ -191,12 +194,12 @@ it.each(EXAMPLES)("represents even small nonzero amounts faithfully for $ticker"
 });
 
 suite("Soft wraps, headings and trailing qualifications", [
-  ["FY2025 revenue was $912.0M\nCAD.", "U"],
-  ["FY2025 revenue was $912.0M\r\nEUR.", "U"],
-  ["FY2025 revenue was $912.0M\nper quarter.", "U"],
+  ["FY2025 revenue was $912.0M\nCAD.", "M"],
+  ["FY2025 revenue was $912.0M\r\nEUR.", "M"],
+  ["FY2025 revenue was $912.0M\nper quarter.", "M"],
   ["FY2025 revenue was $912.0M\nfor Apple.", "U"],
   ["FY2025 revenue was $912.0M\nin calendar year 2025.", "U"],
-  ["FY2025 revenue was $912.0M\nwill be.", "U"],
+  ["FY2025 revenue was $912.0M\nwill be.", "M"],
   ["FY2025 net income was $37.9M\nloss.", "V"],
   ["FY2025 net income was $37.9M\nprofit.", "W"],
   ["FY2025 revenue was nine hundred and twelve million dollars.", "U"],
@@ -264,5 +267,5 @@ suite("A qualifier cannot be hidden by whitespace, a numeral or a citation", [
   ["FY2025 revenue was USD [FY2025, us-gaap:InventoryNet, 0001049521-25-000024] $912M.", "U"],
   ["FY2025 revenue was $912M, an increase of -9.2%.", "UU"],
   ["FY2025 revenue was $912M, an increase of $9.2M.", "UU"],
-  ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "UU"], // Previously VV. The denial applies to both amounts.
+  ["FY2025 revenue was $912M, an increase of 9.2%. Not USD.", "MM"], // Previously VV. The denial applies to both amounts.
 ]);

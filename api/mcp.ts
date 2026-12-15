@@ -50,7 +50,7 @@ export function buildMcpServer(): McpServer {
   });
 
   server.registerTool("check_draft", {
-    description: "Compare numbers with named annual USD filing cells as filed, excluding amendments and later restatements. Give the metric and amount. A simple sentence shares one year. Use FY25 or FY2025. A bare year does not identify a filing. Only drafts without any years default to the latest filing. Date each claim in comparisons. Give each move its own sentence. Keep headings and qualifiers with the claim. Sign a neutral change with + or −. Two amounts require an earlier base and a later target. Extra claims leave the whole sentence without cells. Give annual growth with at most one amount and only the preceding year as its base. Approximate amounts are compared at the written precision. Each number returns same, different or no_cell. Check the company, year and currency yourself.",
+    description: "Compare numbers with named annual USD filing cells as filed, excluding amendments and later restatements. Give the metric and amount. A simple sentence shares one year. Use FY25 or FY2025. A bare year does not identify a filing. Only drafts without any years default to the latest filing. Date each claim in comparisons. Give each move its own sentence. Keep headings and qualifiers with the claim. Sign a neutral change with + or −. Two amounts require an earlier base and a later target. Extra claims leave the whole sentence without cells. Give annual growth with at most one amount and only the preceding year as its base. Approximate amounts are compared at the written precision. Each number returns same, different or no_cell. The unread array quotes any surrounding text outside the comparison. Only rows without unread text can be checked. Check the company, year and currency yourself.",
     inputSchema: z.object({ ticker, text: z.string().max(MAX_DRAFT) }),
   }, async ({ ticker: t, text: draft }) => {
     try {
@@ -58,7 +58,7 @@ export function buildMcpServer(): McpServer {
       const { figures, summary } = checkDraft(draft, c);
       return text({
         company: c.name, ticker: c.ticker, summary,
-        numbers: figures.map(({raw, status, cell, description}) => ({written: raw, status, cell, description})),
+        numbers: figures.map(({raw, status, cell, description, unread=[]}) => ({written: raw, status, cell, description, unread})),
       });
     } catch (e) { return fail(e); }
   });

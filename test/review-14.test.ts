@@ -1,3 +1,4 @@
+import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -22,7 +23,7 @@ it.each(review)("review 14 %s %s %s",(_id,ticker,_kind,text,record)=>{
     expect(i,text+" "+raw).toBeGreaterThanOrEqual(0);
     const f = figures.splice(i,1)[0];
     const [truth,metric,year] = label.split(":");
-    if (truth === "N") expect(f.status).toBe("no_cell");
+    if (truth === "N") unchecked(f,text);
     if (truth === "F") expect(f.status).not.toBe("same");
     if (truth === "T") {
       expect(f.status).not.toBe("different");
@@ -39,7 +40,7 @@ it.each(review)("review 14 %s %s %s",(_id,ticker,_kind,text,record)=>{
 // Retain the original codes alongside the current verdict where the pointer rule changed it.
 const examples:[string,string,string,string,string?][] = read("test/fixtures/context-18");
 it.each(examples)("new %s %s %s",(ticker,_,text,original,codes=original)=>{
-  expect(rows(text,ticker).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+  historical(rows(text,ticker),codes,text);
 });
 
 const claim = "FY2025 revenue was $12.39B.";
@@ -50,14 +51,15 @@ it.each(["Why this matters","Quick update before our call","Size of the business
 ])("quotes neutral heading %s on both comparisons",heading=>{
   const pair = rows(heading+":\n- FY25 revenue: $12.39B\n\n- FY25 revenue: $9.65B");
   expect(pair.map(f=>f.status)).toEqual(["same","different"]);
-  for (const row of pair) expect(row.description).toContain('under "' + heading + '"');
+  for (const row of pair) expect(row.unread ?? []).toEqual(heading==="From the 10-K" ? [] : [heading+":"]);
 });
 
 it.each(["Mid-year","Pre-acquisition","Post-merger","Analyst model","Stretch goal","Company A","Plan","Target numbers",
   "Cloud business","Growth rates","Before the deal","After restatement","After the adjustments","Before tax","Last fiscal year",
   "This quarter","Previous month","Next half","Prior period","JBL","APAC","UK","CCS","JPY","July","June to August",
 ])("blocks %s across gaps",heading=>{
-  expect(rows(heading+":\n\n\n- "+claim+"\n\n\n- "+claim)).toMatchObject([{status:"no_cell"},{status:"no_cell"}]);
+  const text=heading+":\n\n\n- "+claim+"\n\n\n- "+claim;
+  historical(rows(text),"NN",text);
 });
 
 it.each([
@@ -71,21 +73,17 @@ it.each([
   [claim+"\n\nNumbers above use euros.\n\n"+claim,"ns"],
   [claim+"\n\nAll figures exclude services.\n\n"+claim,"nn"],
   ["Everything below is non-GAAP.\n- "+claim,"n"],
-  ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"nn"],
+  ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"ss"], // Previously nn. The subject contains no pointer.
   [claim+" That's great. It excludes inventory.","n"], // Previously s. The subject refers to the figure.
   [claim+" I'll bring the forecast. Will you join us?","s"],
   ["Revenue was $12.39B.\n\nAdjusted:\n- "+claim,"nn"],
 ])("context is local or directed in %s",(text,expected)=>{
-  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+  historical(rows(text),expected,text);
 });
-it("quotes only context the reader applied, after the named cell",()=>{
-  expect(rows(claim)[0].description).not.toContain('"');
-  expect(rows(claim+" I'll bring the forecast.")[0].description).not.toContain('"');
-  expect(rows(claim+" These are from the filing.")[0].description).toContain('note "These are from the filing"');
-  expect(rows("Figures below are from the filing.\n\n"+claim)[0].description).toContain('under "Figures below are from the filing"');
-  const long = rows("Context for Thursday ".repeat(25)+":\n- "+claim)[0].description;
-  expect(long).toContain('under "Context');
-  expect(long.split("\n")[1].length).toBeLessThanOrEqual(88);
+it("keeps complete quotes in source order",()=>{
+  const long = "Context for Thursday ".repeat(25)+":";
+  const [row] = rows(long+"\n- "+claim+" I'll bring the forecast. These are from the filing.");
+  expect(row.unread).toEqual(["I'll bring the forecast","These are from the filing",long]);
 });
 
 it.each([
@@ -104,13 +102,13 @@ it.each([
   ["Revenue and net income:\n- FY25 gross margin: 12.1%","n"],
   ["FY25:\n- Revenue: $12.39B\n\n\n- Net income: $832.5M","ss"],
   ["Adjusted:\n- "+claim+"\n\nI saw Celestica reported FY25 net income of $832.5M.","ns"],
-  ["Subject: Adjusted earnings\nHi Dana,\n- "+claim+"\n\nBest,\nJo\nP.S. "+claim,"nn"],
+  ["Subject: Adjusted earnings\nHi Dana,\n- "+claim+"\n\nBest,\nJo\nP.S. "+claim,"ss"], // Previously nn. The subject contains no pointer.
   ["Subject: FYI\n\nHi Dee,\n\n"+claim+" All amounts are preliminary.","n"],
   ["Headline numbers for the meeting:\n- "+claim+"\n- FY2025 net income: $832.5M\nBoth amounts are non-GAAP.","nn"],
   [claim+" We will discuss any change in the forecast. The figures are adjusted.","n"],
   ["## FY25\n\n- Revenue: $12.39B\n\n## FY24\n\n- Revenue: $9.65B","ss"],
 ])("preserves the reach of %s",(text,expected)=>{
-  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+  historical(rows(text),expected,text);
 });
 
 it.each([
@@ -129,13 +127,13 @@ it.each([
   [claim+" Their manager is checking the forecast.","s"],
   [claim+" We discussed the estimates. Those amounts exclude the acquisition.","n"],
   [claim+" Adjusted for currency.","n"],
-  ["Subject: estimates\nHi team,\n\n"+claim+"\n\nBest,\nJo\nP.S. "+claim,"nn"],
+  ["Subject: estimates\nHi team,\n\n"+claim+"\n\nBest,\nJo\nP.S. "+claim,"ss"], // Previously nn. The subject contains no pointer.
   ["The attached figures are non-GAAP.\n\n"+claim,"n"],
   ["Before we closed FY25:\n- Revenue: $12.39B","s"],
   ["Freeform ABCDEFGHIJK:\n- "+claim,"s"],
   ["Company B:\n- "+claim,"n"],
 ])("reads a paragraph and its items in %s",(text,expected)=>{
-  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+  historical(rows(text),expected,text);
 });
 
 it.each([
@@ -144,9 +142,9 @@ it.each([
   ["Adjusted.\n- "+claim+"\n\n- "+claim+"\n\n"+claim,"nns"],
   ["The amounts are adjusted.\n\n"+claim,"s"],
   ["- "+claim+"\n- "+claim+"\nResults are adjusted.","nn"],
-  ["- "+claim+"\n- "+claim+"\nEstimate, not actual.","nn"],
+  ["- "+claim+"\n- "+claim+"\nEstimate, not actual.","sn"],
   [claim+" Our group will discuss guidance tomorrow.","s"],
   [claim+" These amounts will be revised.","n"],
 ])("distinguishes a list introduction from a prose paragraph in %s",(text,expected)=>{
-  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+  historical(rows(text),expected,text);
 });

@@ -21,7 +21,6 @@ export type Company = {
   legalName: string;
   cik: number;
   market: string;
-  businessNames?: string[];
   fiscalYearEnd: string;
   sources: { companyfacts: string; submissions: string };
   filings: Filing[];

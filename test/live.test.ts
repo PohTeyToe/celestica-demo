@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
+import { checkDraft } from "../src/draft-check.ts";
 import { GET as company } from "../api/company.ts";
 import { POST as mcp } from "../api/mcp.ts";
 import * as sec from "../api/_sec.ts";
@@ -49,21 +50,28 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
   try {
     const page = await (await company(new Request("http://localhost/api/company?cik="+c.cik))).json();
     const live = await call("get_account_brief", {ticker:"MRCY"});
-    expect(page.businessNames).toEqual(["Optical Devices"]);
+    expect(mock.mock.calls.some(([url]) => url.endsWith(".htm"))).toBe(false);
     const subset = await call("check_draft", {ticker:"MRCY",text:"Optical Devices:\n- FY2025 revenue was $912.0M."});
-    expect(subset.numbers[0]).toMatchObject({status:"no_cell",description:expect.stringContaining("Optical Devices")});
+    expect(subset.numbers[0]).toMatchObject({status:"same",unread:["Optical Devices:"]});
     expect(page.segment.label).toBe("ATS: Aerospace and Defense");
     expect(page.segmentNote).toBe("our pick");
     expect(live.celesticaSegment).toBe(page.segment.label+" · "+page.segmentNote);
     const result = await call("check_draft", {ticker:"MRCY",text:"FY2025 revenue was $0B. FY2025 revenue was $0.9B."});
-    expect(result.summary).toEqual({figures:2,same:1,different:1,no_cell:0});
+    expect(result.summary).toEqual({figures:2,same:1,different:1,no_cell:0,unread:0});
     expect(result.numbers.map((n: {status:string})=>n.status)).toEqual(["different","same"]);
     const draft = "FY2025 revenue was $912.0M\r\nEUR.";
     const mixed = "FY2025 revenue was $912.0M.\n\nResMed:\nFY2025 revenue was $912.0M.";
     const wrapped = await call("check_draft", { ticker: "MRCY", text: draft });
-    expect(wrapped.summary).toEqual({ figures: 1, same: 0, different: 0, no_cell: 1 });
+    expect(wrapped.summary).toEqual({ figures: 1, same: 1, different: 0, no_cell: 0, unread: 1 });
     const scoped = await call("check_draft", { ticker: "MRCY", text: mixed });
-    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "no_cell"]);
+    expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "same"]);
+    for (const text of [draft,mixed,"FY2025 revenue was $912.0M.","In Lisbon, FY2025 revenue was $900M. These are estimates.","2025 revenue was $1B."]) {
+      const result = await call("check_draft",{ticker:"MRCY",text});
+      const editor = checkDraft(text,page);
+      expect(result.summary).toEqual(editor.summary);
+      expect(result.numbers).toEqual(editor.figures.map(({raw:written,status,cell,description,unread=[]})=>
+        ({written,status,cell,description,unread})));
+    }
     expect(scoped.numbers[1].description).toContain("ResMed:");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {

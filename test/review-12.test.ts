@@ -1,3 +1,4 @@
+import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -27,7 +28,7 @@ it.each(review)("review 12 %s, %s %s %s %s",(id,ticker,_kind,_ordinary,_case,tex
   for (const [i,f] of figures.entries()) {
     const [,label,live,previous] = expected[i];
     const [truth,metric,year] = label.split(":");
-    if (truth === "N") expect(f.status,text).toBe("no_cell");
+    if (truth === "N") unchecked(f,text);
     if (truth === "F") expect(f.status,text).not.toBe("same");
     if (truth !== "T") continue;
     expect(f.status,text).not.toBe("different");
@@ -67,7 +68,7 @@ it.each([
   ["FY25 figures\n• Net income: $832.5M\n  Including the divestiture.\n• Revenue: $12.39B", "NS"],
   ["P.S. I saw that FY25 revenue was $12.39B.", "S"],
 ])("checks wrapped claims, years and sections in %s",(draft,codes)=>{
-  expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));
+  historical(rows("CLS",draft),codes,draft);
 });
 
 // Unseen field set. Each symbol describes a financial figure in order.
@@ -80,8 +81,8 @@ for (const set of ["field-emails","field-lists"]) {
     expect(figures).toHaveLength(labels.length);
     for (const [i,f] of figures.entries()) {
       expect(f.raw).toMatch(/[$%]/);
-      if (labels[i] === "N") expect(f.status).toBe("no_cell");
-      if (f.cell) expect(f.status).toBe(labels[i] === "T" ? "same" : "different");
+      if (labels[i] === "N") unchecked(f,draft);
+      else if (f.cell) expect(f.status).toBe(labels[i] === "T" ? "same" : "different");
     }
   });
 }
@@ -105,7 +106,7 @@ it.each([
   ["US results\n- FY25 revenue: $12.39B","S"],
   ["Quick notes on the call\n- FY25 sales: $12.39B\n- FY25 operating income: $1.04B","SS"],
 ])("keeps names, wraps and scope unambiguous in %s",(draft,codes)=>{
-  expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));
+  historical(rows("CLS",draft),codes,draft);
 });
 
 it.each([
@@ -118,7 +119,7 @@ it.each([
   ["Revenue was $12.39B in FY25,\nup 28.5%.", "same"],
 ])("retains a figure after a short first line in %s",(draft,status)=>{
   const result = rows("CLS",draft);
-  expect(result.map(r=>r.status)).toEqual(draft.match(/[$%]/g)!.map(()=>status));
+  historical(result,status[0].repeat(draft.match(/[$%]/g)!.length),draft);
 });
 
 it.each([

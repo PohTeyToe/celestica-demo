@@ -77,6 +77,6 @@
   ["FORM","The February close\n\n- FY25 inventory: $110.9M","N"],
   ["CLS","YTD on the handout:\nRevenue: $12.39B","N"],
   ["MRCY","Sales from the Canadian channel:\n- FY26 revenue: $983.6M","N"],
-  ["FORM","On a constant-currency basis\n\nFY25 revenue was $785.0M.","N"],
+  ["FORM","On a constant-currency basis\n\nFY25 revenue was $785.0M.","N","S"],
   ["CLS","FY25 net income: $832.5M. These are unaudited.","N"]
 ]

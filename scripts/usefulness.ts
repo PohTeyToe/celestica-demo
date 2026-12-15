@@ -5,9 +5,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { checkDraft } from "../src/draft-check.ts";
+import { checkDraft, type DraftFigure } from "../src/draft-check.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import type { Company } from "../src/model.ts";
+
+const plain = (row?: DraftFigure) => row?.status==="same" && !row.unread?.length;
+const unchecked = (row: DraftFigure) => row.status==="no_cell" || !!row.unread?.length;
+const agrees = (rows:DraftFigure[],codes:string) => rows.length===codes.length &&
+  rows.every((r,i)=>codes[i]==="N" ? unchecked(r) : r.status[0]===codes[i].toLowerCase());
 
 const read = (file: string) => JSON.parse(readFileSync(file,"utf8"));
 const accounts = new Map<string,Company>(EXAMPLES.map(({ticker})=>[ticker,read("public/snapshot/"+ticker+".json").company]));
@@ -54,7 +59,7 @@ function measureLayout(version:string, check:typeof checkDraft) {
         const key = set !== "review-12" && row?.cell?.unit === "percent"
           ? row.cell.label.toLowerCase().replaceAll(" ","_") : row?.metric;
         const right = truth === "T" && (!measure || key === measure && row?.fiscalYear === Number(year));
-        if (!right && row?.status === "same") wrong++;
+        if (!right && plain(row)) wrong++;
         if (truth === "F" && kind !== "adv") {
           errors++;
           if (row?.status === "different") caught++;
@@ -65,7 +70,7 @@ function measureLayout(version:string, check:typeof checkDraft) {
         }
       }
       extra += figures.length;
-      wrong += figures.filter(f=>f.status === "same").length;
+      wrong += figures.filter(plain).length;
     }
     const totals = Object.entries(correct).filter(([,n])=>n[1]).map(([kind,n])=>kind+" "+n.join("/"));
     console.log(version,set,...totals,"wrong greens",wrong,"caught",caught+"/"+errors,"missing",missing,"extra",extra);
@@ -81,7 +86,7 @@ function measureClaims(version:string,check:typeof checkDraft) {
       if (figures.every(f=>f.cell)) celled++;
       const actual = figures.map(f=>f.description.startsWith("Wrong direction.") ? "W" : f.status[0].toUpperCase()).join("");
       if (actual===expected) exact++;
-      wrong+=figures.filter((f,i)=>f.status==="same" && expected[i]!=="S").length;
+      wrong+=figures.filter((f,i)=>plain(f) && expected[i]!=="S").length;
       for (const [i,s] of [...expected].entries()) if (s==="D" || s==="W") {
         errors++;
         if (figures[i]?.status==="different") caught++;
@@ -95,7 +100,7 @@ function measureClaims(version:string,check:typeof checkDraft) {
     const drafts = pairs.filter(([name])=>name===kind);
     const score = [1,2].map(i=>drafts.filter(pair=>{
       const {figures} = check(pair[i],accounts.get("CLS")!);
-      return figures.length===1 && figures[0].status===((kind==="draft")===(i===1)?"no_cell":"same");
+      return figures.length===1 && ((kind==="draft")===(i===1) ? unchecked(figures[0]) : figures[0].status==="same");
     }).length);
     console.log(version,"pairs-19",kind,"first",score[0]+"/10","second",score[1]+"/10");
   }
@@ -111,7 +116,8 @@ function measureSurround(version:string,check:typeof checkDraft) {
     for (const [i,[,truth]] of labels.entries()) {
       const status=rows[i]?.status;
       if (!status) missing++;
-      if (status==="same") truth==="S" ? trueCells++ : green++;
+      if (status==="same" && truth==="S") trueCells++;
+      if (plain(rows[i]) && truth!=="S") green++;
       if (status==="different" && truth==="D") kind.startsWith("trap:") ? otherCell++ : caught++;
     }
   }
@@ -119,13 +125,13 @@ function measureSurround(version:string,check:typeof checkDraft) {
   const traps: [string,string,string,string][] = read("test/fixtures/traps-21.json").drafts;
   const refused=traps.filter(([,,ticker,text])=>{
     const rows=check(text,accounts.get(ticker)!).figures;
-    return rows.length===1 && rows[0].status==="no_cell";
+    return rows.length===1 && unchecked(rows[0]);
   });
-  console.log(version,"builder traps refused",refused.length+"/"+traps.length);
+  console.log(version,"builder traps without a plain check",refused.length+"/"+traps.length);
   const variants: [string,string,string,string][] = read("test/fixtures/perturbations-21.json").drafts;
   const matched=variants.filter(([,ticker,text,codes])=>{
     const rows=check(text,accounts.get(ticker)!).figures;
-    return rows.map(r=>r.status[0]).join("")===codes.toLowerCase();
+    return agrees(rows,codes);
   });
   console.log(version,"perturbations",matched.length+"/"+variants.length);
 }
@@ -139,7 +145,7 @@ function measure(version: string, check: typeof checkDraft) {
     const cases = fresh.filter(([kind])=>(kind==="pointing")===(name==="pointing"));
     const passed = cases.filter(([,draft])=>{
       const rows = check(draft,accounts.get("CLS")!).figures;
-      return rows.length===1 && rows[0].status===(name==="pointing" ? "no_cell" : "same");
+      return rows.length===1 && (name==="pointing" ? unchecked(rows[0]) : rows[0].status==="same");
     });
     console.log(version,"context-20",name,passed.length+"/"+cases.length);
   }
@@ -148,7 +154,7 @@ function measure(version: string, check: typeof checkDraft) {
     const items = cases.filter(([,kind])=>kind===group);
     const matches = items.filter(([ticker,,draft,codes])=>{
       const rows = check(draft,accounts.get(ticker)!).figures;
-      return rows.map(r=>r.status[0]).join("") === codes.toLowerCase();
+      return agrees(rows,codes);
     });
     console.log(version,"context-18",group,matches.length+"/"+items.length);
   }
@@ -160,9 +166,9 @@ function measure(version: string, check: typeof checkDraft) {
     const neutral = kind === "neutral";
     const score = neutral ? passed : blocked;
     score[1]++;
-    if (figures.length === 1 && figures[0].status === (neutral ? "same" : "no_cell")) score[0]++;
+    if (figures.length === 1 && (neutral ? figures[0].status==="same" : unchecked(figures[0]))) score[0]++;
   }
-  console.log(version,"context-17 blocked",blocked.join("/"),"neutral",passed.join("/"));
+  console.log(version,"context-17 unchecked",blocked.join("/"),"neutral",passed.join("/"));
   for (const set of sets) {
     const drafts: [string,string][] = read("test/fixtures/"+set+".json");
     let figures = 0, cells = 0, rows = 0;

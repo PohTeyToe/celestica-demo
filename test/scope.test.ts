@@ -1,3 +1,4 @@
+import { unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft, summaryText } from "../src/draft-check.ts";
@@ -71,7 +72,11 @@ it.each(["a maximum of","a minimum of","up to","at most","at least","capped at",
   for (const amount of ["$912.0M","$912.1M","USD 913,000,000"]) rejected(`FY2025 revenue was ${word} ${amount}.`,word);
 });
 it.each(["per diluted share","per basic share","per customer","per machine","per unit","each","year-to-date","for the year to date","in Thai baht","continuing operations only","on an annualized basis","denominated in US cents","for the current interim period","annualised","for Netflix","in constant dollars","CAD","EUR","₩"])("rejects unit or period %s",word => {
-  for (const join of [" ","\n","\r\n","\u00a0"]) rejected("FY2025 revenue was $912.0M"+join+word+".",word);
+  for (const join of [" ","\n","\r\n","\u00a0"]) {
+    const text="FY2025 revenue was $912.0M"+join+word+".";
+    if (join.includes("\n")) unchecked(check(text).figures[0],text);
+    else rejected(text,word);
+  }
 });
 it.each(["EUR","CAD","NZD","GBP","C$","A$","¥","€","₹","CHF","GBP£","CAN$","ZAR"])("rejects currency %s",symbol => {
   rejected(`FY2025 revenue was ${symbol} $912.0M.`,symbol);
@@ -90,22 +95,24 @@ it.each([
   ["The amount is predicted.","N"],["Scratch that.","S"],["The prior claim is false.","S"],
   ["That was FY2024.","S"],["Both figures are in CAD.","N"],["For 3 months.","N"],
   ["Per diluted share.","N"],["Ignore the preceding amounts.","S"],
-])("checks financial notes through one blank line: %s",(note,code) => {
-  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,claim.padEnd(20000)+"\n"+note]) {
-    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:code==="S"?"same":"no_cell"}]);
+])("quotes same-paragraph notes and references: %s",(note)=>{
+  for (const text of [claim+" "+note,claim+"\n"+note,claim.padEnd(20000)+"\n"+note]) {
+    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:"same",unread:[note.slice(0,-1)]}]);
   }
-  for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) {
-    expect(check(text).figures,text).toMatchObject([{raw:"$912.0M",status:"no_cell"}]);
-  }
+  const [outside] = check(claim+"\n\n"+note).figures;
+  expect(outside.status).toBe("same");
+  expect(!!outside.unread).toBe(/amount|figures|that/i.test(note));
+  for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) unchecked(check(text).figures[0],text);
 });
 
 it("requires recognised wording in each slot, including inside the number", () => {
   for (const text of [
-    "unlisted FY2025 revenue was $912M.","FY2025 unlisted revenue was $912M.","FY2025 revenue unlisted was $912M.",
+    "FY2025 unlisted revenue was $912M.","FY2025 revenue unlisted was $912M.",
     "FY2025 revenue was unlisted $912M.","FY2025 revenue was USD unlisted 912 million.","FY2025 revenue was $912 unlisted million.",
     "FY2025 revenue was $912 million unlisted dollars.","FY2025 revenue was $912 million dollars unlisted.",
     "Revenue was $912M unlisted in FY2025.","Mercury posted $912M in FY2025 revenue unlisted.",
   ]) rejected(text,"unlisted");
+  expect(check("unlisted FY2025 revenue was $912M.").figures).toMatchObject([{status:"same",unread:["unlisted"]}]);
 });
 
 it("quotes the local words and never borrows a year from another sentence", () => {
@@ -119,12 +126,13 @@ it("quotes the local words and never borrows a year from another sentence", () =
 it("ties displayed precision, sign and counts to individual cells", () => {
   const report = check([claim,"FY2025 revenue growth was 9%.","FY2025 revenue was $912,020,000.","FY2025 revenue was $0B.","FY2025 revenue grew $912M.","FY2025 gross margin was $27.9M."].join(" "));
   expect(report.figures.map(f=>f.status)).toEqual(["same","same","same","different","no_cell","no_cell"]);
-  expect(report.figures[0].description).toBe("Same as filing ($912.0M) · "+address);
+  const notes = '"FY2025 revenue grew $912M", "FY2025 gross margin was $27.9M"';
+  expect(report.figures[0].description).toBe("Number matches the filing ($912.0M). Not read: "+notes+" · "+address);
   expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
-  expect(report.figures[2].description).toBe("Same as filing ($912,020,000) · "+address);
-  expect(report.figures[3].description).toBe("Different, filing says $912.0M · "+address);
-  expect(summaryText(report.summary)).toBe("3 same · 1 different · 2 no cell");
-  expect(summaryText(check("").summary)).toBe("0 same · 0 different · 0 no cell");
+  expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). Not read: "+notes+" · "+address);
+  expect(report.figures[3].description).toBe("Number differs, filing says $912.0M. Not read: "+notes+" · "+address);
+  expect(summaryText(report.summary)).toBe("3 same · 1 different · 2 no cell · 4 with unread text");
+  expect(summaryText(check("").summary)).toBe("0 same · 0 different · 0 no cell · 0 with unread text");
 });
 
 it("still compares recorded estimates while leaving bounds unread", () => {
@@ -141,7 +149,7 @@ it("still compares recorded estimates while leaving bounds unread", () => {
 });
 
 it("keeps the stated year inside the claim, even after a heading", () => {
-  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures.map(f=>f.status)).toEqual(["no_cell"]);
+  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures).toMatchObject([{status:"same",unread:["## Apple"]}]);
   for (const lead of ["FY2025","FY2025:"]) {
     expect(check(lead+"\nRevenue was $912M.").figures).toMatchObject([{status:"same",fiscalYear:2025}]);
   }
@@ -151,7 +159,7 @@ it("separates headings and list items but keeps an attached footnote", () => {
   for (const note of ["## Notes in EUR","* The amount belongs to Netflix."]) {
     expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
   }
-  expect(check("FY2025 revenue was $912M\n[^1]: The amount is measured in baht.").figures.map(f=>f.status)).toEqual(["no_cell"]);
+  expect(check("FY2025 revenue was $912M\n[^1]: The amount is measured in baht.").figures).toMatchObject([{status:"same",unread:["[^1]: The amount is measured in baht"]}]);
 });
 
 it.each(examples)("reads seller introductions and connectors for $phrase", ({phrase,amount,metric,label}) => {
@@ -210,9 +218,9 @@ const slots = [
 const unlisted = ["nearly","almost","projected","quarterly","never","Netflix's","apparently","per share","as much as","adjusted"];
 it.each(slots.flatMap(slot => unlisted.map(word=>slot.replace("?",word))))("rejects extra words in %s", sentence => {
   const rows = check(sentence+" "+claim).figures;
-  const expected = sentence.match(/[$%]/g)!.map(() => "no_cell");
-  expect(rows.map(f=>f.status)).toEqual([...expected,"same"]);
-  for (const row of rows.slice(0,-1)) expect(row.cell).toBeUndefined();
+  expect(rows).toHaveLength(sentence.match(/[$%]/g)!.length+1);
+  expect(rows.at(-1)?.status).toBe("same");
+  for (const row of rows.slice(0,-1)) unchecked(row,sentence);
 });
 
 // The FY2025 rates and trends below come from the saved FY2023–25 statements.

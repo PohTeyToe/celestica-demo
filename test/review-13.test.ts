@@ -1,3 +1,4 @@
+import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -22,7 +23,7 @@ it.each(review)("review 13 %s %s %s",(_id,ticker,family,text,record)=>{
   expect(rows.map(f=>f.raw),text).toEqual(labels.map(([raw])=>raw));
   rows.forEach((f,i)=>{
     const [truth,metric,year] = labels[i][1].split(":");
-    if (truth === "N") expect(f.status,text).toBe("no_cell");
+    if (truth === "N") unchecked(f,text);
     if (truth === "F") expect(f.status,text).toBe("different");
     // A dated level under a relative heading is deliberately unreadable.
     // Table grids and a date embedded in a metric are outside the grammar.
@@ -43,9 +44,7 @@ const field: [string,string,string,string?,string?][] = read("test/fixtures/cont
 it.each(field)("builder context %s %s",(ticker,text,original,previous=original,codes=previous)=>{
   const rows = check(ticker,text);
   expect(rows.map(f=>f.raw)).toEqual(text.match(/-?\$[\d.]+[MB]|[\d.]+%/g));
-  rows.forEach((f,i)=>{
-    expect(f.status).toBe(codes[i] === "N" ? "no_cell" : codes[i] === "T" ? "same" : "different");
-  });
+  historical(rows,codes,text);
 });
 
 const claim = "FY25 revenue was $12.39B";
@@ -56,7 +55,7 @@ it.each([
   "net income","gross margin","segment 7","business unit","run-rate","street estimates","orders",
 ])("reads %s in all four context positions",word=>{
   for (const text of [word+"\n\n- "+claim,word+":\n"+claim,claim+"\n"+word,claim+". Note: "+word+"."]) {
-    expect(check("CLS",text),text).toMatchObject([{status:"no_cell"}]);
+    historical(check("CLS",text),"N",text);
   }
 });
 it.each(["10-K","20-F","40-F","today","tomorrow","Friday","yesterday","CLS","Revenue","sales"])("does not block %s",word=>{
@@ -77,7 +76,7 @@ it.each([
   [claim+"\nper diluted share","N"],
   ["FY25 recurring revenue: $12.39B","N"],
 ])("keeps dates, signs, claims and signatures separate in %s",(text,codes)=>{
-  expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+  historical(check("CLS",text),codes,text);
 });
 
 it.each([
@@ -106,7 +105,7 @@ it.each([
   ["Non-GAAP,\nYour FY25 revenue was $12.39B.","N"],
   ["FY25 revenue was $12.39B.\nHello,\nJin\n\nFY25 revenue was nine billion dollars.","SN"],
 ])("guards the boundary around %s",(text,codes)=>{
-  expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+  historical(check("CLS",text),codes,text);
 });
 
 it.each([
@@ -117,7 +116,7 @@ it.each([
   ["FY25 revenue: $12.39B\nTeam 7 only","N"],
   ["The year before Monday's FY25 review:\n- Revenue: $12.39B","N"],
   ["For Jordan and Lee:\n- FY25 revenue: $12.39B","S"],
-  ["FY25 revenue was $12.39B\n- Revenue fell\n- FY25 revenue was $12.39B","SN"],
+  ["FY25 revenue was $12.39B\n- Revenue fell\n- FY25 revenue was $12.39B","SS"],
   ["Hello Sam,\nFY25 revenue was $12.39B.\nRegards,\nJess\nAdjusted\n- FY25 revenue: $12.39B","SN"],
   ["Hello Sam,\nFY25 revenue was $12.39B.\nThanks,\nJohn\n\nP.S. FY25 net income was $428M.","SD"],
   ["FY25 revenue was $12.39B\n- FY25 revenue was 123\n- FY25 revenue was $12.39B","SNS"],
@@ -131,7 +130,7 @@ it.each([
   ["Inventory:\n\nGross margin: 12.1%\nInventory: $2.19B","NS"],
   ["One-off cost removed:\n- FY25 revenue: $12.39B","N"],
 ])("checks context and keeps claimed numbers in %s",(text,codes)=>{
-  expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+  historical(check("CLS",text),codes,text);
 });
 
 it.each([
@@ -141,5 +140,6 @@ it.each([
   "Notes from our European team", "Parent only, excluding subsidiaries",
   "The quarter after FY24", "Revenue growth", "A change in bookings",
 ])("preserves scope in %s",label=>{
-  expect(check("CLS",label+":\n\n- FY25 revenue: $12.39B")).toMatchObject([{status:"no_cell"}]);
+  const text = label+":\n\n- FY25 revenue: $12.39B";
+  historical(check("CLS",text),"N",text);
 });

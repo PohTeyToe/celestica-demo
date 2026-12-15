@@ -51,11 +51,11 @@ for (const [names,status] of [[otherCompanies,"no_cell"],[otherRecipients,"same"
   });
 }
 it.each(["Hello Mercury Systems,","Dear MRCY,","Hi Mercury,","Hi MERCURY SYSTEMS INC,"])("accepts %s", greeting=>{
-  expect(rows(greeting+" your "+claim)[0].description).toBe("Same as filing ($912.0M)"+address+'\naside "'+greeting.slice(0,-1)+'"');
+  expect(rows(greeting+" your "+claim)[0].description).toBe("Same as filing ($912.0M)"+address);
   expect(rows(greeting+" "+claim)[0].status).toBe("same");
 });
 it.each(["I saw that","I noticed that"])("accepts a complete reporting frame: %s", frame=>{
-  expect(rows(frame+" your "+claim)[0].description).toBe("Same as filing ($912.0M)"+address+'\naside "'+frame+'"');
+  expect(rows(frame+" your "+claim)).toMatchObject([{status:"same",unread:[frame]}]);
   noCell(frame+" Netflix's "+claim);
   noCell(frame+" your FY2025 revenue was $912.0M and Netflix lost $37.9M.",2);
 });

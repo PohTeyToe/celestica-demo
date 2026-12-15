@@ -1,3 +1,4 @@
+import { historical } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -8,8 +9,7 @@ const companies = new Map<string,Company>();
 function check(ticker:string, text:string, expected:string) {
   if (!companies.has(ticker)) companies.set(ticker,read("public/snapshot/"+ticker).company);
   const {figures} = checkDraft(text,companies.get(ticker)!);
-  const codes = {S:"same",A:"same",W:"different",D:"different",N:"no_cell"};
-  expect(figures.map(f=>f.status),text).toEqual([...expected].map(s=>codes[s as keyof typeof codes]));
+  historical(figures,expected,text);
   for (const row of figures) {
     expect(text.slice(row.start,row.end)).toBe(row.raw);
     if (row.status === "no_cell") expect(row.cell).toBeUndefined();
@@ -21,6 +21,8 @@ function check(ticker:string, text:string, expected:string) {
 // The fixture preserves every original Expect entry. Apply the reviewer's
 // own corrections and the explicit annual-cell and paragraph rules here.
 const decisions = new Map<number,string>([
+  [88,"S"],   // A subject without a pointer is outside the body.
+  [411,"S"],  // Separate prose paragraph without a pointer.
   [247,"S"],  // The day 31 belongs to the date, leaving just the amount.
   [264,"N"],  // Previously S. A person after “per” is not a filing, audience or meeting.
   [281,"SW"], // Only the later level carries a direction.
@@ -38,7 +40,7 @@ const probes: [string,string,string,string?][] = read("test/fixtures/headings");
 it.each(probes)("%s checks headings, item boundaries and dates — %s",(ticker,text,expected,label)=>{
   const rows = check(ticker,text,expected);
   if (label) for (const [i,row] of rows.entries()) {
-    if (expected[i] === "N") expect(row.description).toContain(label);
+    if (expected[i] === "N" && row.cell) expect(row.description).toContain(label);
   }
 });
 

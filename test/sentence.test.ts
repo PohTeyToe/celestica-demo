@@ -1,3 +1,4 @@
+import { historical } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -10,8 +11,7 @@ function check(ticker: string, draft: string, expected: string) {
     companies.set(ticker,JSON.parse(readFileSync(file,"utf8")).company);
   }
   const {figures} = checkDraft(draft,companies.get(ticker)!);
-  const statuses: Record<string,string> = {S:"same",D:"different",N:"no_cell"};
-  expect(figures.map(f=>f.status),draft).toEqual([...expected].map(code=>statuses[code]));
+  historical(figures,expected,draft);
   for (const f of figures) {
     expect(draft.slice(f.start,f.end)).toBe(f.raw);
     if (f.status === "no_cell") expect(f.cell).toBeUndefined();
@@ -129,7 +129,10 @@ for (const [ticker,company,amount,prior,rate,word,verb,next] of cases) {
     ticker+" resolves %s without hiding a move",greeting=>{ check(ticker,greeting+"\nYour "+claim,"S"); });
   it.each(["## Revenue fell","- Revenue fell","* Revenue fell","Revenue fell to:","Revenue fell to","Revenue fell from","Excluding acquisitions,","Defense segment:","Hi team sales fell","Revenue fell","Organic"])(
     ticker+" keeps %s on the next line",line=>{
-      for (const gap of ["\n","\r\n","\n\n","\u2028"]) check(ticker,line+gap+claim,"N");
+      for (const gap of ["\n","\r\n","\n\n","\u2028"]) {
+        const separate = gap==="\n\n" && !line.startsWith("##") && !line.endsWith(":") && line.includes(" ");
+        check(ticker,line+gap+claim,separate ? "S" : "N");
+      }
     });
   it(ticker+" checks only whole growth phrases",()=>{
     const opposite = word==="up" ? "down" : "up";

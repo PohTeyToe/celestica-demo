@@ -2,8 +2,8 @@ import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
 import { addresses, aliases, fiscalDate, fiscalYearToken, growthPeriod, measures, prepare, readClaim, type Clause, type Parse, type Reading } from "./draft-grammar.ts";
 import { documentName, title, words } from "./draft-words.ts";
-import { followUp, points, qualifies, numberedLabel, calendarDate } from "./draft-context.ts";
-import { neutral, priorName, strictStart, surround } from "./draft-surround.ts";
+import { points, numberedLabel, calendarDate } from "./draft-context.ts";
+import { neutral, priorName, surround } from "./draft-surround.ts";
 import { mailBody } from "./draft-mail.ts";
 import { derivedValues, latestYear, METRIC_LABELS, type Company, type Derived, type Fact, type Metric } from "./model.ts";
 
@@ -32,10 +32,11 @@ export type DraftFigure = {
   cell?: FilingCell;
   description: string;
   context: string;
+  unread?: string[];
 };
-type Summary = { figures: number; same: number; different: number; no_cell: number };
+type Summary = { figures: number; same: number; different: number; no_cell: number; unread: number };
 export type DraftReport = { figures: DraftFigure[]; summary: Summary };
-export const summaryText = (s: Summary) => s.same+" same · "+s.different+" different · "+s.no_cell+" no cell";
+export const summaryText = (s: Summary) => s.same+" same · "+s.different+" different · "+s.no_cell+" no cell · "+s.unread+" with unread text";
 
 // A spelled-out figure is visible in the editor but has no numeric value.
 // Recognize financial units so ordinary prose ("one more call") isn't a claim.
@@ -71,6 +72,7 @@ function tokenize(sentence: string, offset: number) {
   const masked = sentence.replace(CITATION, blank)
     .replace(/^[ \t]*\[\^?\d+\]:/gm,blank)
     .replace(/\b\d{4}-\d\d-\d\d\b|\b(?:fy\s*)?\d{4}\s*[/–-]\s*\d{2,4}\b/gi,blank)
+    .replace(contact,blank)
     .replace(calendarDate,blank).replace(/\bISO +\d+\b/gi,blank)
     .replace(fiscalYearToken,blank).replace(documentName,blank)
     .replace(/\b(?:\d+\s+(?:days?|weeks?|months?|quarters?|years?)|item \d+)\b/gi,blank);
@@ -401,22 +403,12 @@ function checkSentence(clauses: Clause[], parts: string[], tokens: Token[], cont
 
 // A final initial in an initialism is also a single letter.
 const abbreviation = /(?<![\p{L}\p{N}_'’)&-])(?:\p{L}|adj|est|incl|excl|ex|approx|vs|no|inc|corp|ltd|co|e\.g|i\.e|fy|q)$/iu;
-const punctuation = /[!?](?=\s|$)|\.(?=\s+[\p{Lu}\p{Sc}\d]|\s*$)|$/gu;
+const punctuation = /[!?](?=\s|$)|\.(?=\s|$)|$/gu;
 // Single bullet glyph, or a parenthesized / punctuated enumerator.
 // Keep a leading sign with its amount, and a wrapped move with its claim.
+const contact = /(?:\+?\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g;
 const marker = /^(?:[\p{Pd}\p{So}*·>o]|(?=[\u2000-\u206F])\p{Po}|(?:\((?:\d+|[a-z]|[ivxlcdm]+)\)|(?:\d+|[a-z]|[ivxlcdm]+)[.)]))\s+/iu;
 const markdown = /^#+\s+/;
-
-type Scope = {year?:number; label?:string; unknown?:string; intro?:string};
-function describesMove(label:string) {
-  return label.match(directions)?.some(word=>!/^(?:up|down)$/i.test(word) ||
-    !numberedLabel(label) || /^(?:up|down)\b/i.test(label)) ?? false;
-}
-function heading(label: string): Scope {
-  const dates = Array.from(label.matchAll(fiscalYearToken), m=>m[0]);
-  return dates.length > 1 || describesMove(label) || /^#+ .*?[.?!]$/.test(label)
-    ? {unknown:label} : {label,year:dates.length ? fiscalDate(dates[0]) : undefined};
-}
 
 function* stops(text: string) {
   for (const p of text.matchAll(punctuation)) {
@@ -431,244 +423,175 @@ function* stops(text: string) {
 
 function lineInfo(raw: string, start: number, sequence: boolean) {
   const line = raw.trim();
-  const prefix = line.match(marker)?.[0] ?? "";
+  const prefix = line.search(contact)===0 ? "" : line.match(marker)?.[0] ?? "";
   // A dotted abbreviation is a marker only in an actual enumeration.
   const mark = prefix.trimEnd();
   const ambiguous = mark.endsWith(".") && abbreviation.test(mark.slice(0,-1));
   const bullet = ambiguous && !sequence || line.slice(prefix.length).search(directions) === 0 ? "" : prefix;
   const body = line.slice(bullet.length);
   const offset = start + raw.indexOf(line) + bullet.length;
-  const {tokens,bareYear} = tokenize(body,offset);
+  const {tokens} = tokenize(body,offset);
   const identifier = tokens.length > 0 && tokens.every(t=>/^\d+$/.test(t.raw)) && numberedLabel(body);
   const figure = tokens.length > 0 && !identifier;
   const md = markdown.test(body);
   const first = body.replace(/^[\s(\[—–]+/,"");
-  const fresh = figure && !/^\p{Ll}/u.test(first) && first.search(directions) !== 0;
+  const fresh = figure && (!/^\p{Ll}/u.test(first) || /[,;:]\s+\p{Lu}/u.test(first)) && first.search(directions) !== 0;
   const stop = !!stops(body).next().value?.[0];
   const connector = body.split(/\s+/).at(-1)!.search(directions) === 0 ||
     /(?:[,–—-]|\b(?:and|or|but|for|from|of|to|with|was|were|is|are|the|in|at)|\p{Sc})$/iu.test(body);
   const field = bullet && /:\s+\S/.test(body);
   const label = !figure && !field && (md || !stop && (!connector || body.search(directions)>=0));
   const ended = /[!?]$/.test(body) || (body.endsWith(".") && !abbreviation.test(body.slice(0,-1)));
-  return {body,offset,figure,bareYear,stop,label,identifier,connector,ended,fresh,
+  return {body,offset,figure,stop,label,connector,ended,fresh,
     mark:!!bullet || md,indented:/^[ \t]/.test(raw),amountFirst:tokens[0]?.start === offset};
 }
 
-type Note = {kind:"under"|"note"|"aside"; text:string};
-type Unit = ReturnType<typeof tokenize> & Scope & {context:string; notes:Note[]};
+type Note = {text: string; offset: number};
+type Group = {notes: Note[]; headings: Note[]};
+type Unit = ReturnType<typeof tokenize> & {
+  context: string; offset: number; group: Group; year?: number; unknown?: string;
+};
 
-// A label scopes its list across gaps. Only a pointer or a fragment
-// attaches prose to figures. It refers to this paragraph (or the block
-// immediately above one blank line), unless it names a wider range.
-// A line wrapped inside the claim stays in the claim grammar.
-function segment(original: string, company: Company) {
-  const mail = mailBody(original,company,strictStart,line=>!!qualifies(line,company),
-    s=>tokenize(s,0).tokens.length>0 || describesMove(s));
-  const text = mail.body.replace(/(\b(?:fy|fiscal(?: year)?)[ \t]*)(\r\n|[\r\n\u2028\u2029])(?=[ \t]*(?:year\s+)?['’]?\d{2}(?:\d\d)?\b)/gi,
-    (_,head,breaks)=>head+" ".repeat(breaks.length));
+// Attach notes to structural groups, not to whichever number we last saw.
+// A list shares its introduction. Each item has its own paragraph notes.
+function segment(text: string, company: Company) {
+  const mail = mailBody(text,company,s=>tokenize(s,0).tokens.length>0);
   const sequence = (text.match(/^[ \t]*\p{L}\.\s/gmu)?.length ?? 0)>1;
-  const lines = Array.from(text.slice(mail.start).matchAll(/[^\r\n\u2028\u2029]*(?:\r\n|[\r\n\u2028\u2029]|$)/g),
-    m=>lineInfo(m[0],mail.start+m.index,sequence));
+  const layout = text.replace(/(\b(?:fy|fiscal(?: year)?)[ \t]*)(\r\n|[\r\n\u2028\u2029])(?=[ \t]*(?:year\s+)?['’]?\d{2}(?:\d\d)?\b)/gi,
+    (_,head,breaks)=>head+" ".repeat(breaks.length));
+  const lines = Array.from(layout.slice(mail.start).matchAll(/[^\r\n\u2028\u2029]+/g),
+    m=>lineInfo(m[0],mail.start+m.index,sequence)).filter(line=>line.body);
   const sentences: Unit[] = [];
-  const forward: Note[] = Array.from(original.matchAll(/^[ \t]*Subject:[ \t]*(.+)$/gim),m=>({kind:"under",text:m[1]}));
-  let scope: Scope = {}, start: number | undefined, claim = false;
-  let paragraph = 0, run = 0, lead: Note[] = [], marked = false;
-  let section = 0, prior: number | undefined;
-  let scanned = mail.start, antecedent: string | undefined;
-  function note(value:string) {
-    const text = value.trim(), reach = points(text);
-    if (/^subject:/i.test(text)) return;
-    const adjacent = sentences.length>paragraph ? paragraph : prior;
-    if (adjacent!==undefined && (!reach || reach==="local")) {
-      const role=followUp(text,company);
-      if (role==="fragment" || !reach) {
-        for (let i=adjacent;role && i<sentences.length;i++) {
-          if (role==="fragment") sentences[i].unknown ??= text;
-          else sentences[i].notes.push({kind:"note",text});
-        }
-        return;
-      }
-    }
-    if (!reach) return;
-    const local = reach === "local";
-    const first = !local ? section : paragraph === sentences.length ? prior ?? paragraph : paragraph;
-    if (reach !== "below") for (let i=first;i<sentences.length;i++) sentences[i].notes.push({kind:"note",text});
-    if (local && first === sentences.length) lead.push({kind:"under",text});
-    if (!local && reach !== "above") forward.push({kind:"under",text});
+  const pointers: Note[] = mail.headers.filter(points).map((text,i)=>({text,offset:i-mail.headers.length}));
+  // A pointer applies to the entire line, including sentences on either
+  // side. Keep offsets so we can share just its unread fragments.
+  const pointed = new Uint8Array(text.length);
+  for (const {body,offset} of lines) if (points(body)) pointed.fill(1,offset,offset+body.length);
+  function record(notes: Note[], text: string, offset: number) {
+    const note = {text,offset};
+    notes.push(note);
+    if (pointed[offset] || points(text)) pointers.push(note);
   }
+  let group: Group = {notes:[],headings:[]};
+  let start: number | undefined, claim = false, list = false;
+  let prior = mail.start;
+  const add = (text:string,offset:number,heading=false) => {
+    if (!neutral(text)) record(heading ? group.headings : group.notes,text,offset);
+  };
+  if (mail.address) add(mail.address,mail.start-mail.address.length-1,true);
   function finish(end: number) {
-    if (start === undefined) return;
+    if (start===undefined) return;
     const block = text.slice(start,end);
     let at = 0;
     for (const stop of stops(block)) {
-      const unit = block.slice(at,stop.index);
-      const parsed = tokenize(unit,start+at);
-      const context = unit.trim();
-      const identifier = sentences.length>paragraph && parsed.tokens.every(t=>/^\d+$/.test(t.raw)) && numberedLabel(context);
-      if (parsed.tokens.length && !identifier) {
-        let trailing = "";
-        const suffix = parsed.parts.at(-1)!;
-        const wrap = suffix.search(/[\r\n\u2028\u2029]/);
-        if (wrap >= 0) {
-          const note = suffix.slice(wrap).trim();
-          // Wrapped dates, units and predicates belong to the claim.
-          if (note && note.search(fiscalYearToken)<0 && note.search(directions)<0 &&
-              !/^(?:will be|in|for|per|of|to|from|loss|profit|growth|change|year|over|vs|versus|at|as|with|and|or|but|on)\b/i.test(note)) {
-            trailing = note;
-            parsed.parts[parsed.parts.length-1] = suffix.slice(0,wrap);
-          }
-        }
-        const subject = thirdPerson.test(context);
-        if (subject) {
-          antecedent ??= priorName(text.slice(scanned,start+at),company);
-          scanned = start+at;
-        }
-        const unknown = scope.unknown ?? mail.conflict(context) ?? (subject ? antecedent : undefined);
-        sentences.push({...parsed,context,...scope,notes:[...lead,...forward],unknown});
-        if (trailing) note(trailing);
-      } else note(context);
+      const raw = block.slice(at,stop.index);
+      const context = raw.trim();
+      const offset = start+at+raw.indexOf(context);
       at = stop.index+stop[0].length;
+      if (!context) continue;
+      const parsed = tokenize(context,offset);
+      if (parsed.tokens.every(t=>/^\d+$/.test(t.raw)) && (!parsed.tokens.length || numberedLabel(context))) {
+        add(context,offset);
+        continue;
+      }
+      const dates = group.headings.flatMap(h=>Array.from(h.text.matchAll(fiscalYearToken),m=>m[0]));
+      const year = dates.length===1 ? fiscalDate(dates[0]) : undefined;
+      const relative = group.headings.find(h=>/\byear (?:before|after)\b/i.test(h.text));
+      const unknown = relative?.text ?? (dates.length>1 && context.search(fiscalYearToken)<0 ? group.headings.map(h=>h.text).join("\n") :
+        mail.conflict(context) ?? (thirdPerson.test(context) ? priorName(text.slice(prior,offset),company) : undefined));
+      sentences.push({...parsed,context,offset,group,year,unknown});
     }
     start = undefined;
     claim = false;
   }
-
-  for (let i=0;i<lines.length;i++) {
-    const line = lines[i];
-    const prev = lines[i-1];
-    if (!line.body) {
-      finish(line.offset);
-      prior = lines[i+1]?.body && run < sentences.length ? run : undefined;
-      paragraph = run = sentences.length;
-      lead = [];
-      while (lines[i+1] && !lines[i+1].body) i++;
-      const next = lines[i+1];
-      scanned = next?.offset ?? text.length;
-      antecedent = undefined;
-      if (!next?.mark && (marked || !next?.figure || !/[:=—–]/.test(next.body))) scope = {};
+  const gap = (a:typeof lines[number],b:typeof lines[number]) =>
+    /[\n\r\u2028\u2029][ \t]*[\n\r\u2028\u2029]/.test(text.slice(a.offset+a.body.length,b.offset).replaceAll("\r\n","\n"));
+  for (const [i,line] of lines.entries()) {
+    const prev = lines[i-1], next = lines[i+1];
+    const blank = prev && gap(prev,line);
+    const continuation = prev && !blank && (/[’']s$/i.test(prev.body) || prev.connector &&
+      (line.amountFirst || /^(?:fy|fiscal)\s*['’]?\d+ (?:was|were|is|are)\b/i.test(line.body)));
+    const independent = line.fresh && (claim || prev?.stop || prev?.mark) && !continuation;
+    const label = line.label && !/^(?:was|were|is|of|at|to)\b/i.test(next?.body ?? "") &&
+      next?.body.search(directions) !== 0;
+    const standalone = line.body.endsWith(":") || markdown.test(line.body) ||
+      line.body.search(fiscalYearToken)>=0 || /^\p{Lu}[\p{L}\p{M}]*$/u.test(line.body);
+    const lead: boolean = (!line.mark || !list && line.label) && !line.indented && next?.mark && (!gap(line,next) || !line.ended);
+    const heading: boolean = !line.figure && !continuation && (markdown.test(line.body) || lead ||
+      (label || line.body.endsWith(":")) && next && !line.mark && !line.indented && (!claim || blank) &&
+      (!gap(line,next) || standalone) && (line.body.endsWith(":") || next.fresh || next.label || next.mark || next.figure && standalone));
+    const after = prev && prev.offset+prev.body.length;
+    const unit = /^(?:thousand|million|billion|trillion|dollars?|usd|percent|[kmbt])\b/i;
+    const wrap = /^(?:in|for|of|to|from|loss|profit|growth|change|year|over|vs|versus|at|as|with|and|or|but|on)\b/i;
+    if (blank || line.mark || prev?.ended || independent || heading ||
+        claim && !line.figure && !prev?.connector && !unit.test(line.body) && line.body.search(fiscalYearToken)<0 &&
+        line.body.search(directions)<0 && !wrap.test(line.body)) {
+      finish(after ?? line.offset);
+    }
+    if (blank || heading && list || line.mark && !heading) {
+      // A subheading may add context to an existing list. A new
+      // fiscal label replaces its previous date, never its title.
+      const keep = line.mark ? !blank || list || !group.notes.length :
+        blank && !list && (!prev.figure && !group.notes.length || /[:=—–]/.test(line.body));
+      let headings = keep ? group.headings : [];
+      if (heading && list) headings = group.headings.filter(h=>
+        line.body.search(fiscalYearToken)<0 || h.text.search(fiscalYearToken)<0);
+      group = {notes:[],headings};
+      prior = line.offset;
+      list = !heading && line.mark;
+    }
+    if (heading) {
+      add(text.slice(line.offset,line.offset+line.body.length),line.offset,true);
       continue;
     }
-    if (line.identifier && claim && !prev?.ended && !line.mark) {
-      finish(line.offset);
-      note(line.body);
-      continue;
-    }
-    const continuation = prev && /[’']s$/i.test(prev.body) || prev?.connector && (line.amountFirst || /^(?:fy|fiscal)\s*['’]?\d+ (?:was|were|is|are)\b/i.test(line.body));
-    const independent = line.fresh && (claim || prev?.stop) && !continuation;
-    if (line.mark || prev?.ended || independent) finish(prev ? prev.offset+prev.body.length : line.offset);
-    // An unindented closing note belongs to the list, not just its last bullet.
-    if (prev?.mark && !line.mark && !line.indented && !line.figure && line.ended) paragraph = run;
-    if (marked && !line.mark && prev?.ended && line.stop && !line.indented) {
-      scope = {};
-      marked = false;
-    }
-    let j=i+1;
-    while (j<lines.length && !lines[j].body) j++;
-    const item=lines[j];
-    const gap=j>i+1;
-    // A lead-in may introduce a separate fiscal label. Keep both lines
-    // in scope, and never let a second date replace the first one.
-    if (start===undefined && !line.figure && line.body.endsWith(":") &&
-        item?.label && item.body.search(fiscalYearToken)>=0 && lines[j+1]?.fresh) {
-      scope = {...heading(item.body),intro:line.body};
-      if (describesMove(line.body) || line.body.search(fiscalYearToken)>=0) scope.unknown=line.body;
-      marked=lines[j+1].mark;
-      prior=undefined;
-      paragraph=run=sentences.length;
-      lead=[];
-      i=j;
-      continue;
-    }
-    const standalone = !line.figure && markdown.test(line.body);
-    const datedTitle = !line.figure && item?.mark && /[–—-]$/.test(line.body) && line.body.search(fiscalYearToken)>=0;
-    const reach = !line.figure && points(line.body);
-    // A single sentence introducing bullets is a lead-in, even with a full stop.
-    const intro = item?.mark && !line.mark && !line.figure && start===undefined && paragraph===sentences.length &&
-      stops(line.body).next().value?.index===line.body.length-1 && (reach || line.body.search(fiscalYearToken)>=0);
-    if (standalone || datedTitle || intro || (line.label || gap && !line.figure && !line.stop && start===undefined) &&
-        (item?.mark || start===undefined && item?.fresh)) {
-      const tail = claim && !line.mark && !line.body.endsWith(":");
-      finish(line.offset);
-      if (tail) note(line.body);
-      if (!tail || !line.indented) {
-        prior = undefined;
-        if (standalone) section = sentences.length;
-        scope = heading(line.body);
-        // A colon wrapping a single sentence keeps the opener's grammar.
-        if (!line.mark && !item?.mark && item?.fresh && !gap && !lines[j+1]?.fresh && line.body.endsWith(":")) {
-          const prefix = line.body.slice(0,-1).trim().replace(/\s+/g," ");
-          if (strictStart(prefix) && !neutral(prefix,false,company)) scope.unknown=line.body;
-        }
-        if (reach && reach !== "local") {
-          if (!tail) note(line.body);
-          delete scope.label;
-        }
-        marked = !!item?.mark;
-        paragraph = run = sentences.length;
-        lead = [];
-      }
-      i=j-1;
-      continue;
-    }
-    if (line.mark) {
-      // Local prose ends at a new list. Introductions were handled above.
-      if (!prev?.mark) { run = sentences.length; lead = []; }
-      paragraph = sentences.length;
-      prior = undefined;
-      if (!line.figure && (!reach || reach === "local")) continue;
-    }
+    if (line.mark) list = true;
     start ??= line.offset;
     claim ||= line.figure;
   }
   finish(text.length);
-  const hasYear = text.search(fiscalYearToken) >= 0 || lines.some(line=>line.bareYear) ||
-    /\byear ended\s+(?:(?:[a-z]+\s+\d{1,2},?|\d{1,2}\s+[a-z]+)\s+)?\d{4}\b/i.test(text);
-  return {sentences,hasYear,inline:mail.inline};
+  const hasYear = sentences.some(s=>s.year || s.bareYear || s.group.headings.some(h=>/\b(?:19|20)\d\d\b/.test(h.text)) || s.context.search(fiscalYearToken)>=0 ||
+    /\byear ended\s+(?:(?:[a-z]+\s+\d{1,2},?|\d{1,2}\s+[a-z]+)\s+)?\d{4}\b/i.test(s.context));
+  return {sentences,pointers,hasYear,record};
 }
 
-function quote(notes: Note[]) {
-  return notes.map(({kind,text})=>{
-    const clean = text.replace(/^#+\s+|[.:]+$/g,"").replace(/\s+/g," ").trim();
-    const chars = Array.from(clean);
-    const excerpt = chars.length <= 80 ? clean : chars.slice(0,39).join("")+"…"+chars.slice(-40).join("");
-    return '\n'+kind+' "'+excerpt+'"';
-  }).join("");
+function annotate(row: DraftFigure, unread: string[]) {
+  if (!row.cell || !unread.length) return;
+  row.unread = unread;
+  const label = " · "+cellName(row.cell);
+  const comparison = row.description.replace(label,"").replace("Same as filing","Number matches the filing")
+    .replace("Different","Number differs");
+  row.description = comparison.replace(/\.$/,"")+'. Not read: '+unread.map(s=>'"'+s+'"').join(", ")+label;
 }
 
 export function checkDraft(text: string, company: Company): DraftReport {
-  const figures: DraftFigure[] = [];
-  const {sentences,hasYear,inline} = segment(text,company);
+  const {sentences,hasYear,pointers,record} = segment(text,company);
   let derived: Derived[] | undefined;
-  for (const {tokens,parts,context,bareYear,unknown,label,intro,notes,year} of sentences) {
-    const clauses = prepare(parts);
-    const quotes:string[] = inline && !figures.length ? [inline] : [];
-    const blocked = unknown ?? surround(clauses,company,directions,quotes);
-    if (blocked || bareYear) {
-      const reason = blocked ? `No cell. I don't read "${blocked}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`;
-      figures.push(...tokens.map(t=>unread(t,context,reason)));
-      continue;
-    }
+  const checked = sentences.map(({tokens,parts,context,offset,group,bareYear,unknown,year})=>{
+    const own = surround(parts,company,directions);
     if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
-    const rows = checkSentence(clauses,parts,tokens,context,company,derived ?? [],hasYear,year);
-    if (label) notes.unshift({kind:"under",text:label});
-    if (intro) notes.unshift({kind:"under",text:intro});
-    const explicit = notes.length > 0 && aliases(company).some(n=>context.toLowerCase().startsWith(n+" "));
-    for (const text of quotes) notes.push({kind:"aside",text});
-    for (const [i,row] of rows.entries()) {
-      const item = row.cell?.unit === "percent" ? measures.get(row.cell.label.toLowerCase())?.ratio : row.metric;
-      let result = row;
-      for (const {text,kind} of notes) {
-        if (kind==="aside") continue;
-        const word = qualifies(text,company,item,text === label && explicit,kind === "under" ? "label" : "note");
-        if (!word) continue;
-        result = unread(tokens[i],context,'No cell. I don\'t read "'+word+'" in "'+text+'".');
-        break;
-      }
-      if (result.cell && notes.length) result.description += quote(notes);
-      figures.push(result);
+    const rows = unknown || bareYear ? tokens.map(t=>unread(t,context,unknown
+      ? `No cell. I don't read "${unknown}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`))
+      : checkSentence(prepare(parts),parts,tokens,context,company,derived ?? [],hasYear || group.notes.some(n=>n.text.search(fiscalYearToken)>=0),year);
+    // Other parsed cores are accounted for. Pass on only the unread
+    // portions, or the whole sentence if the core itself failed.
+    for (const text of rows.some(r=>!r.cell) ? [context] : own) {
+      record(group.notes,text,offset);
+    }
+    return {rows,own,group,offset};
+  });
+  const figures: DraftFigure[] = [];
+  const summary = {figures:0,same:0,different:0,no_cell:0,unread:0};
+  for (const {rows,own,group,offset} of checked) {
+    const notes = [...new Set([...group.notes,...pointers])].filter(n=>n.offset!==offset && !group.headings.includes(n));
+    const quotes = [...own,...notes.sort((a,b)=>a.offset-b.offset).map(n=>n.text)];
+    for (const row of rows) {
+      const headings = group.headings.filter(h=>fiscalDate(h.text.replace(markdown,""))!==row.fiscalYear);
+      annotate(row,[...quotes,...headings.map(h=>h.text)]);
+      figures.push(row);
+      summary.figures++;
+      summary[row.status]++;
+      if (row.unread) summary.unread++;
     }
   }
-  const summary = {figures:figures.length,same:0,different:0,no_cell:0};
-  for (const f of figures) summary[f.status]++;
   return {figures,summary};
 }

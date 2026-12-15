@@ -1,3 +1,4 @@
+import { historical } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -17,7 +18,7 @@ function check(ticker:string,text:string) {
 const cases: [string,number,string,string,string,string?][] = read("test/fixtures/claims-19");
 it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,original,text,codes=original)=>{
   const rows = check(ticker,text);
-  expect(rows.map(f=>f.status)).toEqual([...codes].map(c=>c==="N"?"no_cell":c==="S"?"same":"different"));
+  historical(rows,codes,text);
   for (const [i,row] of rows.entries()) {
     if (codes[i]==="N") continue;
     const key = row.cell?.unit==="percent" && !metric.endsWith("_growth")
@@ -30,7 +31,7 @@ const pairs:[string,string,string,(string|null)?,(string|null)?,string?][] = rea
 it.each(pairs.flatMap(([kind,a,b,second,first,currentSecond])=>
   [a,b].map((x,i)=>[kind,x,(i ? currentSecond ?? second : first) ?? ((kind==="draft")===(i===0)?"no_cell":"same")])))(
   "context %s %s",(kind,text,status)=>{
-    expect(check("CLS",text)).toMatchObject([{status}]);
+    historical(check("CLS",text),status[0],text);
   },
 );
 const claim = "FY25 revenue was $12.39B.";
@@ -66,7 +67,7 @@ it.each([
   ["Their FY25 revenue was $12.39B. That is what I expected, excluding tax.","no_cell"],
   ["FY25 revenue was $12.39B. That's what I expected. These are adjusted.","no_cell"],
 ])("keeps the core strict in %s",(text,status)=>{
-  expect(check("CLS",text).map(r=>r.status)).toEqual(text.match(/\$/g)!.map(()=>status));
+  historical(check("CLS",text),status[0].repeat(text.match(/\$/g)!.length),text);
 });
 it("names the alternatives to bare profit",()=>{
   expect(check("CLS","Their FY25 profit was $832.5M.")).toMatchObject([{
@@ -107,7 +108,7 @@ it.each([
   ["The company's FY25 revenue was $12.39B — as filed.","same"],
   ["Looks like FY25 sales were $12.39B, per EDGAR.","same","no_cell"],
 ])("preserves the whole assertion in %s",(text,original,status=original)=>{
-  expect(check("CLS",text)).toMatchObject([{status}]);
+  historical(check("CLS",text),status[0],text);
 });
 
 it.each([
@@ -128,5 +129,5 @@ it.each([
   ["Your FY25 sales were $12.39B — more than before.","no_cell"],
   ["We estimated the figures throughout this note.\n\n"+claim,"no_cell"],
 ])("reserves the direction and basis of %s",(text,status)=>{
-  expect(check("CLS",text)).toMatchObject([{status}]);
+  historical(check("CLS",text),status[0],text);
 });

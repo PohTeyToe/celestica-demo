@@ -1,3 +1,4 @@
+import { unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -23,7 +24,7 @@ it.each(cases)("review 15 %s %s %s",(_,ticker,family,text,record)=>{
     expect(i,text).toBeGreaterThanOrEqual(0);
     const f = figures.splice(i,1)[0];
     const [truth,metric,year] = label.split(":");
-    if (truth==="N") expect(f.status,text).toBe("no_cell");
+    if (truth==="N") unchecked(f,text);
     else {
       const status = truth==="T" ? "same" : "different";
       if (f.cell || family.startsWith("adv/") || [live,candidate].some(s=>s==="Same" || s==="Diff")) {
@@ -38,8 +39,8 @@ it.each(cases)("review 15 %s %s %s",(_,ticker,family,text,record)=>{
 const fresh:[string,string][] = read("test/fixtures/context-20");
 it.each(fresh)("context 20 %s %s",(group,text)=>{
   const result = rows(text);
-  expect(result).toMatchObject([{status:group==="pointing" ? "no_cell" : "same"}]);
-  if (group==="ordinary") expect(result[0].description).not.toContain('"');
+  expect(result).toMatchObject([{status:"same"}]);
+  if (group==="pointing" || !text.includes("\n\n")) unchecked(result[0],text);
 });
 
 const claim = "FY2025 revenue was $12.39B.";
@@ -57,62 +58,60 @@ it.each(["That figure is before intercompany eliminations.","That figure is afte
   "Read these as adjusted figures.","It was measured in yen.","Please treat these as estimates.",
   "We show it on an adjusted basis.","I converted that to euros for you.","Currency is CAD.",
   "The basis is pro forma.","The source is the analyst model."])("follows the reference in %s",note=>{
-  for (const gap of [" ","\n\n"]) expect(rows(claim+gap+note)).toMatchObject([{status:"no_cell"}]);
+  for (const gap of [" ","\n\n"]) expect(rows(claim+gap+note)).toMatchObject([{status:"same",unread:[note.slice(0,-1)]}]);
 });
 it("reads the rate as an attribute",()=>{
-  expect(rows("FY2025 gross margin was 12.1%. The rate is adjusted.")).toMatchObject([{status:"no_cell"}]);
+  expect(rows("FY2025 gross margin was 12.1%. The rate is adjusted.")).toMatchObject([{status:"same",unread:["The rate is adjusted"]}]);
 });
 it.each(["Site revenue","Draft figures","Pre-tax","Mid-year","Post-merger","Enterprise segment",
   "Communications","Industrial figures","Division Enterprise","in AI","CAD","Per employee","10-Q","8-K",
   "Company Z","Issuer Four","What a supplier might book"])("keeps a qualified label %s",label=>{
-  for (const text of [label+":\n- "+claim,"Subject: "+label+"\n\n"+claim]) expect(rows(text)).toMatchObject([{status:"no_cell"}]);
+  expect(rows(label+":\n- "+claim)).toMatchObject([{status:"same",unread:[label+":"]}]);
+  const [subject] = rows("Subject: "+label+"\n\n"+claim);
+  expect(subject.unread ?? []).toEqual(/figures/i.test(label) ? ["Subject: "+label] : []);
 });
-it("scopes a closing pointer over one blank line, including the whole list",()=>{
+it("follows a closing pointer across any number of paragraphs",()=>{
   const block = "- "+claim+"\n- "+claim;
-  expect(rows(block+"\n\nNote: figures are illustrative.")).toMatchObject([{status:"no_cell"},{status:"no_cell"}]);
-  expect(rows(block+"\n\n\nThese are estimates.")).toMatchObject([{status:"same"},{status:"same"}]);
+  for (const [gap,note] of [["\n\n","Note: figures are illustrative"],["\n\n\n","These are estimates"]]) {
+    const result = rows(block+gap+note+".");
+    expect(result.map(r=>r.unread)).toEqual([[note],[note]]);
+  }
 });
-it("quotes each neutral line separately and preserves both ends",()=>{
+it("preserves complete neighbouring text before headings",()=>{
   const long = "Opening "+ "material for discussion ".repeat(5)+"closing words";
   const text = "Subject: Agenda\n\n"+long+":\n- "+claim+" These are from the filing.";
-  const [result,...quotes] = rows(text)[0].description.split("\n");
-  expect(result).toContain("FY2025 Revenue");
-  expect(quotes).toHaveLength(3);
-  expect(quotes).toContain('under "Agenda"');
-  expect(quotes).toContain('note "These are from the filing"');
-  const heading = quotes.find(s=>s.startsWith('under "Opening'))!;
-  expect(heading).toMatch(/….*closing words"$/);
-  expect(heading.length).toBeLessThanOrEqual(88);
+  expect(rows(text)[0].unread).toEqual(["These are from the filing",long+":"]);
 });
 it.each(["It runs a global network of sites.","It hosts our quarterly call.","She wants a forecast.",
   "I will review the preliminary deck.","Our team revised the agenda.","This meeting is in March.",
   "Those meetings took place in May.","This project has a new budget.","We hired a manager for that office.",
-  "Our meeting is before the estimates session."])("leaves unpointed prose unquoted: %s",text=>{
+  "Our meeting is before the estimates session."])("quotes unpointed prose within a paragraph: %s",text=>{
   const [row] = rows(claim+" "+text);
   expect(row.status).toBe("same");
-  expect(row.description).not.toContain('"');
+  expect(row.unread).toEqual([text.slice(0,-1)]);
 });
 it.each(["Revenue was $12.39B. Estimate, not actual.","Revenue was $12.39B. Q4 only.",
   "FY25 revenue was $12.39B. All in CAD, by the way.","FY25 revenue was $12.39B. These exclude fees.",
   "FY25 revenue was $12.39B. The figures are in EUR.","FY25 revenue was $12.39B. What follows is adjusted. FY25 revenue was $12.39B."])("blocks the affected row in %s",text=>{
-  expect(rows(text).at(-1)?.status).toBe("no_cell");
+  unchecked(rows(text).at(-1)!,text);
 });
 it.each(["AI overview","IT numbers","TOP figures","ALL results","Pre-read","Post-call","Mid-week",
-  "per Sarah’s request","per Celestica’s 10-K","Per Dr. Jones","Site visit next week"])("treats %s as a neutral label",label=>{
+  "per Sarah’s request","per Celestica’s 10-K","Per Dr. Jones","Site visit next week"])("compares the number under %s",label=>{
   expect(rows(label+":\n- "+claim)).toMatchObject([{status:"same"}]);
 });
 
 it.each(["Final draft","Head office","New project","Team operations","London office","Main factory"])("requires a figure complement in %s",label=>{
   for (const text of [label+":\n- "+claim,"Subject: "+label+"\n\n"+claim]) {
     expect(rows(text)).toMatchObject([{status:"same"}]);
-    expect(rows(text.replace(label,label+" revenue"))).toMatchObject([{status:"no_cell"}]);
+    expect(rows(text.replace(label,label+" revenue"))).toMatchObject([{status:"same"}]);
   }
 });
 it.each(["From the 10-Q.","From the 8-K.","From the quarterly report.","From our budget.",
   "Converted to CAD.","Adjusted basis.","Restated totals."])("reads a short source or basis fragment: %s",fragment=>{
-  for (const gap of [" ","\n\n"]) expect(rows(claim+gap+fragment)).toMatchObject([{status:"no_cell"}]);
+  expect(rows(claim+" "+fragment)).toMatchObject([{status:"same",unread:[fragment.slice(0,-1)]}]);
+  expect(!!rows(claim+"\n\n"+fragment)[0].unread).toBe(fragment.includes("totals"));
 });
 it("shows an annual source and blocks a quarterly source",()=>{
-  expect(rows(claim+" From the 10-K.")[0].description).toContain('note "From the 10-K"');
-  expect(rows("For Dev, from the 10-Q:\n- "+claim)).toMatchObject([{status:"no_cell"}]);
+  expect(rows(claim+" From the 10-K.")[0].unread).toBeUndefined();
+  expect(rows("For Dev, from the 10-Q:\n- "+claim)).toMatchObject([{status:"same",unread:["For Dev, from the 10-Q:"]}]);
 });

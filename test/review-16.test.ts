@@ -1,3 +1,4 @@
+import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
@@ -22,7 +23,8 @@ it.each(cases)("review 16 %s %s %s",(_,ticker,kind,text,labels)=>{
     const verdict = truth==="S" ? "same" : truth==="D" ? "different" : "no_cell";
     // Ordinary claims can still be outside the grammar. Never reverse the
     // label, lose a pre-round-19 comparison or silently drop an amount.
-    if (kind.startsWith("trap:") || prior!=="NoCell" || rows[i].status!=="no_cell") {
+    if (truth==="N") unchecked(rows[i],text);
+    else if (kind.startsWith("trap:") || prior!=="NoCell" || rows[i].status!=="no_cell") {
       expect(rows[i].status,text).toBe(verdict);
     }
   }
@@ -31,7 +33,7 @@ it.each(cases)("review 16 %s %s %s",(_,ticker,kind,text,labels)=>{
 const traps:[string,string,string,string,string][] = read("test/fixtures/traps-21").drafts;
 it.each(traps)("new %s trap %s",(family,word,ticker,text)=>{
   const rows = check(text,ticker);
-  expect(rows,text).toMatchObject([{status:"no_cell"}]);
+  historical(rows,"N",text);
   expect(rows[0].description,family).toContain(word);
 });
 
@@ -41,19 +43,22 @@ it.each(["I wish","I heard that","I'm told that","I bet","I hope","I imagine","F
   "Although","Unless","Not true:","Hypothetically,","Wrong:","Assuming no loss,","In Ontario,","Provided,",
   "Ignoring the divestiture,","Contrary to the 10-K,","Santa Clara only,","In the Q4 report,","Per the 10-Q,",
   "According to a competitor's annual report,","In the revised 10-K,","(Absent the tax credit)"])("rejects %s",intro=>{
-  expect(check(intro+" "+claim+".")).toMatchObject([{status:"no_cell"}]);
+  const text = intro+" "+claim+".";
+  historical(check(text),"N",text);
 });
 it.each(["I saw","I read that","We noticed","We found that","I checked","I confirmed","I can confirm",
   "The 10-K shows","FYI","So","Ok","BTW","Heads up,","Also,","For context,","For your QBR,",
   "Per the 10-K,","In the annual report,","(per the 10-K)","Saw in the annual report that"])("quotes %s",intro=>{
   const [r]=check(intro+" "+claim+".");
   expect(r.status).toBe("same");
-  expect(r.description).toContain(intro.replace(/^\(|[,)]$/g,""));
+  if (/^(?:Per the 10-K|In the annual report|\(per the 10-K)/.test(intro)) expect(r.unread).toBeUndefined();
+  else expect(r.description).toContain(intro.replace(/^\(|[,)]$/g,""));
 });
 it.each(["(per the 10-K)","(source: 10-K)",", nice",", which is wild"," and that's huge"," (congrats!)"])("shows %s",tail=>{
   const [r]=check(claim+tail+".");
   expect(r.status).toBe("same");
-  expect(r.description).toContain(tail.replace(/^[ (,]+|\)$/g,""));
+  if (tail.includes("10-K")) expect(r.unread).toBeUndefined();
+  else expect(r.description).toContain(tail.replace(/^[ (,]+|\)$/g,""));
 });
 it.each(["posted","reported","booked","generated","had","did","made","earned","brought in","came in at",
   "landed at","clocked in at","hit","reached"])("accepts the past reporting predicate %s",verb=>{
@@ -67,16 +72,16 @@ it.each(["Jabil is the main rival.","We met Google's infra team.","Our distribut
   }
   expect(check(line+" Celestica's "+claim+".")).toMatchObject([{status:"same"}]);
 });
-it.each(["Thanks for everything this year!","Thanks for everything this quarter!","I'll send everything from our Q1 review tomorrow."])("ignores a personal object in %s",note=>{
+it.each(["Thanks for everything this year!","Thanks for everything this quarter!","I'll send everything from our Q1 review tomorrow."])("quotes the neighbouring sentence in %s",note=>{
   const [r] = check(claim+". "+note);
   expect(r.status).toBe("same");
-  expect(r.description).not.toContain(note.slice(0,-1));
+  expect(r.description).toContain(note.slice(0,-1));
 });
 it.each(["Figures below are what we forecast.\n- "+claim,"Numbers below are what we projected.\n- "+claim+"\n- "+claim,
   claim+", the number you budgeted.","Here is what we forecast: FY2025 revenue of $12.39B.",
   "We're targeting FY2025 revenue of $12.39B.",claim+". The number you budgeted.",
   "Everything here is pro forma.\n\n"+claim,claim+", NICE.",claim+", Nice."])("keeps attribution in %s",text=>{
-  expect(check(text).map(f=>f.status)).toEqual(text.match(/\$/g)!.map(()=>"no_cell"));
+  historical(check(text),"N".repeat(text.match(/\$/g)!.length),text);
 });
 
 it.each([
@@ -95,13 +100,13 @@ it.each([
   ["Their FY2025 revenue was $12.39B, which is hypothetical.","n"],
   ["Yesterday's sales were disputed. Their FY25 revenue was $12.39B.","n"],
 ])("keeps labels, address and attribution distinct in %s",(draft,codes)=>{
-  expect(check(draft).map(f=>f.status[0]).join("")).toBe(codes);
+  historical(check(draft),codes,draft);
 });
 
 type Variant = [string,string,string,string];
 const variants:Variant[] = read("test/fixtures/perturbations-21").drafts;
 it.each(variants)("perturbation %s %s %s",(_,ticker,text,codes)=>{
-  expect(check(text,ticker).map(r=>r.status[0].toUpperCase()).join("")).toBe(codes);
+  historical(check(text,ticker),codes,text);
 });
 
 const refusals: [string,string,string,string][] = [
@@ -111,7 +116,8 @@ const refusals: [string,string,string,string][] = [
 for (const [id,ticker,,text] of refusals) {
   if (/^[^$,:;—()]+, FY/.test(text)) {
     it.each([" ", "\n"])("reads the same opener across whitespace "+id+" %j",space=>{
-      expect(check(text.replace(", FY",","+space+"FY"),ticker)).toMatchObject([{status:"no_cell"}]);
+      const wrapped = text.replace(", FY",","+space+"FY");
+      historical(check(wrapped,ticker),"N",wrapped);
     });
   }
 }
@@ -123,7 +129,8 @@ it.each(["Not True","False","Incorrect","Wrong","No","Contrary To The Filing","U
  "Under IFRS","From Ontario","Across Yorkshire","In Paris","If approved","Excluding Canada","Allegedly"])(
   "does not treat %s as an address",head=>{
     for (const sep of [", ",",\n",": ",":\n"]) {
-      expect(check(head+sep+claim+"."),head+sep).toMatchObject([{status:"no_cell"}]);
+      const text = head+sep+claim+".";
+      unchecked(check(text)[0],text);
     }
   },
 );
@@ -133,7 +140,8 @@ it.each(["Per the 10-K","For your QBR","For the board","In the annual report","A
     for (const sep of [", ",",\n",": ",":\n"]) {
       const [row]=check(intro+sep+claim+".");
       expect(row.status,intro+sep).toBe("same");
-      expect(row.description).toContain(intro);
+      if (/^(?:Per the 10-K|In the annual report)/.test(intro)) expect(row.unread).toBeUndefined();
+      else expect(row.description).toContain(intro);
     }
   },
 );
@@ -142,7 +150,7 @@ it.each(["In Ontario","Excluding Toronto","Under IFRS","From Jabil","Hypothetica
     for (const hello of ["Hi Dana, ","Dear ","Hello Dana & ","Dana, "]) {
       for (const sep of [", ",",\n"]) {
         const text=hello+intro+sep+claim+".";
-        expect(check(text),text).toMatchObject([{status:"no_cell"}]);
+        historical(check(text),"N",text);
       }
     }
   },
@@ -150,12 +158,12 @@ it.each(["In Ontario","Excluding Toronto","Under IFRS","From Jabil","Hypothetica
 
 it.each(["Which excludes fees.","Which was a projection.","Which includes an estimate."])(
   "recognizes a relative pronoun with its own predicate in %s",note=>{
-    expect(check(claim+". "+note)).toMatchObject([{status:"no_cell"}]);
+    historical(check(claim+". "+note),"N",claim+". "+note);
   },
 );
 
 it.each(["Note that it excludes acquisitions.","Remember that they omit fees.","Caution: this excludes freight."])(
   "checks the subject of the embedded clause in %s",note=>{
-    expect(check(claim+". "+note)).toMatchObject([{status:"no_cell"}]);
+    historical(check(claim+". "+note),"N",claim+". "+note);
   },
 );

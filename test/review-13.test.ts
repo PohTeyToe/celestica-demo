@@ -101,3 +101,27 @@ it.each([
 ])("guards the boundary around %s",(text,codes)=>{
   expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
 });
+
+it.each([
+  ["Region 73:\n- FY25 revenue: $12.39B","N"],
+  ["Results for window 9:\n\n- FY25 revenue: $12.39B","N"],
+  ["4Q 25\n- FY25 revenue: $12.39B","N"],
+  ["FY25 revenue was $12.39B.\nNote: window 9 is still open.","N"],
+  ["FY25 revenue: $12.39B\nTeam 7 only","N"],
+  ["The year before Monday's FY25 review:\n- Revenue: $12.39B","N"],
+  ["For Jordan and Lee:\n- FY25 revenue: $12.39B","S"],
+  ["FY25 revenue was $12.39B\n- Revenue fell\n- FY25 revenue was $12.39B","SN"],
+  ["Hello Sam,\nFY25 revenue was $12.39B.\nRegards,\nJess\nAdjusted\n- FY25 revenue: $12.39B","SN"],
+  ["Hello Sam,\nFY25 revenue was $12.39B.\nThanks,\nJohn\n\nP.S. FY25 net income was $428M.","SD"],
+  ["FY25 revenue was $12.39B\n- FY25 revenue was 123\n- FY25 revenue was $12.39B","SNS"],
+  ["FY25 revenue was $12.39B\n- Revenue: $12.39B CAD","SN"],
+  ["USD in the 10-Q:\n- FY25 revenue: $12.39B","N"],
+  ["Per the SEC filing, revenue was $12.39B in FY25.","S"],
+  ["Per the U.S. filing, deferred revenue was $12.39B in FY25.","N"],
+  ["As filed, non-GAAP:\n- Revenue: $12.39B","N"],
+  ["FY25 operating margin:\n- Net margin: 6.7%\n- Operating margin: 8.4%","NS"],
+  ["Inventory:\n\nGross margin: 12.1%\nInventory: $2.19B","NS"],
+  ["One-off cost removed:\n- FY25 revenue: $12.39B","N"],
+])("checks context and keeps claimed numbers in %s",(text,codes)=>{
+  expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+});

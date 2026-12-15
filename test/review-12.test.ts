@@ -127,3 +127,11 @@ it.each([
   const result = rows("CLS",draft);
   expect(result.map(r=>r.status)).toEqual(draft.match(/[$%]/g)!.map(()=>status));
 });
+
+it.each([
+  "Hey Sam,\nCan you call tomorrow?\nBest,\nRina\n416-555-0100",
+  "Hello team,\nThanks!\nDo you have time tomorrow?\nKind regards,\nSam Lee | 555-555-0123",
+  "Can we catch up on Thursday?\nRegards,\nMo\nAccount manager\n(416) 555-0198",
+])("ignores signature contact numbers even without a financial claim — %s",draft=>{
+  expect(rows("CLS",draft)).toEqual([]);
+});

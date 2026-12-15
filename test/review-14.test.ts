@@ -111,3 +111,28 @@ it.each([
 ])("preserves the reach of %s",(text,expected)=>{
   expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
 });
+
+it.each([
+  ["Everything here is adjusted.\n- "+claim+"\n- "+claim,"nn"],
+  ["The amounts are in euros.\n- "+claim,"n"],
+  ["FY25 figures:\n- Revenue: $12.39B\n- Net income: $832.5M\nBoth figures are estimates.","nn"],
+  ["The amounts are estimates.\n\n"+claim,"s"],
+  ["These are adjusted. "+claim,"n"],
+  ["Actual results:\n- "+claim+"\n\nOur team will meet on Tuesday.\n- "+claim,"ss"],
+  ["FY25 notes before we meet:\n\n- Revenue: $12.39B\n\n- Inventory: $2.19B","ss"],
+  ["FY25 notes before the acquisition:\n\n- Revenue: $12.39B\n\n- Inventory: $2.19B","nn"],
+  ["Notes from 14 December:\n- "+claim,"s"],
+  ["FY25 numbers, as of Dec. 14:\n- "+claim,"s"],
+  [claim+" Best case.","n"],
+  [claim+" The program team wants a call after the plant visit.","s"],
+  [claim+" Their manager is checking the forecast.","s"],
+  [claim+" We discussed the estimates. Those amounts exclude the acquisition.","n"],
+  [claim+" Adjusted for currency.","n"],
+  ["Subject: estimates\nHi team,\n\n"+claim+"\n\nBest,\nJo\nP.S. "+claim,"nn"],
+  ["The attached figures are non-GAAP.\n\n"+claim,"n"],
+  ["Before we closed FY25:\n- Revenue: $12.39B","s"],
+  ["Freeform ABCDEFGHIJK:\n- "+claim,"s"],
+  ["Company B:\n- "+claim,"n"],
+])("reads a paragraph and its items in %s",(text,expected)=>{
+  expect(rows(text).map(f=>f.status[0])).toEqual([...expected]);
+});

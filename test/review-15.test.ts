@@ -101,3 +101,10 @@ it.each(["AI overview","IT numbers","TOP figures","ALL results","Pre-read","Post
   "per Sarah’s request","per Celestica’s 10-K","Per Dr. Jones","Site visit next week"])("treats %s as a neutral label",label=>{
   expect(rows(label+":\n- "+claim)).toMatchObject([{status:"same"}]);
 });
+
+it.each(["Final draft","Head office","New project","Team operations","London office","Main factory"])("requires a figure complement in %s",label=>{
+  for (const text of [label+":\n- "+claim,"Subject: "+label+"\n\n"+claim]) {
+    expect(rows(text)).toMatchObject([{status:"same"}]);
+    expect(rows(text.replace(label,label+" revenue"))).toMatchObject([{status:"no_cell"}]);
+  }
+});

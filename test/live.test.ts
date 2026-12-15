@@ -65,14 +65,16 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     expect(wrapped.summary).toEqual({ figures: 1, same: 1, different: 0, no_cell: 0, unread: 1 });
     const scoped = await call("check_draft", { ticker: "MRCY", text: mixed });
     expect(scoped.numbers.map((n: {status: string}) => n.status)).toEqual(["same", "same"]);
-    for (const text of [draft,mixed,"FY2025 revenue was $912.0M.","In Lisbon, FY2025 revenue was $900M. These are estimates.","2025 revenue was $1B."]) {
+    for (const text of [draft,mixed,"Subject: Meeting\nIn Lisbon, FY2025 revenue was $900M. These are estimates.","FY2025 revenue was $912.0M.","In Lisbon, FY2025 revenue was $900M. These are estimates.","2025 revenue was $1B."]) {
       const result = await call("check_draft",{ticker:"MRCY",text});
       const editor = checkDraft(text,page);
+      expect(Object.keys(result).sort()).toEqual(["company","numbers","summary","ticker"]);
       expect(result.summary).toEqual(editor.summary);
       expect(result.numbers).toEqual(editor.figures.map(({raw:written,status,cell,description,unread=[]})=>
         ({written,status,cell,description,unread})));
     }
-    expect(scoped.numbers[1].description).toContain("ResMed:");
+    expect(scoped.numbers[1].unread).toEqual(["ResMed:"]);
+    expect(scoped.numbers[1].description).toContain("Nearby text not read.");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

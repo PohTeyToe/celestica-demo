@@ -1,7 +1,7 @@
 import { CITATION, matchesAtPrecision } from "./check.ts";
 import { fmtMoney, fmtPct } from "./brief.ts";
 import { addresses, aliases, fiscalDate, fiscalYearToken, growthPeriod, measures, prepare, readClaim, type Clause, type Parse, type Reading } from "./draft-grammar.ts";
-import { documentName, title, words } from "./draft-words.ts";
+import { documentName, title, words, type Note } from "./draft-words.ts";
 import { points, numberedLabel, calendarDate } from "./draft-context.ts";
 import { neutral, priorName, surround } from "./draft-surround.ts";
 import { mailBody } from "./draft-mail.ts";
@@ -35,7 +35,7 @@ export type DraftFigure = {
   unread?: string[];
 };
 type Summary = { figures: number; same: number; different: number; no_cell: number; unread: number };
-export type DraftReport = { figures: DraftFigure[]; summary: Summary };
+export type DraftReport = { figures: DraftFigure[]; summary: Summary; nearby: Note[] };
 export const summaryText = (s: Summary) => s.same+" same · "+s.different+" different · "+s.no_cell+" no cell · "+s.unread+" with unread text";
 
 // A spelled-out figure is visible in the editor but has no numeric value.
@@ -446,7 +446,6 @@ function lineInfo(raw: string, start: number, sequence: boolean) {
     mark:!!bullet || md,indented:/^[ \t]/.test(raw),amountFirst:tokens[0]?.start === offset};
 }
 
-type Note = {text: string; offset: number};
 type Group = {notes: Note[]; headings: Note[]};
 type Unit = ReturnType<typeof tokenize> & {
   context: string; offset: number; group: Group; year?: number; unknown?: string;
@@ -454,31 +453,31 @@ type Unit = ReturnType<typeof tokenize> & {
 
 // Attach notes to structural groups, not to whichever number we last saw.
 // A list shares its introduction. Each item has its own paragraph notes.
-function segment(text: string, company: Company) {
-  const mail = mailBody(text,company,s=>tokenize(s,0).tokens.length>0);
+function segment(draft: string, company: Company) {
+  const mail = mailBody(draft,company);
+  const text = mail.body;
   const sequence = (text.match(/^[ \t]*\p{L}\.\s/gmu)?.length ?? 0)>1;
   const layout = text.replace(/(\b(?:fy|fiscal(?: year)?)[ \t]*)(\r\n|[\r\n\u2028\u2029])(?=[ \t]*(?:year\s+)?['’]?\d{2}(?:\d\d)?\b)/gi,
     (_,head,breaks)=>head+" ".repeat(breaks.length));
   const lines = Array.from(layout.slice(mail.start).matchAll(/[^\r\n\u2028\u2029]+/g),
     m=>lineInfo(m[0],mail.start+m.index,sequence)).filter(line=>line.body);
   const sentences: Unit[] = [];
-  const pointers: Note[] = mail.headers.filter(points).map((text,i)=>({text,offset:i-mail.headers.length}));
+  const pointers: Note[] = [];
   // A pointer applies to the entire line, including sentences on either
   // side. Keep offsets so we can share just its unread fragments.
   const pointed = new Uint8Array(text.length);
   for (const {body,offset} of lines) if (points(body)) pointed.fill(1,offset,offset+body.length);
-  function record(notes: Note[], text: string, offset: number) {
-    const note = {text,offset};
+  function record(notes: Note[], note: Note) {
     notes.push(note);
-    if (pointed[offset] || points(text)) pointers.push(note);
+    if (pointed[note.offset] || points(note.text)) pointers.push(note);
   }
   let group: Group = {notes:[],headings:[]};
   let start: number | undefined, claim = false, list = false;
   let prior = mail.start;
   const add = (text:string,offset:number,heading=false) => {
-    if (!neutral(text)) record(heading ? group.headings : group.notes,text,offset);
+    if (!neutral(text)) record(heading ? group.headings : group.notes,{text,offset});
   };
-  if (mail.address) add(mail.address,mail.start-mail.address.length-1,true);
+  if (mail.address) record(group.headings,mail.address);
   function finish(end: number) {
     if (start===undefined) return;
     const block = text.slice(start,end);
@@ -551,47 +550,54 @@ function segment(text: string, company: Company) {
   finish(text.length);
   const hasYear = sentences.some(s=>s.year || s.bareYear || s.group.headings.some(h=>/\b(?:19|20)\d\d\b/.test(h.text)) || s.context.search(fiscalYearToken)>=0 ||
     /\byear ended\s+(?:(?:[a-z]+\s+\d{1,2},?|\d{1,2}\s+[a-z]+)\s+)?\d{4}\b/i.test(s.context));
-  return {sentences,pointers,hasYear,record};
+  return {sentences,pointers,hasYear,record,subjects:mail.subjects};
 }
 
-function annotate(row: DraftFigure, unread: string[]) {
-  if (!row.cell || !unread.length) return;
-  row.unread = unread;
+function annotate(row: DraftFigure, own: Note[], nearby: Note[]) {
+  if (!row.cell || !own.length && !nearby.length) return;
+  row.unread = [...own,...nearby].map(n=>n.text);
   const label = " · "+cellName(row.cell);
   const comparison = row.description.replace(label,"").replace("Same as filing","Number matches the filing")
     .replace("Different","Number differs");
-  row.description = comparison.replace(/\.$/,"")+'. Not read: '+unread.map(s=>'"'+s+'"').join(", ")+label;
+  const quote = own.length ? '. Not read: '+own.map(n=>'"'+n.text+'"').join(", ") : "";
+  const notice = nearby.length ? ". Nearby text not read." : "";
+  row.description = comparison.replace(/\.$/,"")+quote+notice+label;
 }
 
 export function checkDraft(text: string, company: Company): DraftReport {
-  const {sentences,hasYear,pointers,record} = segment(text,company);
+  const {sentences,hasYear,pointers,record,subjects} = segment(text,company);
   let derived: Derived[] | undefined;
   const checked = sentences.map(({tokens,parts,context,offset,group,bareYear,unknown,year})=>{
-    const own = surround(parts,company,directions);
+    const own = surround(parts,company,directions,offset,tokens.at(-1)!.end);
     if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
     const rows = unknown || bareYear ? tokens.map(t=>unread(t,context,unknown
       ? `No cell. I don't read "${unknown}".` : `No cell. Write "FY${bareYear}" for a fiscal year.`))
       : checkSentence(prepare(parts),parts,tokens,context,company,derived ?? [],hasYear || group.notes.some(n=>n.text.search(fiscalYearToken)>=0),year);
     // Other parsed cores are accounted for. Pass on only the unread
     // portions, or the whole sentence if the core itself failed.
-    for (const text of rows.some(r=>!r.cell) ? [context] : own) {
-      record(group.notes,text,offset);
-    }
-    return {rows,own,group,offset};
+    const local = rows.some(r=>!r.cell) ? [{text:context,offset}] : own;
+    for (const note of local) record(group.notes,note);
+    return {rows,own,group,local};
   });
   const figures: DraftFigure[] = [];
   const summary = {figures:0,same:0,different:0,no_cell:0,unread:0};
-  for (const {rows,own,group,offset} of checked) {
-    const notes = [...new Set([...group.notes,...pointers])].filter(n=>n.offset!==offset && !group.headings.includes(n));
-    const quotes = [...own,...notes.sort((a,b)=>a.offset-b.offset).map(n=>n.text)];
+  const shared = new Set<Note>();
+  const inOrder = (a:Note,b:Note) => a.offset-b.offset;
+  for (const {rows,own,group,local} of checked) {
+    const notes = [...new Set([...group.notes,...pointers])]
+      .filter(n=>!local.includes(n) && !group.headings.includes(n)).sort(inOrder);
     for (const row of rows) {
-      const headings = group.headings.filter(h=>fiscalDate(h.text.replace(markdown,""))!==row.fiscalYear);
-      annotate(row,[...quotes,...headings.map(h=>h.text)]);
+      if (row.cell) {
+        const headings = group.headings.filter(h=>fiscalDate(h.text.replace(markdown,""))!==row.fiscalYear);
+        const nearby = [...notes,...subjects,...headings];
+        for (const note of nearby) shared.add(note);
+        annotate(row,own,nearby);
+      }
       figures.push(row);
       summary.figures++;
       summary[row.status]++;
       if (row.unread) summary.unread++;
     }
   }
-  return {figures,summary};
+  return {figures,summary,nearby:[...shared].sort(inOrder)};
 }

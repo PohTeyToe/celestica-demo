@@ -21,7 +21,6 @@ function check(ticker:string, text:string, expected:string) {
 // The fixture preserves every original Expect entry. Apply the reviewer's
 // own corrections and the explicit annual-cell and paragraph rules here.
 const decisions = new Map<number,string>([
-  [88,"S"],   // A subject without a pointer is outside the body.
   [411,"S"],  // Separate prose paragraph without a pointer.
   [247,"S"],  // The day 31 belongs to the date, leaving just the amount.
   [264,"N"],  // Previously S. A person after “per” is not a filing, audience or meeting.
@@ -40,7 +39,7 @@ const probes: [string,string,string,string?][] = read("test/fixtures/headings");
 it.each(probes)("%s checks headings, item boundaries and dates — %s",(ticker,text,expected,label)=>{
   const rows = check(ticker,text,expected);
   if (label) for (const [i,row] of rows.entries()) {
-    if (expected[i] === "N" && row.cell) expect(row.description).toContain(label);
+    if (expected[i] === "N" && row.cell) expect(row.unread!.join(" ")).toContain(label);
   }
 });
 

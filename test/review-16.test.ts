@@ -34,7 +34,7 @@ const traps:[string,string,string,string,string][] = read("test/fixtures/traps-2
 it.each(traps)("new %s trap %s",(family,word,ticker,text)=>{
   const rows = check(text,ticker);
   historical(rows,"N",text);
-  expect(rows[0].description,family).toContain(word);
+  expect(rows[0].unread?.join(" ") ?? rows[0].description,family).toContain(word);
 });
 
 const claim = "FY2025 revenue was $12.39B";
@@ -75,7 +75,7 @@ it.each(["Jabil is the main rival.","We met Google's infra team.","Our distribut
 it.each(["Thanks for everything this year!","Thanks for everything this quarter!","I'll send everything from our Q1 review tomorrow."])("quotes the neighbouring sentence in %s",note=>{
   const [r] = check(claim+". "+note);
   expect(r.status).toBe("same");
-  expect(r.description).toContain(note.slice(0,-1));
+  expect(r.unread).toContain(note.slice(0,-1));
 });
 it.each(["Figures below are what we forecast.\n- "+claim,"Numbers below are what we projected.\n- "+claim+"\n- "+claim,
   claim+", the number you budgeted.","Here is what we forecast: FY2025 revenue of $12.39B.",
@@ -141,7 +141,7 @@ it.each(["Per the 10-K","For your QBR","For the board","In the annual report","A
       const [row]=check(intro+sep+claim+".");
       expect(row.status,intro+sep).toBe("same");
       if (/^(?:Per the 10-K|In the annual report)/.test(intro)) expect(row.unread).toBeUndefined();
-      else expect(row.description).toContain(intro);
+      else expect(row.unread?.join(" ")).toContain(intro);
     }
   },
 );

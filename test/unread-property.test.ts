@@ -32,19 +32,22 @@ it("quotes unknown words everywhere in scope without changing the filing compari
   const counts: Record<string,number> = {};
   let eligible = 0, insertions = 0;
   for (const {id,text,company} of drafts()) {
-    const read = (draft: string) => checkDraft(draft,company).figures;
-    for (const [i,row] of read(text).entries()) {
+    const read = (draft: string) => checkDraft(draft,company);
+    for (const [i,row] of read(text).figures.entries()) {
       if (!row.cell || quotes(row).length) continue;
       eligible++;
       for (const [position,draft] of Object.entries(variants(text,row))) {
         insertions++;
-        const result = read(draft)[i];
+        const {figures,nearby} = read(draft);
+        const result = figures[i];
+        const shown = result?.description.includes(token) ||
+          result?.description.includes("Nearby text not read.") && nearby.some(n=>n.text.includes(token));
         const unchanged = result?.status === row.status && result.raw === row.raw &&
           result.cell?.label === row.cell.label && result.cell.fiscalYear === row.cell.fiscalYear &&
           result.cell.value === row.cell.value;
         const ok = position === "outside"
           ? unchanged && !quotes(result).length && result.description === row.description
-          : unchanged && quotes(result).some(s => s.includes(token)) && /not read\b/i.test(result.description);
+          : unchanged && quotes(result).some(s => s.includes(token)) && shown;
         if (!ok) {
           counts[position] = (counts[position] ?? 0)+1;
           failures.push(id+" row "+(i+1)+" "+position+" "+JSON.stringify(draft)+" => "+result?.description);

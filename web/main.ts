@@ -1,7 +1,7 @@
 import "@fontsource-variable/archivo/standard.css";
 import "./style.css";
 import { buildBrief, cell, draftEmail, fmtMoney, verifyFigure, type Brief, type FigureSpec } from "../src/brief.ts";
-import { checkDraft, MAX_DRAFT, summaryText } from "../src/draft-check.ts";
+import { checkDraft, MAX_DRAFT, summaryText, type DraftReport } from "../src/draft-check.ts";
 import { TICKER_RE, type LiveCompany, type Mention } from "../src/edgar.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import { $, esc, link, openDetail, read, receipt } from "./ui.ts";
@@ -130,9 +130,41 @@ function renderYear(c: LiveCompany, fy?: number) {
   check();
 }
 
+function nearbyBlock(notes: DraftReport["nearby"]) {
+  if (!notes.length) return "";
+  const quotes = [...new Set(notes.map(n=>n.text))];
+  const lines = (words:string[]) => '<div class="passages">'+words.map(s=>'<div>"'+esc(s)+'"</div>').join("")+'</div>';
+  const more = quotes.length > 3 ? `<details><summary><span>Show all</span><span>Show less</span></summary>
+    ${lines(quotes.slice(3))}</details>` : "";
+  return `<div class="nearby"><strong>Not read</strong>${lines(quotes.slice(0,3))}${more}</div>`;
+}
+
+// A quoted sentence can contain No cell amounts. Preserve their marks
+// inside the underline so row selection still finds the right occurrence.
+function highlighted(text: string, {figures,nearby}: DraftReport) {
+  let at = 0, index = 0;
+  function through(end:number) {
+    let html = "";
+    while (index < figures.length && figures[index].end <= end) {
+      const f = figures[index++];
+      html += esc(text.slice(at,f.start)) + `<mark class="${rowStyle(f)}">${esc(f.raw)}</mark>`;
+      at = f.end;
+    }
+    html += esc(text.slice(at,end));
+    at = end;
+    return html;
+  }
+  let html = "";
+  for (const {offset,text:quote} of nearby) {
+    html += through(offset)+"<u>"+through(offset+quote.length)+"</u>";
+  }
+  return html+through(text.length)+"\n";
+}
+
 function check() {
   toolId++;
   response.hidden = true;
+  response.replaceChildren();
   send.disabled = !draft.value.trim() || !company;
   if (!company) return;
   const fy = brief.fiscalYear;
@@ -152,7 +184,6 @@ function check() {
     $("checking").textContent = "";
     $("review").textContent = "I couldn’t read this draft.";
     $("highlights").textContent = draft.value + "\n";
-    response.replaceChildren();
     send.disabled = true;
     syncHighlights();
     return;
@@ -161,15 +192,10 @@ function check() {
   $("checking").textContent = (summary.same + summary.different) + " compared";
   $("review").innerHTML = `
     <div class="counts">${summaryText(summary)}</div>
+    ${nearbyBlock(result.nearby)}
     <ul>${figures.map((f,i) => `<li><button class="${rowStyle(f)}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
       <b>${esc(f.raw)}</b><span>${esc(f.description)}</span></button></li>`).join("")}</ul>`;
-  let at = 0;
-  let html = "";
-  for (const f of figures) {
-    html += esc(draft.value.slice(at,f.start)) + `<mark class="${rowStyle(f)}">${esc(f.raw)}</mark>`;
-    at = f.end;
-  }
-  $("highlights").innerHTML = html + esc(draft.value.slice(at)) + "\n";
+  $("highlights").innerHTML = highlighted(draft.value,result);
   syncHighlights();
 }
 
@@ -264,6 +290,10 @@ async function runTool() {
       <ul>${numbers.map((n: {written: string; description: string; status: string; unread?: string[]}) =>
         `<li class="${esc(rowStyle(n))}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
       <details><summary>Full response</summary><pre></pre></details>`;
+    // A response is shown only for the current draft. Reuse the editor
+    // block without adding presentation fields to the HTTP tool.
+    const block = $("review").querySelector(".nearby");
+    if (block) response.querySelector("p")!.after(block.cloneNode(true));
     response.querySelector("pre")!.textContent = reply;
   } catch {
     if (id === toolId) response.textContent = "No tool response. Try again.";

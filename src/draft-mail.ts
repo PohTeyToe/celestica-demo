@@ -1,4 +1,4 @@
-import { named, title, words } from "./draft-words.ts";
+import { named, title, words, type Note } from "./draft-words.ts";
 import issuers from "../data/sec-issuers.json" with {type:"json"};
 import { EXAMPLES } from "./examples.ts";
 import { aliases } from "./draft-grammar.ts";
@@ -58,36 +58,40 @@ function salutation(line: string) {
 }
 
 const reference = words("you|your|their|they|the company");
-export function mailBody(text: string, company: Company, hasFigure: (s:string)=>boolean) {
-  const recipients: string[] = [], headers: string[] = [];
-  let organization = false, start = text.length, address = "";
-  for (const m of text.matchAll(/[^\r\n\u2028\u2029]+/g)) {
-    const line = m[0].trim();
-    if (!line) continue;
+export function mailBody(text: string, company: Company) {
+  const recipients: string[] = [], subjects: Note[] = [];
+  let organization = false, start = text.length, address: Note | undefined;
+  // Keep source positions intact even for headers after a forwarding line.
+  // Titles never supply recipients, dates or claims to the body reader.
+  const body = text.replace(/[^\r\n\u2028\u2029]+/g,(raw,at:number)=>{
+    const line = raw.trim();
+    if (!line) return raw;
+    const offset = at + raw.indexOf(line);
     const head = line.match(header);
-    if (head && !hasFigure(head[2])) {
-      headers.push(line);
-      if (/^(?:to|re)$/i.test(head[1])) recipients.push(...head[2].split(recipientsSeparator));
-      continue;
+    if (head) {
+      if (head[2] && /^(?:subject|re)$/i.test(head[1])) subjects.push({text:line,offset});
+      if (start===text.length && /^to$/i.test(head[1])) recipients.push(...head[2].split(recipientsSeparator));
+      return " ".repeat(raw.length);
     }
-    start = m.index + m[0].indexOf(line);
+    if (start !== text.length) return raw;
+    start = offset;
     const hello = salutation(line);
     if (hello) {
       // Capitalization alone cannot distinguish an address from a
       // qualifier. Keep the ambiguous opener for the paragraph to quote.
       const resolved = hello.recipients.every(name=>role.test(name) || known(name.replace(/ team$/i,"")) ||
         title.test(name.split(" ")[0]) || recipients.some(r=>key(r)===key(name)));
-      if (!resolved) address = line.slice(0,hello.length).replace(/,$/,"");
+      if (!resolved) address = {text:line.slice(0,hello.length).replace(/,$/,""),offset};
       recipients.push(...hello.recipients);
       organization = hello.organization;
       start += hello.length;
     }
-    break;
-  }
+    return raw;
+  });
   const own = aliases(company);
   const selected = new Set([...own.map(key),brand(company.legalName)]);
   const other = recipients.map(n=>n.trim().replace(/^the |\s+team$/gi,"")).find(n=>(known(n) || organization && n.includes("&")) && !selected.has(key(n)));
   const subject = named(own);
-  if (/^[ \t]*[\r\n\u2028\u2029][ \t]*[\r\n\u2028\u2029]/.test(text.slice(start).replaceAll("\r\n","\n"))) address = "";
-  return {start,headers,address,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
+  if (/^[ \t]*[\r\n\u2028\u2029][ \t]*[\r\n\u2028\u2029]/.test(body.slice(start).replaceAll("\r\n","\n"))) address = undefined;
+  return {body,start,subjects,address,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
 }

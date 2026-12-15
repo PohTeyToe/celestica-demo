@@ -1,3 +1,5 @@
+export type Note = {text: string; offset: number};
+
 // JavaScript's \b splits names at accented letters, including the first
 // letter. Keep Unicode letters, combining marks and numbers in one word.
 export function words(pattern:string,flags="i") {

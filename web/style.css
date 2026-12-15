@@ -124,6 +124,13 @@ textarea { display: block; resize: vertical; width: 100%; line-height: 1.6; min-
 .unsupported, .no_cell { color: var(--slate) }
 .counts strong { color: var(--ink); overflow-wrap: anywhere }
 .counts { gap: 12px; font-weight: 650; padding-bottom: 10px }
+.nearby { margin-bottom: 10px; padding: 9px 12px; border-left: 3px solid #b97815; background: #fffaee; font-size: 14px }
+.nearby strong { color: #784907; font-weight: 680 }
+.nearby .passages { max-height: 26vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere }
+.nearby .passages div { padding-top: 3px }
+.nearby details { margin: 4px 0 0 }
+.nearby summary { font-weight: 610; color: #344966; width: fit-content }
+.nearby details[open] summary span:first-child, .nearby details:not([open]) summary span:last-child { display: none }
 #review ul { list-style: none; padding: 0; overflow: auto; max-height: 362px }
 #review li button { color: var(--ink); display: flex; width: 100%; align-items: center; text-align: left; gap: 14px; font-size: 14px; border-top: 1px solid var(--edge); padding: 10px 5px }
 #review b { font-size: 16px; min-width: 95px; max-width: 42%; overflow-wrap: anywhere }
@@ -313,6 +320,7 @@ dialog p { margin-block: 14px }
 #draft-text, #highlights { padding: 12px 14px; white-space: pre-wrap; overflow-wrap: break-word; font: inherit; line-height: 1.6 }
 #draft-text { position: relative; background: transparent; min-height: 198px }
 #highlights { position: absolute; inset: 1px auto 1px 1px; overflow: hidden; pointer-events: none; color: transparent }
+#highlights u { text-decoration: underline dashed #965b06 2px; text-underline-offset: 3px }
 #highlights mark { color: transparent; border-radius: 3px; animation: none }
 #highlights .unread { background: #fff1ce; box-shadow: inset 0 -2px #966300 }
 #highlights .same { background: #d6f5e9; box-shadow: inset 0 -2px var(--green) }

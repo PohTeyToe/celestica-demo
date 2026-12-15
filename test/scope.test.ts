@@ -126,11 +126,13 @@ it("quotes the local words and never borrows a year from another sentence", () =
 it("ties displayed precision, sign and counts to individual cells", () => {
   const report = check([claim,"FY2025 revenue growth was 9%.","FY2025 revenue was $912,020,000.","FY2025 revenue was $0B.","FY2025 revenue grew $912M.","FY2025 gross margin was $27.9M."].join(" "));
   expect(report.figures.map(f=>f.status)).toEqual(["same","same","same","different","no_cell","no_cell"]);
-  const notes = '"FY2025 revenue grew $912M", "FY2025 gross margin was $27.9M"';
-  expect(report.figures[0].description).toBe("Number matches the filing ($912.0M). Not read: "+notes+" · "+address);
+  const notes = ["FY2025 revenue grew $912M","FY2025 gross margin was $27.9M"];
+  expect(report.nearby.map(n=>n.text)).toEqual(notes);
+  for (const row of report.figures.slice(0,4)) expect(row.unread).toEqual(notes);
+  expect(report.figures[0].description).toBe("Number matches the filing ($912.0M). Nearby text not read. · "+address);
   expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
-  expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). Not read: "+notes+" · "+address);
-  expect(report.figures[3].description).toBe("Number differs, filing says $912.0M. Not read: "+notes+" · "+address);
+  expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). Nearby text not read. · "+address);
+  expect(report.figures[3].description).toBe("Number differs, filing says $912.0M. Nearby text not read. · "+address);
   expect(summaryText(report.summary)).toBe("3 same · 1 different · 2 no cell · 4 with unread text");
   expect(summaryText(check("").summary)).toBe("0 same · 0 different · 0 no cell · 0 with unread text");
 });

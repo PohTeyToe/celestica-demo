@@ -26,7 +26,18 @@ it("preserves every comparison and records the new labels beside the original on
     }
   }
   for (const {id,text,company} of drafts()) {
-    const rows = checkDraft(text,company).figures;
+    const {figures:rows,nearby} = checkDraft(text,company);
+    let end = 0;
+    for (const note of nearby) {
+      expect(note.offset,id).toBeGreaterThanOrEqual(end);
+      end = note.offset+note.text.length;
+      expect(text.slice(note.offset,end),id).toBe(note.text);
+      expect(rows.some(r=>r.unread?.includes(note.text)),id).toBe(true);
+    }
+    for (const row of rows) for (const quote of row.unread ?? []) {
+      expect(row.description.includes('"'+quote+'"') ||
+        row.description.includes("Nearby text not read.") && nearby.some(n=>n.text===quote),id).toBe(true);
+    }
     const actual = rows.map(r=>r.unread?.length ? r.status==="same" ? "M" : "d" : r.status[0].toUpperCase()).join("");
     expect(actual || "-",id+" "+text).toBe(labels.get(id));
     labels.delete(id);
@@ -50,7 +61,8 @@ it("keeps an unread difference visible even inside a long paragraph",()=>{
   const {figures:[row],summary} = check(long+". FY25 revenue was $11B. Thank you!");
   expect(row.status).toBe("different");
   expect(row.unread).toEqual([long]);
-  expect(row.description).toContain('Number differs, filing says $12.39B. Not read: "'+long+'"');
+  expect(row.description).toContain("Number differs, filing says $12.39B. Nearby text not read.");
+  expect(row.description).not.toContain(long);
   expect(summary.different).toBe(1);
   expect(summary.unread).toBe(1);
 });
@@ -71,7 +83,7 @@ it.each(["per our 10-K","in my annual report","per the revised filing","in their
 
 it("does not carry unrelated paragraphs into the result",()=>{
   const plain = check(claim+".").figures[0];
-  const draft = "Subject: Tuesday\n\nPlease find my notes.\n\n"+claim+".\n\nAre you available?\n\nBest,\nDev";
+  const draft = "Please find my notes.\n\n"+claim+".\n\nAre you available?\n\nBest,\nDev";
   expect(check(draft).figures[0].description).toBe(plain.description);
 });
 
@@ -88,4 +100,40 @@ it("retains a heading above a complete sentence introducing the list",()=>{
 it("keeps every sentence on a pointing line, and stops at the next line",()=>{
   const text = claim+".\n\nPlease review. These are preliminary. Excludes services.\nCall me soon.";
   expect(check(text).figures[0].unread).toEqual(["Please review","These are preliminary","Excludes services"]);
+});
+
+it.each(["Subject: Tuesday","re: Jabil","SUBJECT: Thanks","Re: FY24 revenue was $4B."])(
+  "shares the exact title %s across paragraphs, independently of its words", title=>{
+    const draft = "  "+title+"  \r\nFrom: Both figures\r\nTo: Team\r\n\r\nYour "+claim+".\r\n\r\nFY25 net income was $929M.";
+    const {figures,nearby,summary} = check(draft);
+    expect(nearby).toEqual([{text:title,offset:2}]);
+    expect(figures.map(r=>r.unread)).toEqual([[title],[title]]);
+    expect(summary).toMatchObject({same:1,different:1,unread:2});
+    for (const r of figures) {
+      expect(r.description).toContain("Nearby text not read.");
+      expect(r.description).not.toContain(title);
+    }
+  });
+
+it("leaves empty titles and address headers out of the quotes",()=>{
+  const headers = "Subject:  \nRe:\t\nTo: Team\nFrom: These figures";
+  expect(check(headers+"\n\n"+claim)).toEqual(check(" ".repeat(headers.length+2)+claim));
+  expect(check("Subject: FY25 revenue was $2B.")).toMatchObject({figures:[],nearby:[]});
+});
+
+it("puts shared quotes in document order and keeps the row's own quote inline",()=>{
+  const text = "Subject: Team\n\n## Plan\nFor review:\n- In Ontario, "+claim+". One plant only.\n- FY25 net income was $832.5M.\n\nThese are estimates.";
+  const {nearby,figures:[first,second]} = check(text);
+  expect(nearby.map(n=>n.text)).toEqual(["Subject: Team","## Plan","For review:","One plant only","These are estimates"]);
+  expect(first.description).toContain('Number matches the filing ($12.39B). Not read: "In Ontario". Nearby text not read.');
+  expect(first.unread).toEqual(["In Ontario","One plant only","These are estimates","Subject: Team","## Plan","For review:"]);
+  expect(second.unread).toEqual(["These are estimates","Subject: Team","## Plan","For review:"]);
+});
+
+it("retains source offsets for identical words before, inside and after a second claim",()=>{
+  const text = "FY25 net income was $832.5M. (Ohio) FY25 revenue (Ohio) was $12.39B, Ohio, Ohio.";
+  const {nearby,figures} = check(text);
+  expect(nearby).toEqual(Array.from(text.matchAll(/Ohio/g),m=>({text:m[0],offset:m.index})));
+  expect(figures[0].description).not.toContain("Ohio");
+  expect(figures[1].description).toContain('Not read: "Ohio", "Ohio", "Ohio", "Ohio"');
 });

@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import type { DraftFigure } from "../src/draft-check.ts";
 
 // Older tests used No cell for both an unknown core and an unverified
-// qualifier. In the latter case we now require the exact words on the row.
+// qualifier. In the latter case we require exact words in the per-row unread array.
 // Round 22's fixture ledger checks the specific comparison in either case.
 export function unchecked(row: DraftFigure, text: string) {
   if (row.status === "no_cell") {
@@ -10,10 +10,9 @@ export function unchecked(row: DraftFigure, text: string) {
     return;
   }
   expect(row.unread?.length ?? 0,text).toBeGreaterThan(0);
-  expect(row.description,text).toContain("Not read:");
+  expect(row.description,text).toMatch(/Not read:|Nearby text not read\./);
   for (const quote of row.unread!) {
     expect(text).toContain(quote);
-    expect(row.description).toContain('"'+quote+'"');
   }
 }
 

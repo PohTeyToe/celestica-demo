@@ -50,7 +50,7 @@ it.each(["Site visit next week","Factory tour follow-up","Program review prep","
   "Possible dates in January","Solutions workshop"])("keeps ordinary subject %s",subject=>{
   const mercury = subject.startsWith("Space");
   const text = "Subject: "+subject+"\n\nHi Dana,\n\n"+(mercury?"FY2026 revenue was $983.6M.":claim)+"\n\nThanks,\nSam";
-  expect(rows(text,mercury?"MRCY":"CLS")).toMatchObject([{status:"same"}]);
+  expect(rows(text,mercury?"MRCY":"CLS")).toMatchObject([{status:"same",unread:["Subject: "+subject]}]);
 });
 
 it.each(["That figure is before intercompany eliminations.","That figure is after eliminations.",
@@ -68,7 +68,7 @@ it.each(["Site revenue","Draft figures","Pre-tax","Mid-year","Post-merger","Ente
   "Company Z","Issuer Four","What a supplier might book"])("keeps a qualified label %s",label=>{
   expect(rows(label+":\n- "+claim)).toMatchObject([{status:"same",unread:[label+":"]}]);
   const [subject] = rows("Subject: "+label+"\n\n"+claim);
-  expect(subject.unread ?? []).toEqual(/figures/i.test(label) ? ["Subject: "+label] : []);
+  expect(subject.unread).toEqual(["Subject: "+label]);
 });
 it("follows a closing pointer across any number of paragraphs",()=>{
   const block = "- "+claim+"\n- "+claim;
@@ -80,7 +80,7 @@ it("follows a closing pointer across any number of paragraphs",()=>{
 it("preserves complete neighbouring text before headings",()=>{
   const long = "Opening "+ "material for discussion ".repeat(5)+"closing words";
   const text = "Subject: Agenda\n\n"+long+":\n- "+claim+" These are from the filing.";
-  expect(rows(text)[0].unread).toEqual(["These are from the filing",long+":"]);
+  expect(rows(text)[0].unread).toEqual(["These are from the filing","Subject: Agenda",long+":"]);
 });
 it.each(["It runs a global network of sites.","It hosts our quarterly call.","She wants a forecast.",
   "I will review the preliminary deck.","Our team revised the agenda.","This meeting is in March.",

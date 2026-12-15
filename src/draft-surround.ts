@@ -1,5 +1,5 @@
 import { aliases, fiscalYearToken, measures, trailingYear } from "./draft-grammar.ts";
-import { capitals, documentName, named, words } from "./draft-words.ts";
+import { capitals, documentName, named, words, type Note } from "./draft-words.ts";
 import { known } from "./draft-mail.ts";
 import type { Company } from "./model.ts";
 
@@ -22,24 +22,30 @@ const boundary = /[,;:](?:\s+|$)|(?:^|\s+)[–—-]\s+/g;
 // Cut only outside the complete measure, link, dates and amounts. The
 // core reader still owns the gaps between figures and all comparison ends.
 // Work on the original substrings before prepare() collapses whitespace.
-export function surround(parts: string[], company: Company, directions: RegExp) {
-  const unread: string[] = [];
-  const add = (s:string) => { if (s.trim() && !neutral(s)) unread.push(s.trim()); };
+export function surround(parts: string[], company: Company, directions: RegExp, start: number, lastEnd: number) {
+  const unread: Note[] = [];
+  const add = (s:string, at:number) => {
+    const text = s.trim();
+    if (text && !neutral(text)) unread.push({text,offset:at+s.indexOf(text)});
+  };
   const anchored = (s:string) => s.search(metric)>=0 || s.search(fiscalYearToken)>=0 || period.test(s);
   const names = aliases(company);
   const issuer = named(names);
   let left = parts[0].trim();
+  // Prefix cuts advance only the left edge. Suffix cuts move only the
+  // right edge. Anchor both to the source, even when words repeat.
+  const leftAt = () => start + parts[0].trimEnd().length - left.length;
   while (left) {
     const paren = left.match(/^\(([^()]+)\)[,:;]?\s*/);
     if (paren && !anchored(paren[1])) {
-      add(paren[1]);
+      add(paren[1],leftAt()+1);
       left = left.slice(paren[0].length);
       continue;
     }
     const split = left.matchAll(boundary).next().value;
     if (!split || anchored(left.slice(0,split.index).replaceAll("_"," ")) ||
         /^,\s+(?:inc|ltd|co|corp)\b/i.test(left.slice(split.index)) || names.some(n=>n.includes(",") && left.toLowerCase().startsWith(n))) break;
-    add(left.slice(0,split.index));
+    add(left.slice(0,split.index),leftAt());
     left = left.slice(split.index+split[0].length);
   }
   // Without punctuation keep the subject, fiscal label and all words
@@ -56,30 +62,30 @@ export function surround(parts: string[], company: Company, directions: RegExp) 
     if (intro && !anchored(intro) && !approximation.test(intro) &&
         (complement || !/['’]s$/.test(intro) &&
           (subject.test(left.slice(at)) || issuer.test(left.slice(at)) || !address && !intro.endsWith(".")))) {
-      add(intro);
+      add(intro,leftAt());
       left = left.slice(intro.length).trimStart();
     }
   }
-  parts[0] = left.replace(/\(([^()]+)\)/g,(match,words:string)=>{
+  parts[0] = left.replace(/\(([^()]+)\)/g,(match,words:string,i:number)=>{
     if (anchored(words) || words.search(directions)>=0) return match;
-    add(words);
+    add(words,leftAt()+i+1);
     return " ";
   });
   let tail = parts.at(-1)!.trim();
-  const suffixes: string[] = [];
+  const tailAt = lastEnd + parts.at(-1)!.indexOf(tail);
   while (tail && !trailingYear.test(tail)) {
     const aside = tail.match(/(?:^|\s+)\(([^()]+)\)$/) ?? [...tail.matchAll(/[,;:]\s+|(?:^|\s+)[–—-]\s+|(?:^|\s+)and\s+/gi)].at(-1);
     if (!aside) break;
     const join = /^and$/i.test(aside[0].trim());
     if (join && parts.some(p=>p.search(directions)>=0)) break;
-    const suffix = aside[1] ?? tail.slice(aside.index!+(join ? 0 : aside[0].length));
+    const from = aside.index! + (aside[1] ? aside[0].indexOf("(")+1 : join ? 0 : aside[0].length);
+    const suffix = aside[1] ?? tail.slice(from);
     if (anchored(suffix) || suffix.search(directions)>=0 || /^\d{4}\b/.test(suffix)) break;
-    suffixes.unshift(suffix);
+    add(suffix,tailAt+from);
     tail = tail.slice(0,aside.index).trim();
   }
-  suffixes.forEach(add);
   parts[parts.length-1] = tail;
-  return unread;
+  return unread.sort((a,b)=>a.offset-b.offset);
 }
 
 // A third-person claim cannot take the selected company for granted

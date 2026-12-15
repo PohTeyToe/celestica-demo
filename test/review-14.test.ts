@@ -73,7 +73,7 @@ it.each([
   [claim+"\n\nNumbers above use euros.\n\n"+claim,"ns"],
   [claim+"\n\nAll figures exclude services.\n\n"+claim,"nn"],
   ["Everything below is non-GAAP.\n- "+claim,"n"],
-  ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"ss"], // Previously nn. The subject contains no pointer.
+  ["Subject: Guidance\nTo: Sam\nHi Sam,\n\n"+claim+"\n\n"+claim,"MM"], // The subject qualifies both rows.
   [claim+" That's great. It excludes inventory.","n"], // Previously s. The subject refers to the figure.
   [claim+" I'll bring the forecast. Will you join us?","s"],
   ["Revenue was $12.39B.\n\nAdjusted:\n- "+claim,"nn"],
@@ -102,7 +102,7 @@ it.each([
   ["Revenue and net income:\n- FY25 gross margin: 12.1%","n"],
   ["FY25:\n- Revenue: $12.39B\n\n\n- Net income: $832.5M","ss"],
   ["Adjusted:\n- "+claim+"\n\nI saw Celestica reported FY25 net income of $832.5M.","ns"],
-  ["Subject: Adjusted earnings\nHi Dana,\n- "+claim+"\n\nBest,\nJo\nP.S. "+claim,"ss"], // Previously nn. The subject contains no pointer.
+  ["Subject: Adjusted earnings\nHi Dana,\n- "+claim+"\n\nBest,\nJo\nP.S. "+claim,"MM"], // The subject qualifies both rows.
   ["Subject: FYI\n\nHi Dee,\n\n"+claim+" All amounts are preliminary.","n"],
   ["Headline numbers for the meeting:\n- "+claim+"\n- FY2025 net income: $832.5M\nBoth amounts are non-GAAP.","nn"],
   [claim+" We will discuss any change in the forecast. The figures are adjusted.","n"],
@@ -127,7 +127,7 @@ it.each([
   [claim+" Their manager is checking the forecast.","s"],
   [claim+" We discussed the estimates. Those amounts exclude the acquisition.","n"],
   [claim+" Adjusted for currency.","n"],
-  ["Subject: estimates\nHi team,\n\n"+claim+"\n\nBest,\nJo\nP.S. "+claim,"ss"], // Previously nn. The subject contains no pointer.
+  ["Subject: estimates\nHi team,\n\n"+claim+"\n\nBest,\nJo\nP.S. "+claim,"MM"], // The subject qualifies both rows.
   ["The attached figures are non-GAAP.\n\n"+claim,"n"],
   ["Before we closed FY25:\n- Revenue: $12.39B","s"],
   ["Freeform ABCDEFGHIJK:\n- "+claim,"s"],

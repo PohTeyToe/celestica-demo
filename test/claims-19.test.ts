@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { checkDraft } from "../src/draft-check.ts";
+import type { Company } from "../src/model.ts";
+
+const read = (s:string) => JSON.parse(readFileSync(new URL("../"+s+".json",import.meta.url),"utf8"));
+const accounts = new Map<string,Company>();
+function check(ticker:string,text:string) {
+  if (!accounts.has(ticker)) accounts.set(ticker,read("public/snapshot/"+ticker).company);
+  const rows = checkDraft(text,accounts.get(ticker)!).figures;
+  for (const row of rows) expect(text.slice(row.start,row.end)).toBe(row.raw);
+  return rows;
+}
+
+const cases: [string,number,string,string,string][] = read("test/fixtures/claims-19");
+it.each(cases)("claim %s %i %s %s %s",(ticker,year,metric,codes,text)=>{
+  const rows = check(ticker,text);
+  expect(rows.map(f=>f.status)).toEqual([...codes].map(c=>c==="N"?"no_cell":c==="S"?"same":"different"));
+  for (const [i,row] of rows.entries()) {
+    if (codes[i]==="N") continue;
+    const key = row.cell?.unit==="percent" && !metric.endsWith("_growth")
+      ? row.cell.label.toLowerCase().replaceAll(" ","_") : row.metric;
+    expect([key,row.fiscalYear]).toEqual([metric.replace(/_growth$/,""),year-i]);
+    if (codes[i]==="W") expect(row.description).toMatch(/^Wrong direction/);
+  }
+});
+const pairs:[string,string,string][] = read("test/fixtures/pairs-19");
+it.each(pairs.flatMap(([kind,a,b])=>[a,b].map((x,i)=>[kind,x,(kind==="draft")===(i===0)?"no_cell":"same"])))(
+  "context %s %s",(kind,text,status)=>{
+    expect(check("CLS",text)).toMatchObject([{status}]);
+  },
+);
+const claim = "FY25 revenue was $12.39B.";
+it.each(["-","*","•","·","▪","‣","–","—",">","a)","(1)","1.","i.","(iv)","B.","❖","●","◦","➢","‒"])("accepts a marker %s",marker=>{
+  const rows=check("CLS","FY25:\n"+marker+" **Revenue:** $12.39B\n"+marker+" _Net income_: $832.5M");
+  expect(rows).toMatchObject([{status:"same",metric:"revenue"},{status:"same",metric:"net_income"}]);
+});
+it.each(["adjusted","non-U.S.","organic","deferred","service","custom","unearned","non-GAAP","engineering","U.S."])("keeps %s attached",word=>{
+  for (const x of ["Also, their FY25 "+word+" revenue was $12.39B, per EDGAR.",
+    "Looks like "+word+" revenue hit $12.39B in FY25.",
+    "Celestica generated $12.39B in FY25 "+word+" revenue.",
+    "**FY25 "+word+" revenue:** $12.39B"]) expect(check("CLS",x),x).toMatchObject([{status:"no_cell"}]);
+});
+it.each([
+  ["Also, their "+claim,"same"],["According to the draft, "+claim,"no_cell"],
+  ["Also, Apple's "+claim,"no_cell"],["For context, your "+claim,"same"],
+  ["Hi Netflix,\nFor context, your "+claim,"no_cell"],
+  ["FY25 revenue was $12.39B, per the 10-K.","same"],
+  ["FY25 revenue was $12.39B, per share.","no_cell"],
+  ["FY25 revenue was $12.39B, versus last year.","no_cell"],
+  ["FY25 revenue was $12.39B — down sharply.","no_cell"],
+  ["FY25 revenue was $12.39B — solid year.","same"],
+  ["FY25 revenue was $12.39B — $9.65B.","no_cell"],
+  ["FY25 revenue was $12.39B, which is $832.5M.","no_cell"],
+  ["FY25 net income was $832.5M — below FY24.","no_cell"],
+  ["Organic sales in FY25 totaled $12.39B.","no_cell"],
+  ["Their FY25 revenue: $12.39B, excluding the acquired plant.","no_cell"],
+  ["FY25 revenue was $12.39B, not including taxes.","no_cell"],
+  ["I saw that Celestica booked $12.39B of revenue in FY25.","same"],
+  ["I saw that their FY25 revenue was $12.39B, which is a record.","same"],
+  ["Notes from our call, FY25 revenue was $12.39B.","same"],
+  ["Per the 10-K, the company's FY25 revenue was $12.39B.","same"],
+  ["Their FY25 revenue was $12.39B. That is what I expected, excluding tax.","no_cell"],
+  ["FY25 revenue was $12.39B. That's what I expected. These are adjusted.","no_cell"],
+])("keeps the core strict in %s",(text,status)=>{
+  expect(check("CLS",text).map(r=>r.status)).toEqual(text.match(/\$/g)!.map(()=>status));
+});
+it("names the alternatives to bare profit",()=>{
+  expect(check("CLS","Their FY25 profit was $832.5M.")).toMatchObject([{
+    status:"no_cell",description:expect.stringMatching(/operating income.*net income/i),
+  }]);
+});

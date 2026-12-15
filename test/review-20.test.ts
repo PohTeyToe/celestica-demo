@@ -21,7 +21,7 @@ it.each(cases)("review 20 %s",(id,ticker,text,labels)=>{
   }
   // The unlabelled probes include controls. Check the four layout
   // failures and issuer greetings against the original lines themselves.
-  if (/^(?:[neu]\d|gr[1-68]|y[1-4789]|y10|q\d|lead-dedent)$/.test(id)) {
+  if (/^(?:[neu]\d|g13|gr[1-8]|y[1-4789]|y10|q\d|lead-dedent)$/.test(id)) {
     expect(summary.unread).toBeGreaterThan(0);
     for (const line of text.split("\n")) {
       const words=line.replace(/^\s*>\s*/,"").trim();
@@ -46,12 +46,26 @@ it.each(["Dear Jabil IR,","Hi Sanmina Supply Chain,","Hi Jabil Finance,","Dear J
   "quotes the whole competing address %s",line=>{
     expect(read(line+"\n\nYour FY2025 revenue was $12.39 billion.").unread.map(n=>n.text)).toContain(line);
   });
-it.each(["Hi Ms. Okafor,","Dear Mr. Mionis,","Hi Mrs. Patel,","Dear Ms. Okafor,","Hi Ron,","Hello Priya,",
-  "Dear Dr. Chen,","Hello Celestica team,","Hi team,","Hi Dana, Sam,","Hello Priya & Wei,"])(
+it.each(["Hi Dana,","Dana,","Hello Priya,","Hello Celestica team,","Hi team,","Hi Dana, Sam,","Hello Priya & Mei,"])(
   "accepts %s with or without a gap",line=>{
     for (const gap of ["\n","\n\n"]) expect(read(line+gap+claim).summary).toMatchObject({same:1,unread:0});
     expect(read(line+"\nHope you're well.\n\n"+claim).unread.map(n=>n.text)).toEqual(["Hope you're well."]);
   });
+it.each(["Hi Ms. Okafor,","Dear Mr. Mionis,","Hi Mrs. Patel,","Dear Ms. Okafor,","Hi Ron,",
+  "Dear Dr. Chen,","Hello Priya & Wei,","Dear Dr. Dana,","Hi Dana Smith,","Hi John Smith,",
+  "Hi Lisa Chen,","Good morning Marcus,","Hi Dana, In Ontario,","Dear Pro Forma,"])(
+  "quotes the entire unrecognized greeting %s",line=>{
+    for (const gap of ["\n","\n\n"]) {
+      const r=read(line+gap+claim);
+      expect(r.summary).toMatchObject({same:1,unread:1});
+      expect(r.unread.map(n=>n.text)).toEqual([line]);
+    }
+  });
+it.each(["\n","\r\n","\r","\u2028","\u2029"])("ends the greeting at the first physical break %j",br=>{
+  const r=read(["Hi Dana,","Sam",claim].join(br));
+  expect(r.summary).toMatchObject({same:1,unread:1});
+  expect(r.unread.map(n=>n.text)).toEqual(["Sam"]);
+});
 it.each(["\u00a0","\u200b"])("leaves indentation and reply marks out of the quote",space=>{
   const prefix=space.repeat(2)+"> ";
   const {unread}=read(prefix+"Jabil FY2025:\n"+prefix+"- Revenue $12.39 billion\n"+prefix+"- Net income $832.5 million");

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
 import { account, drafts } from "./draft-fixtures.ts";
+import greetings from "./round-25b.json" with {type:"json"};
 import whole from "./round-25.json" with {type:"json"};
 import ledger from "./round-22.json" with {type: "json"};
 import current from "./round-24.json" with {type: "json"};
@@ -11,9 +12,11 @@ import changes from "./round-23.json" with {type: "json"};
 // Positions are 1-based, with b denoting the second member of a pair.
 it("preserves every comparison and records the new labels beside the original ones",()=>{
   const labels = new Map<string,string>();
-  // Each later ledger adds one frozen set and records every change
-  // against the preceding labels. Older expectations remain intact.
-  for (const round of [ledger,changes,current,whole]) for (const [set,entries] of Object.entries(round)) {
+  // A ledger can introduce a frozen set or update earlier readings.
+  // Later changes must agree with the previous result on the left.
+  const rounds = [[ledger,null],[changes,"review-18"],[current,"review-19"],
+    [whole,"review-20"],[greetings,undefined]] as const;
+  for (const [round,added] of rounds) for (const [set,entries] of Object.entries(round)) {
     for (const [change,positions] of Object.entries<string>(entries)) {
       const [before,after] = change.split(">");
       // Missing or extra contact numbers in old editor readings have no
@@ -25,7 +28,7 @@ it("preserves every comparison and records the new labels beside the original on
       expect(i,change).toBe(previous.length);
       for (const position of positions.split(" ")) {
         const id = set+"/"+position;
-        if (round===ledger || set===(round===changes ? "review-18" : round===current ? "review-19" : "review-20")) expect(labels.has(id),id).toBe(false);
+        if (added===null || set===added) expect(labels.has(id),id).toBe(false);
         else expect(labels.get(id),id).toBe(before);
         labels.set(id,after);
       }

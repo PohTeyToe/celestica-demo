@@ -30,6 +30,12 @@ for (const c of EXAMPLES) {
   for (const name of [c.name,c.shortName,c.fullName]) if (name) names.add(key(name));
 }
 
+// Keep the historical recipient list intact. Look up individual tokens
+// only, so a full-name entry can never authorize a surname.
+const personalNames = new Set([
+  "dana","sam","lee","maya","john smith","anne-marie","o’neil","josé","zoe","ali",
+  "jo","samir","priya","mei","lisa chen","rose","pat",
+]);
 const role = /^(?:team|all|everyone|folks)$/i;
 export const header = /^(subject|to|from|re):\s*(.*)$/i;
 const greeting = /^(?:hi|hello|hey|dear|hola|greetings|(?:good\s+)?(?:morning|afternoon|evening))(?=$|[,\s])[,\t ]*/i;
@@ -38,7 +44,7 @@ const separator = new RegExp("\\s*(?:,|&|"+words("and|or").source+")\\s*","iu");
 const reference = words("you|your|their|they|the company");
 const closing = /^(?:cheers|best|sincerely|(?:kind |warm |best )?regards|thanks|thank you)[,.!]?$/i;
 export const known = (s:string) => names.has(key(s)) || tickers.has(s);
-const name = (tokens:string[]) => tokens.length>=1 && tokens.length<=2 &&
+const displayName = (tokens:string[]) => tokens.length>=1 && tokens.length<=2 &&
   tokens.every(t=>nameToken.test(t) && !role.test(t) && !/[’']s$/i.test(t));
 
 // Masking is only for parsing the financial sentence. An unrecognized
@@ -55,20 +61,21 @@ export function mailBody(text:string, company:Company) {
   const subject=named(own);
   const headers:Note[]=[], neutral:Note[]=[];
   let other:string|undefined, prefix:Note|undefined;
-  function recipient(raw:string, resolve:boolean) {
+  function recipient(raw:string, resolve:boolean, envelope:boolean) {
     const who=raw.trim().replace(/\s+/g," ");
     if (role.test(who)) return true;
     const issuer=who.replace(/^the |\s+team$/gi,"");
     if (selected.has(key(issuer))) return true;
     const tokens=who.split(" ");
-    if (title.test(tokens[0]) && tokens.length>1) tokens.shift();
     if (resolve && (rival(issuer) || /\S +& +\S.* +team$/i.test(who))) other ??= issuer;
     if (rival(issuer) || tokens.some(rival)) return false;
-    return name(tokens);
+    if (!envelope) return tokens.length<=2 && tokens.every(t=>personalNames.has(t.toLowerCase()));
+    if (title.test(tokens[0]) && tokens.length>1) tokens.shift();
+    return displayName(tokens);
   }
-  function address(value:string,resolve:boolean) {
+  function address(value:string,resolve:boolean,envelope=false) {
     const parts=known(value) || /\S +& +\S.* +team$/i.test(value) ? [value] : value.split(separator);
-    return parts.map(part=>recipient(part,resolve)).every(Boolean);
+    return parts.map(part=>recipient(part,resolve,envelope)).every(Boolean);
   }
   const gap=(a:Note,b:Note)=>/(?:\r\n|[\r\n\u2028\u2029])[ \t]*(?:\r\n|[\r\n\u2028\u2029])/.test(
     text.slice(a.offset+a.text.length,b.offset).replaceAll("\r\n","\n"));
@@ -80,13 +87,13 @@ export function mailBody(text:string, company:Company) {
     // introduced by "From:" or "To:" as unread, even at the top.
     if (!head[2] || /^(to|from)$/i.test(head[1]) && (
         /^(?:[^<>]*<[^<>\s]+@[^<>\s]+>|[^<>\s]+@[^<>\s]+)$/.test(head[2]) ||
-        /:\s/.test(line.text) && address(head[2].replace(/,$/,""),/^to$/i.test(head[1])))) neutral.push(line);
+        /:\s/.test(line.text) && address(head[2].replace(/,$/,""),/^to$/i.test(head[1]),true))) neutral.push(line);
   }
   const first=lines[headers.length], next=lines[headers.length+1], last=lines.at(-1), before=lines.at(-2);
   if (first && last) {
     if (closing.test(last.text)) neutral.push(last);
     else if (before && closing.test(before.text) && !gap(before,last) &&
-        name(last.text.split(/\s+/)) && !last.text.split(/\s+/).some(rival)) neutral.push(before,last);
+        displayName(last.text.split(/\s+/)) && !last.text.split(/\s+/).some(rival)) neutral.push(before,last);
     const line=first.text;
     const hello=line.match(greeting)?.[0] ?? "";
     const rest=line.slice(hello.length);
@@ -96,10 +103,9 @@ export function mailBody(text:string, company:Company) {
     const explicit=!!hello || title.test(to.split(" ")[0]) || role.test(to);
     if (to && !closing.test(line) && (explicit || signed)) {
       const recognized=address(to,explicit || !!next && gap(first,next));
-      // An untitled prefix against a wrapped financial sentence can be
-      // the start of that claim. Keep the prefix for the core reader.
-      const attached=!explicit && next && !gap(first,next) && /[\d\p{Sc}%]/u.test(next.text);
-      if (signed && inline<0 && !attached && !/[\d\p{Sc}%]/u.test(line)) {
+      // A physical line is the entire address. Keep an unknown greeting
+      // out of the number grammar but leave it in the draft for quoting.
+      if (signed && inline<0 && !/[\d\p{Sc}%]/u.test(line)) {
         if (recognized && !neutral.includes(first)) neutral.push(first);
         text=text.slice(0,first.offset)+" ".repeat(line.length)+text.slice(first.offset+line.length);
       }

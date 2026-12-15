@@ -160,25 +160,6 @@ it.each(sellers.map(([ticker,text],i)=>[ticker,text,expected[i]]))("%s seller se
 
 // The review's separate seller set. An unfamiliar verb or a relative
 // year still has no cell even when the figure happens to be correct.
-it.each([
-  ["MRCY","Mercury's FY2026 revenue was $983.6M.","S"],
-  ["MRCY","Revenue was up 7.9% in FY2026 to $983.6M.","SS"],
-  ["MRCY","Mercury posted a net loss of $29.7M in FY2026.","S"],
-  ["MRCY","Gross margin improved to 28.6% in FY2026.","N"],
-  ["RMD","ResMed grew revenue 9.9% to $5.65B in FY2026.","NN"],
-  ["RMD","ResMed's net income was $1.52B in fiscal 2026.","S"],
-  ["RMD","ResMed's operating margin was 33.4% last year.","N"],
-  ["ENPH","Enphase revenue rebounded to $1.47B in FY2025.","N"],
-  ["ENPH","Enphase's FY2025 net income was $172.1M, up from $102.7M the year before.","NN"],
-  ["FORM","FormFactor's revenue was $785.0M in FY2025, up 2.8%.","SS"],
-  ["FORM","FormFactor spent $115.7M on R&D in FY2025.","N"],
-  ["ANET","Arista's FY2025 revenue grew 28.6% year over year to $9.01B.","SS"],
-  ["ANET","Arista's gross margin was 64.1% in FY2025.","S"],
-  ["CLS","Celestica's FY2025 revenue was $12.39B, up from $9.65B in FY2024.","SS"],
-  ["CLS","Celestica's net income nearly doubled to $832.5M in FY2025.","N"],
-  ["CLS","In FY2025, Celestica's capex was $201.2M.","S"],
-  ["LAZR","Luminar's FY2025 revenue fell to $66.0M.","S"],
-  ["LAZR","Luminar's net loss was $366.3M in FY2025.","S"],
-  ["MRCY","Mercury's R&D spending was $59.7M in FY2026.","N"],
-  ["MRCY","Inventory at Mercury was $367.0M at the end of FY2026.","N"],
-])("%s review seller sentence — %s",(ticker,text,statuses)=>{ check(ticker,text,statuses); });
+const review: [string,string][] = JSON.parse(readFileSync(new URL("./fixtures/review-sentences.json",import.meta.url),"utf8"));
+const reviewExpected = ["S", "SS", "S", "N", "NN", "S", "N", "N", "NN", "SS", "N", "SS", "S", "SS", "N", "S", "S", "S", "N", "N"];
+it.each(review.map(([ticker,text],i)=>[ticker,text,reviewExpected[i]]))("%s review seller sentence — %s",(ticker,text,statuses)=>{ check(ticker,text,statuses); });

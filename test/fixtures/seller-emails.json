@@ -1,0 +1,22 @@
+[
+  ["CLS","Hi Todd,\n\nI saw that your FY25 revenue was $12.39B. Is your team adding capacity in Ontario?\n\nThanks,\nAlex"],
+  ["CLS","Hello Mei Lin,\nYour FY2025 revenue was up 28.5%. I’d love to hear how that’s changing lead times for new programs.\nBest,\nJo"],
+  ["CLS","Hi team,\n\nThanks for sharing the sourcing plan. Celestica's FY2025 inventory was $2.19B. How much of that is tied to long lead times?\n\nSam"],
+  ["CLS","Dear Dr. Chen,\nI noticed your FY25 operating margin was 8.4%. Is test time still a priority for the factory team?\nRegards,\nAmir"],
+  ["MRCY","Hi Marisol,\nYour FY2025 revenue was $989M, up 18% on the year. Could we discuss the production ramp on Friday?\nThanks,\nPat"],
+  ["MRCY","Hi Kevin,\n\nMercury's revenue reached $983.6M in FY26. Gross margin was 28.6% in FY26. Is there room in the plan for a second supplier?\n\nAlex"],
+  ["MRCY","Hello Farah,\nThanks for the call. I saw that your FY26 inventory was $367.0M. Are you trying to reduce buffer stock?\nBest,\nRob"],
+  ["MRCY","Hi Jordan,\nYour FY2025 net loss narrowed to $37.9M. Would it help to compare our repair costs with your current process?\nThanks,\nNina"],
+  ["ANET","Hi Jayshree,\n\nArista's FY2025 revenue was $9.01B. Your FY25 sales grew 28.6%. How are you planning for peak volume?\n\nBest,\nChris"],
+  ["ANET","Dear Ms. Park,\nI noticed that your inventory rose from $1.83B in FY24 to $2.25B in FY25. Are you reviewing component availability?\nRegards,\nJordan"],
+  ["ANET","Hi Devon,\nYour FY25 gross margin was 64.1%. Do you have a target for test cost per board?\nCheers,\nMira"],
+  ["ENPH","Hi María,\n\nEnphase reported FY2025 net income of $172.1M. Is the team looking for another assembly site?\n\nThank you,\nJamie"],
+  ["ENPH","Hello Carlos,\nYour FY25 operating income was $157.5M, up from $77.3M in FY24. Could we talk about reducing warranty costs?\nBest,\nAsha"],
+  ["ENPH","Hi Priya,\nI saw revenue rebounded to $1.47B in FY2025. Is your forecast for the next inverter launch ready?\nThanks,\nJin"],
+  ["FORM","Hi Lin,\nYour FY25 revenue was $785.0M, up 2.8%. What changed on the probe card line?\nThanks,\nLuc"],
+  ["FORM","Hello Ahmed,\nFormFactor's capital spending rose to $103.7M in FY2025. Are you adding assembly lines or upgrading the existing ones?\nBest,\nToni"],
+  ["RMD","Hi Lea,\n\nI saw your FY26 revenue came in at $5.65B. Net income was $1.52B in FY2026. What does the new volume mean for supplier approvals?\n\nThanks,\nMarc"],
+  ["RMD","Hi ResMed team,\nYour revenue was up 9.9% in FY2026. Is the new device in qualification yet?\nThanks,\nAlex"],
+  ["LAZR","Hi Matt,\nLuminar's FY2025 revenue fell to $66.0M. Does the build plan still call for a second source?\nRegards,\nYuki"],
+  ["LAZR","Dear Ana Silva,\nYour FY25 inventory was $6.7M. Would a smaller minimum order help?\nBest,\nLee"]
+]

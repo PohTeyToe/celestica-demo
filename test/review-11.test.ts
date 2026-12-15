@@ -26,8 +26,8 @@ const decisions = new Map<number,string>([
   [281,"SW"], // Only the later level carries a direction.
   [290,"SN"], // The second bullet cannot qualify the first.
   [293,"N"],  // A growth base alone does not state the target year.
+  [407,"W"], // A fiscal heading applies across one blank before the first item.
   [316,"N"],  // "Narrowed" remains outside the direction grammar.
-  [406,"N"], [412,"N"], // A blank line ends the fiscal heading's scope.
 ]);
 const review: [number,string,string,string][] = read("test/fixtures/review-11");
 it.each(review)("review 11 #%i %s — %s",(id,ticker,text,expected)=>{

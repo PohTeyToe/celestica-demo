@@ -72,3 +72,31 @@ it.each([
 ])("keeps dates, signs, claims and signatures separate in %s",(text,codes)=>{
   expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
 });
+
+it.each([
+  ["A couple of numbers before Thursday:\n- FY25 revenue: $12.39B","S"],
+  ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","N"],
+  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","S"],
+  ["FY25 revenue was $12.39B.\nThese are adjusted.","N"],
+  ["FY25 revenue was $12.39B\nNote these are adjusted","N"],
+  ["FY25 revenue was $12.39B.\n\nThese are adjusted.","S"],
+  ["For FY2025\n\n- Revenue: $12.39B\n\n- Revenue: $12.39B","SN"],
+  ["Revenue was $12.39B in FY\n25. FY25 inventory was $2.19B.","SS"],
+  ["Fiscal\n2025 revenue: $12.39B","S"],
+  ["Adjusted:\n\nRevenue: $12.39B\nInventory: $2.19B","NN"],
+  ["The year immediately before FY25:\n- Revenue: $12.39B","N"],
+  ["Adjusted:\n\n- Gross margin: 12.1%\n\n- Revenue: $12.39B","NS"],
+  ["Adjusted:\n\n\n- Revenue: $12.39B","S"],
+  ["FY25 revenue was $12.39B\nin Canadian dollars","N"],
+  ["FY25 revenue was $12.39B. This year is preliminary.","N"],
+  ["Hey Mai,\nRevenue was $12.39B.\nWith gratitude,\nLee\n\nAdjusted figures:\n- Net income: $832.5M","SN"],
+  ["Hi Jordan,\nFY25 revenue was $12.39B.\n— Sue\nNet income was 832500000 dollars in FY25.","SD"],
+  ["Hi Paula,\nFY25 revenue was $12.39B.\nThanks,\nSam\n\nFY25 inventory: $2.19B.","SS"],
+  ["Hi Paula,\nFY25 revenue was $12.39B.\nThanks,\nSam\n\nFY25 inventory: 999999999","SN"],
+  ["FY25 revenue: $12.39B\n  excluding fees\n- FY25 gross margin: 12.1%","NS"],
+  ["Numbers for FY25\n- FY25 revenue: $12.39B\n  on a constant currency basis\n- Net income: $832.5M","NS"],
+  ["Non-GAAP,\nYour FY25 revenue was $12.39B.","N"],
+  ["FY25 revenue was $12.39B.\nHello,\nJin\n\nFY25 revenue was nine billion dollars.","SN"],
+])("guards the boundary around %s",(text,codes)=>{
+  expect(check("CLS",text).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
+});

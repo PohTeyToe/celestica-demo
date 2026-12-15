@@ -102,7 +102,7 @@ it.each([
   ["FY25 numbers\n- Revenue: $12.39B\n- Inventory: $2.19B\n\nFY24 numbers\n- Net income: $428.0M","SSS"],
   ["Adjusted figures\n- FY25 gross margin: 12.1%\n- FY25 inventory: $2.19B", "NN"],
   ["The annual figures we checked:\n- FY25 gross margin: 12.1%\n- FY25 inventory: $2.19B", "SS"],
-  ["US results\n- FY25 revenue: $12.39B","N"],
+  ["US results\n- FY25 revenue: $12.39B","S"],
   ["Quick notes on the call\n- FY25 sales: $12.39B\n- FY25 operating income: $1.04B","SS"],
 ])("keeps names, wraps and scope unambiguous in %s",(draft,codes)=>{
   expect(rows("CLS",draft).map(f=>f.status)).toEqual([...codes].map(s=>({S:"same",N:"no_cell",D:"different"}[s])));

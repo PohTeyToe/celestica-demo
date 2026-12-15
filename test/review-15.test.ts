@@ -97,3 +97,7 @@ it.each(["Revenue was $12.39B. Estimate, not actual.","Revenue was $12.39B. Q4 o
   "FY25 revenue was $12.39B. The figures are in EUR.","FY25 revenue was $12.39B. What follows is adjusted. FY25 revenue was $12.39B."])("blocks the affected row in %s",text=>{
   expect(rows(text).at(-1)?.status).toBe("no_cell");
 });
+it.each(["AI overview","IT numbers","TOP figures","ALL results","Pre-read","Post-call","Mid-week",
+  "per Sarah’s request","per Celestica’s 10-K","Per Dr. Jones","Site visit next week"])("treats %s as a neutral label",label=>{
+  expect(rows(label+":\n- "+claim)).toMatchObject([{status:"same"}]);
+});

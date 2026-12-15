@@ -38,8 +38,9 @@ it.each(review)("review 13 %s %s %s",(_id,ticker,family,text,record)=>{
   });
 });
 
-const field: [string,string,string][] = read("test/fixtures/context");
-it.each(field)("builder context %s %s",(ticker,text,codes)=>{
+// The optional last column is the current verdict. Historical scoring still reads the original.
+const field: [string,string,string,string?][] = read("test/fixtures/context");
+it.each(field)("builder context %s %s",(ticker,text,original,codes=original)=>{
   const rows = check(ticker,text);
   expect(rows.map(f=>f.raw)).toEqual(text.match(/-?\$[\d.]+[MB]|[\d.]+%/g));
   rows.forEach((f,i)=>{

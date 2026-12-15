@@ -51,7 +51,7 @@
   ["MRCY","qualified","Subject: Guidance from finance\n\nHi Amara,\n\nFY2026 gross profit was $281.2M.","N"],
   ["CLS","neutral","FY2025 revenue was $12.39B. I plan to review the segment note tomorrow.","S"],
   ["MRCY","neutral","FY2026 gross profit was $281.2M.\nWe will cover guidance in a separate meeting.","S"],
-  ["RMD","neutral","FY2026 inventory was $945.8M. You can find the adjusted figures in the appendix.","N"],
+  ["RMD","neutral","FY2026 inventory was $945.8M. You can find the adjusted figures in the appendix.","S","N"],
   ["CLS","neutral","FY2025 revenue was $12.39B. Let me know if the draft needs edits.","S"],
   ["MRCY","neutral","FY2026 gross profit was $281.2M. Call me after the Q4 review.","S"],
   ["RMD","neutral","FY2026 inventory was $945.8M.\nWill send the deck when I get back.","S"],

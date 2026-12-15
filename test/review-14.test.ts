@@ -36,8 +36,9 @@ it.each(review)("review 14 %s %s %s",(_id,ticker,_kind,text,record)=>{
   expect(figures.every(f=>f.status==="no_cell")).toBe(true);
 });
 
-const examples:[string,string,string,string][] = read("test/fixtures/context-18");
-it.each(examples)("new %s %s %s",(ticker,_,text,codes)=>{
+// Retain the original codes alongside the current verdict where the pointer rule changed it.
+const examples:[string,string,string,string,string?][] = read("test/fixtures/context-18");
+it.each(examples)("new %s %s %s",(ticker,_,text,original,codes=original)=>{
   expect(rows(text,ticker).map(f=>f.status[0])).toEqual([...codes.toLowerCase()]);
 });
 

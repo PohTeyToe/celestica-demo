@@ -50,7 +50,7 @@ it.each(field)("builder context %s %s",(ticker,text,codes)=>{
 const claim = "FY25 revenue was $12.39B";
 it.each([
   "4Q","Q4","fourth quarter","H1","first half","2H","annualized","quarterly","LTM","prior year",
-  "the year after FY24","ex-tax","constant currency","normalized","gross of charges","EMEA","Brazilian",
+  "the year after FY24","ex-tax","constant currency","normalized","gross of charges","APAC","Brazilian",
   "Australia","international","division","forecast","unaudited","if approved","cash flow","backlog",
   "net income","gross margin","segment 7","business unit","run-rate","street estimates","orders",
 ])("reads %s in all four context positions",word=>{
@@ -82,17 +82,17 @@ it.each([
 it.each([
   ["A couple of numbers before Thursday:\n- FY25 revenue: $12.39B","S"],
   ["FY25 revenue was $12.39B. Note that it excludes acquisitions.","N"],
-  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","S"],
+  ["FY25 revenue was $12.39B. That's great. It excludes acquisitions.","N"],
   ["FY25 revenue was $12.39B.\nThese are adjusted.","N"],
   ["FY25 revenue was $12.39B\nNote these are adjusted","N"],
   ["FY25 revenue was $12.39B.\n\nThese are adjusted.","S"],
-  ["For FY2025\n\n- Revenue: $12.39B\n\n- Revenue: $12.39B","SN"],
+  ["For FY2025\n\n- Revenue: $12.39B\n\n- Revenue: $12.39B","SS"],
   ["Revenue was $12.39B in FY\n25. FY25 inventory was $2.19B.","SS"],
   ["Fiscal\n2025 revenue: $12.39B","S"],
   ["Adjusted:\n\nRevenue: $12.39B\nInventory: $2.19B","NN"],
   ["The year immediately before FY25:\n- Revenue: $12.39B","N"],
-  ["Adjusted:\n\n- Gross margin: 12.1%\n\n- Revenue: $12.39B","NS"],
-  ["Adjusted:\n\n\n- Revenue: $12.39B","S"],
+  ["Adjusted:\n\n- Gross margin: 12.1%\n\n- Revenue: $12.39B","NN"],
+  ["Adjusted:\n\n\n- Revenue: $12.39B","N"],
   ["FY25 revenue was $12.39B\nin Canadian dollars","N"],
   ["FY25 revenue was $12.39B. This year is preliminary.","N"],
   ["Hey Mai,\nRevenue was $12.39B.\nWith gratitude,\nLee\n\nAdjusted figures:\n- Net income: $832.5M","SN"],
@@ -135,7 +135,7 @@ it.each([
 
 it.each([
   "For France and Germany", "Before we closed FY25", "This reporting year",
-  "Sri Lankan division", "South African", "Outside the UK", "SMB",
+  "Sri Lankan division", "South African", "Outside the UK", "EMEA",
   "Distributor channel", "Our overseas customers", "Czech", "Year-ago",
   "Notes from our European team", "Parent only, excluding subsidiaries",
   "The quarter after FY24", "Revenue growth", "A change in bookings",

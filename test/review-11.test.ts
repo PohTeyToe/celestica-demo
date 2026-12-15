@@ -22,7 +22,6 @@ function check(ticker:string, text:string, expected:string) {
 // own corrections and the explicit annual-cell and paragraph rules here.
 const decisions = new Map<number,string>([
   [247,"S"],  // The day 31 belongs to the date, leaving just the amount.
-  [267,"S"],  // A separate sentence cannot qualify the next claim.
   [281,"SW"], // Only the later level carries a direction.
   [290,"SN"], // The second bullet cannot qualify the first.
   [293,"N"],  // A growth base alone does not state the target year.

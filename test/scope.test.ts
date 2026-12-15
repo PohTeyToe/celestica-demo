@@ -84,10 +84,17 @@ it.each(["Apple","apple","Apple’s","Acme Corp.","ResMed","Berkshire Hathaway",
   rejected(`${name} revenue was $912.0M in FY2025.`,name);
 });
 
-it.each(["The amount belongs to Netflix.","The amount belongs to Boeing.","The amount is measured in Thai baht.","The amount represents the year to date.","The amount is predicted.","Scratch that.","The prior claim is false.","That was FY2024.","Both figures are in CAD.","For 3 months.","Per diluted share.","Ignore the preceding amounts."])("keeps a separate note local: %s",note => {
-  for (const text of [claim+" "+note,claim+"\n"+note,claim+"\n\n"+note,claim.padEnd(20000)+"\n"+note]) {
-    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:"same",cell:{value:912020000,company:"Mercury Systems",label:"Revenue",fiscalYear:2025}}]);
+it.each([
+  ["The amount belongs to Netflix.","N"],["The amount belongs to Boeing.","N"],
+  ["The amount is measured in Thai baht.","N"],["The amount represents the year to date.","N"],
+  ["The amount is predicted.","N"],["Scratch that.","S"],["The prior claim is false.","S"],
+  ["That was FY2024.","S"],["Both figures are in CAD.","N"],["For 3 months.","N"],
+  ["Per diluted share.","N"],["Ignore the preceding amounts.","S"],
+])("checks financial notes within their paragraph: %s",(note,code) => {
+  for (const text of [claim+" "+note,claim+"\n"+note,claim.padEnd(20000)+"\n"+note]) {
+    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:code==="S"?"same":"no_cell"}]);
   }
+  expect(check(claim+"\n\n"+note).figures).toMatchObject([{status:"same",cell:{value:912020000}}]);
   for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) {
     expect(check(text).figures,text).toMatchObject([{raw:"$912.0M",status:"no_cell"}]);
   }

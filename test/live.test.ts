@@ -71,10 +71,11 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
       expect(Object.keys(result).sort()).toEqual(["company","numbers","summary","ticker"]);
       expect(result.summary).toEqual(editor.summary);
       expect(result.numbers).toEqual(editor.figures.map(({raw:written,status,cell,description,unread=[]})=>
-        ({written,status,cell,description,unread})));
+        ({written,status,cell,description:description.replace("Unread text nearby, listed above.","Unread text nearby."),unread})));
+      expect(JSON.stringify(result)).not.toContain("listed above");
     }
     expect(scoped.numbers[1].unread).toEqual(["ResMed:"]);
-    expect(scoped.numbers[1].description).toContain("Unread text nearby, listed above.");
+    expect(scoped.numbers[1].description).toContain("Unread text nearby.");
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

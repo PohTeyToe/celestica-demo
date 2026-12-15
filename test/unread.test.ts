@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { checkDraft } from "../src/draft-check.ts";
 import { account, drafts } from "./draft-fixtures.ts";
 import ledger from "./round-22.json" with {type: "json"};
+import current from "./round-24.json" with {type: "json"};
 import changes from "./round-23.json" with {type: "json"};
 
 // Left of > is the 6b97dc4 editor. Right is the new contract. S/D are
@@ -9,9 +10,9 @@ import changes from "./round-23.json" with {type: "json"};
 // Positions are 1-based, with b denoting the second member of a pair.
 it("preserves every comparison and records the new labels beside the original ones",()=>{
   const labels = new Map<string,string>();
-  // Keep the round 22 ledger intact. Apply only changed labels and
-  // the newly frozen review 18 cases on top of its original results.
-  for (const round of [ledger,changes]) for (const [set,entries] of Object.entries(round)) {
+  // Each later ledger adds one frozen set and records every change
+  // against the preceding labels. Older expectations remain intact.
+  for (const round of [ledger,changes,current]) for (const [set,entries] of Object.entries(round)) {
     for (const [change,positions] of Object.entries<string>(entries)) {
       const [before,after] = change.split(">");
       // Missing or extra contact numbers in old editor readings have no
@@ -23,8 +24,8 @@ it("preserves every comparison and records the new labels beside the original on
       expect(i,change).toBe(previous.length);
       for (const position of positions.split(" ")) {
         const id = set+"/"+position;
-        if (round===changes && set!=="review-18") expect(labels.get(id),id).toBe(before);
-        else expect(labels.has(id),id).toBe(false);
+        if (round===ledger || set===(round===changes ? "review-18" : "review-19")) expect(labels.has(id),id).toBe(false);
+        else expect(labels.get(id),id).toBe(before);
         labels.set(id,after);
       }
     }

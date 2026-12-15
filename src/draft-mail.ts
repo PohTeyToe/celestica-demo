@@ -39,14 +39,16 @@ const recipientsSeparator = new RegExp("\\s*(?:,|&|"+join.source+")\\s*","iu");
 export const known = (s:string) => names.has(key(s)) || tickers.has(s);
 
 // Resolve only the address, never surrounding prose, against the directory.
-function salutation(line: string) {
+function salutation(line: string, separate: boolean) {
   const hello = line.match(greeting)?.[0] ?? "";
   const rest = line.slice(hello.length);
   const comma = rest.search(/,\s+(?=[^,]*\d|(?:you|your|I|according|per)\b)/i);
   const address = comma < 0 ? rest : rest.slice(0,comma);
   const to = address.replace(/[,!.–—-]$/,"").trim().replace(/\s+/g," ");
   if (hello && !rest) return {recipients:[],organization:false,length:line.length};
-  if (!to || !hello && !title.test(to.split(" ")[0]) && !(known(to) && address.endsWith(",")) && !role.test(to)) return;
+  const signed = comma < 0 && /[,–—-]$/.test(address);
+  if (!to || !hello && !title.test(to.split(" ")[0]) && !role.test(to) &&
+      !(signed && (separate || person.test(to) || known(to)))) return;
   const organization = /\S +& +\S.* +team$/i.test(to);
   const recipients = known(to) || organization ? [to] : to.split(recipientsSeparator);
   for (const name of recipients) {
@@ -63,7 +65,26 @@ export function mailBody(text: string, company: Company) {
   const selected = new Set([...own.map(key),brand(company.legalName)]);
   const recipient = (n:string) => n.trim().replace(/^the |\s+team$/gi,"");
   const rival = (n:string) => known(n) && !selected.has(key(n));
-  let start = text.length, address: Note | undefined, organization = false;
+  function identified(name: string, separate: boolean) {
+    const who = recipient(name);
+    if (rival(who)) return false;
+    if (role.test(name) || selected.has(key(who))) return true;
+    // A named team needs an issuer. "Name and team" is two recipients.
+    if (who!==name) return false;
+    const parts = name.split(" ");
+    const titled = title.test(parts[0]);
+    if (titled) {
+      // A professional role with a surname is an address. For a
+      // courtesy title, require a full name or a matching To address.
+      if (/^(?:sir|madam|dr|prof|professor)\.?$/i.test(parts[0]) && parts.length<=2) return true;
+      parts.shift();
+    }
+    if (!parts.length || !parts.every(w=>person.test(w) && !role.test(w))) return false;
+    if (recipients.some(r=>key(r)===key(name))) return true;
+    return separate && (!titled || parts.length>=2);
+  }
+
+  let start = text.length, organization = false;
   const blank = /^(?:[ \t]*(?:\r?\n|\r(?!\n)|[\u2028\u2029])){2}/;
   // A blank closes the envelope, as does the first non-header line.
   // A lone To/From attached directly to prose could be a list label.
@@ -78,7 +99,7 @@ export function mailBody(text: string, company: Company) {
       const subject = /^(?:subject|re)$/i.test(head[1]);
       const next = after.trimStart().match(/^[^\r\n\u2028\u2029]*/)?.[0] ?? "";
       if (subject || headers.length || !next || blank.test(after) || header.test(next) ||
-          greeting.test(next) || /@/.test(head[2]) || person.test(head[2])) {
+          greeting.test(next) || /@/.test(head[2])) {
         const note = {text:line,offset};
         headers.push(note);
         if (subject && head[2]) subjects.push(note);
@@ -87,30 +108,29 @@ export function mailBody(text: string, company: Company) {
         continue;
       }
     }
-    start = m.index;
-    const hello = salutation(line);
-    if (hello) {
-      // An address header cannot vouch for arbitrary capitalised text.
-      // Keep ambiguous inline names, compound addresses and other issuers.
-      const [name] = hello.recipients;
-      const [honorific,surname,extra] = name?.split(" ") ?? [];
-      const separate = hello.length===line.length && blank.test(after);
-      const personal = !extra && (title.test(honorific) ? !!surname :
-        person.test(honorific) && (separate || !surname && recipients.some(r=>key(r)===key(name))));
-      const resolved = !name || hello.recipients.length === 1 && !rival(recipient(name)) &&
-        (role.test(name) || selected.has(key(recipient(name))) || personal);
-      if (!resolved) {
-        const note = {text:line.slice(0,hello.length).replace(/,$/,""),offset};
-        if (hello.recipients.some(n=>rival(recipient(n)))) subjects.push(note);
-        else address = note;
-      }
-      recipients.push(...hello.recipients);
-      organization = hello.organization;
-      start = offset + hello.length;
+    start = Math.min(start,m.index);
+    envelope = false;
+    const hello = salutation(line,blank.test(after));
+    if (!hello) {
+      // A banner can precede an address. Leave its words in the
+      // layout reader and stop looking once the body has begun.
+      if (blank.test(after) && !/[.!?]$/.test(line) && !/[\p{Sc}%]/u.test(line)) continue;
+      break;
     }
+    // Next to a claim, a capitalized word followed by a comma can
+    // introduce a qualifier. Only a separate address resolves by shape.
+    const separate = hello.length===line.length && blank.test(after);
+    if (!hello.recipients.every(name=>identified(name,separate))) {
+      subjects.push({text:line.slice(0,hello.length).replace(/,$/,""),offset});
+    }
+    recipients.push(...hello.recipients);
+    organization = hello.organization;
+    // Mask only the greeting. Any banners above it, and an inline
+    // claim after it, keep their original positions.
+    text = text.slice(0,offset)+" ".repeat(hello.length)+text.slice(offset+hello.length);
     break;
   }
   const other = recipients.map(recipient).find(n=>rival(n) || organization && n.includes("&") && !selected.has(key(n)));
   const subject = named(own);
-  return {start,headers,subjects,address,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
+  return {text,start,headers,subjects,conflict:(s:string)=>other && reference.test(s) && !subject.test(s) ? other : undefined};
 }

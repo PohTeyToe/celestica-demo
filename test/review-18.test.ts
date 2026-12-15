@@ -29,7 +29,8 @@ it.each(cases)("review 18 %s", (id,ticker,draft,labels)=>{
     expect(expected?.length).toBeGreaterThan(0);
     for (const pattern of expected!) {
       const words = pattern.replace("{company}",company).replace("{peer}",peer).replace("{name}",name);
-      expect(row.unread?.some(q=>q.includes(words)),words).toBe(true);
+      // Wrapped source lines have separate highlights. Require every line in order.
+      expect(row.unread?.join("\n"),words).toContain(words);
     }
   }
   if (/^C-(?:re|to)-figure$/.test(id)) expect(figures[0].status).toBe("different");
@@ -48,9 +49,9 @@ it("shares parent and child notes without crossing to a sibling branch",()=>{
   ]);
 });
 
-it("keeps a title across paragraphs until another title replaces it",()=>{
+it("keeps earlier titles across paragraphs when another title follows",()=>{
   const draft = "Asia only\n\nA complete sentence.\n\n"+claim+"\n\n"+claim+"\n\nEurope only:\n\n"+claim;
-  expect(read(draft).map(r=>r.unread)).toEqual([["Asia only"],["Asia only"],["Europe only:"]]);
+  expect(read(draft).map(r=>r.unread)).toEqual([["Asia only"],["Asia only"],["Asia only","Europe only:"]]);
 });
 
 it("ends the header block at a blank or the first body line",()=>{

@@ -55,7 +55,7 @@ export function buildMcpServer(): McpServer {
   }, async ({ ticker: t, text: draft }) => {
     try {
       const c = await loadCompany({ ticker: t });
-      const { figures, summary } = checkDraft(draft, c);
+      const { figures, summary } = checkDraft(draft, c, "mcp");
       return text({
         company: c.name, ticker: c.ticker, summary,
         numbers: figures.map(({raw, status, cell, description, unread=[]}) => ({written: raw, status, cell, description, unread})),

@@ -37,7 +37,7 @@ Give each move its own sentence. With Mercury selected, try "FY2025 revenue rose
 
 For annual growth, give one rate and at most one amount. Try “FY2025 revenue was up 9.2%.” Give “a change of” a + or − sign. A named base must be the preceding year, as in "FY2025 revenue growth was 9.2% vs FY2024." If a sentence with a direction word adds another claim, every number in it gets No cell. Split the claims into separate sentences to check them.
 
-A greeting can use a first name, a full name, a title and surname or a team name. If you greet another listed company, “you” and “your” cannot identify the selected company. Give the company name in the claim. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
+Put a greeting on a line of its own, followed by a blank line. Use a first name, a full name, a title and full name, or a role. You can address several people with commas, “and” or “&”. If you greet another listed company, “you” and “your” cannot identify the selected company. Give the company name in the claim. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
 
 Try “Hi Mercury, I saw that your FY2025 revenue came in at $912.0M, up 9.2% from FY2024.” with Mercury Systems selected. The editor checks the amount and change separately. It checks direction against the previous year and reads “lost $37.9M” as a loss. The checker quotes "I saw that" beside the comparison.
 
@@ -45,9 +45,9 @@ The editor and HTTP tool compare the number independently of the surrounding tex
 
 Words from the figure’s own sentence stay on its row. The “Not read” block lists other unread text once, in draft order. Dashed underlines show those passages in the draft. Use “Show all” to see more than three quotes. Each HTTP row keeps its full `unread` array, with the row’s own words first.
 
-Only the opening block can contain email headers. The editor quotes a nonempty `Subject:` or `Re:` for each comparison. `To:` and `From:` can identify addresses there. A figure in a header gets a No cell row. The same labels in the body are ordinary text.
+Only the opening block can contain email headers. The editor quotes a nonempty `Subject:` or `Re:` for each comparison. `To:` and `From:` can identify addresses there. A figure in a header gets a No cell row. A subject like “20 minutes next week?” stays in the quoted text without adding a row. The same labels in the body are ordinary text.
 
-A standalone title without final sentence punctuation applies until the next title. A parent bullet and its children share notes. Siblings share only the introduction, headings and any parent notes. The editor reads quoted replies as paragraphs and skips the `P.S.` marker. Explicit references to the figures can reach across paragraphs.
+A standalone title without final sentence punctuation applies to every following comparison. Titles stack even across blank lines, and a fiscal year heading preserves earlier titles. A parent bullet and its children share notes. Siblings share only the introduction, headings and any parent notes. The editor reads quoted replies as paragraphs and skips the `P.S.` marker. Explicit references to the figures can reach across paragraphs.
 
 The editor accepts simple greetings, closing words, thanks and attributions to the selected company's filing. It quotes a greeting to another listed company. A name after a closing in a figure's paragraph stays in the quoted text. Check the quoted words before relying on the comparison.
 

@@ -133,8 +133,8 @@ it("ties displayed precision, sign and counts to individual cells", () => {
   expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
   expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). Unread text nearby, listed above. · "+address);
   expect(report.figures[3].description).toBe("Number differs, filing says $912.0M. Unread text nearby, listed above. · "+address);
-  expect(summaryText(report.summary)).toBe("3 matches · 1 differs · 2 no cell · 4 with unread text");
-  expect(summaryText(check("").summary)).toBe("0 matches · 0 differs · 0 no cell · 0 with unread text");
+  expect(summaryText(report.summary)).toBe("3 matching · 1 differing · 2 no cell · 4 with unread text");
+  expect(summaryText(check("").summary)).toBe("0 matching · 0 differing · 0 no cell · 0 with unread text");
 });
 
 it("still compares recorded estimates while leaving bounds unread", () => {

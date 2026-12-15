@@ -106,3 +106,24 @@ it.each([
 ])("preserves the whole assertion in %s",(text,status)=>{
   expect(check("CLS",text)).toMatchObject([{status}]);
 });
+
+it.each([
+  ["I used adjusted numbers throughout.\n\n"+claim,"no_cell"],
+  [claim+"\n\nWe used the non-GAAP basis in this email.","no_cell"],
+  ["I expected to discuss the forecast.\n\n"+claim,"same"],
+  [claim+"\n\nI will bring the document for the meeting.","same"],
+  ["Numbers if we win the deal:\n- "+claim,"no_cell"],
+  ["FY25 revenue was $12.39B, a decline year on year.","no_cell"],
+  ["FY25 revenue was $12.39B — a drop.","no_cell"],
+  ["FY25 revenue was $12.39B — at most.","no_cell"],
+  ["FY25 revenue was $12.39B, without restructuring costs.","no_cell"],
+  ["FY25 revenue was $12.39B, falling year over year.","no_cell"],
+  ["Revenue: $12.39B (FY25), per the 10-K.","same"],
+  ["FY25 revenue was $12.39B, which is unchanged.","no_cell"],
+  ["For context, your FY25 revenue was $12.39B, excluding tax.","no_cell"],
+  ["One more thing, their FY25 revenue was $12.39B.","same"],
+  ["Your FY25 sales were $12.39B — more than before.","no_cell"],
+  ["We estimated the figures throughout this note.\n\n"+claim,"no_cell"],
+])("reserves the direction and basis of %s",(text,status)=>{
+  expect(check("CLS",text)).toMatchObject([{status}]);
+});

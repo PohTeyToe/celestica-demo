@@ -157,14 +157,13 @@ function verdict(cell: FilingCell, value: number, places: number, same: boolean,
   return "Same as filing"+precisionNote+" ("+amount(display)+")";
 }
 
-function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[]): DraftFigure {
+function compare(token: Token, context: string, reading: Parse, company: Company, derived: Derived[], paired?: FilingCell): DraftFigure {
   const {raw,start,end,refs} = token;
   const base = {raw,start,end,context};
-  function none(words: string, message = "I don't read", afterComparison = false): DraftFigure {
-    const suffix = afterComparison ? " after a comparison." : ".";
-    return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'"'+suffix};
+  function none(words: string, message = "I don't read", suffix = ""): DraftFigure {
+    return {...base,status:"no_cell",description:'No cell. '+message+' "'+(words.trim() || raw)+'"'+(suffix ? " "+suffix : "")+"."};
   }
-  if ("unknown" in reading) return none(reading.unknown,reading.message,reading.afterComparison);
+  if ("unknown" in reading) return none(reading.unknown,reading.message,reading.suffix);
   const {metric,sign,ratio,approximate} = reading;
   const year = reading.year ?? latestYear(company);
   let note = reading.year ? "" : "No year in the draft. Compared with the latest filed year, FY"+year+". ";
@@ -179,9 +178,9 @@ function compare(token: Token, context: string, reading: Parse, company: Company
   const {places,percent} = number;
   const value = sign ? sign*Math.abs(number.value) : number.value;
   let directionNote = "";
-  if (reading.direction) {
+  if (reading.direction && (reading.pair === undefined || paired)) {
     const growth = ratio?.endsWith("_growth") && sign !== undefined;
-    const prior = growth ? undefined : resolve(company,{metric,ratio,year:year-1},derived);
+    const prior = paired ?? (growth ? undefined : resolve(company,{metric,ratio,year:year-1},derived));
     if (!growth && !prior) return none("FY"+(year-1),"No prior filing for");
     // Falling losses mean rising income. A growth cell already carries
     // the change from the prior year, whereas a level needs two readings.
@@ -212,9 +211,12 @@ export function checkDraft(text: string, company: Company): DraftReport {
     if (!tokens.length) continue;
     const readings = addresses(parts,company,tokens.map(t => ({raw:t.raw,percent:t.number?.percent})));
     const context = sentence.trim();
-    for (const [i,token] of tokens.entries()) {
-      if (token.number?.percent) derived ??= derivedValues(company);
-      figures.push(compare(token,context,readings[i],company,derived ?? []));
+    if (tokens.some(t => t.number?.percent)) derived ??= derivedValues(company);
+    const row = (i: number, paired?: FilingCell) => compare(tokens[i],context,readings[i],company,derived ?? [],paired);
+    for (const [i,r] of readings.entries()) {
+      // A dated partner can still fail its unit, sign, citation or filing check.
+      const prior = "pair" in r && r.pair !== undefined ? row(r.pair).cell : undefined;
+      figures.push(row(i,prior));
     }
   }
   const summary = {figures:figures.length,same:0,different:0,no_cell:0};

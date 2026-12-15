@@ -30,7 +30,9 @@ The brief keeps the source cells behind each figure. Open a figure for its filin
 - **Different.** Change the number to $9.65B. The row shows the FY2025 filing amount. Click it to select the number in your text.
 - **No cell.** Change "revenue" to "deferred revenue" or add "per customer" to the amount. The row quotes the words it cannot use. Dollars cannot stand in for a percentage.
 
-Give a complete metric phrase and an amount. With no fiscal year or year end, only the first figure in a sentence uses the latest filed year. Its row names that year. Directly linked figures can share a year within a sentence. Give both years for “FY2025 revenue was $912.0M, compared with $835.3M in FY2024.” Give a year for the amount after “from” too. Put a growth rate directly after one amount. A rate after a comparison has no cell. Relative periods and quarters have no cell.
+Give a complete metric phrase and an amount. A simple sentence can share one fiscal year. With no year, each row names the latest filed year. For a comparison or a sentence with multiple years, date each claim separately. Try “FY2025 revenue was $912.0M, compared with $835.3M in FY2024.” A missing date leaves that amount without a cell. The checker compares direction between amounts only when both have cells for consecutive years. Relative periods and quarters have no cell.
+
+For annual growth, use one amount at most and one rate per measure. The base must be the preceding fiscal year. A rate in a comparison of two amounts has no cell. Put a separate year or comparison in another sentence.
 
 Put a personal greeting on its own line. An inline greeting or attached name must match the selected company, its ticker or a supported short form. Right before an amount, “about”, “approximately”, “approx.”, “roughly”, “around” or “~” mean the printed figure is compared at the written precision. The same rule applies to prose and lists. Bounds such as “up to” and “almost” have no cell.
 

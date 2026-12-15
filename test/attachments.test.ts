@@ -109,7 +109,6 @@ it.each(joins)("uses both stated years with %s", join=>{
   ]);
 });
 it.each(joins.flatMap(join=>[
-  `Revenue was $912.0M, ${join} $835.3M in FY2024.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in FY2025.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in FY24.`,
   `FY2025 revenue was $912.0M, ${join} $835.3M in CY2024.`,
@@ -118,10 +117,13 @@ it.each(joins.flatMap(join=>[
 ]))("requires two distinct fiscal years for a comparison: %s",text=>noCell(text,2));
 
 it.each(joins.flatMap(join=>[
-  [`FY2025 revenue was $912.0M, ${join} $835.3M.`,"same",2025],
-  [`Revenue was $912.0M, ${join} $835.3M.`,"different",2026],
-] as const))("leaves only the undated comparison base without a cell: %s",(text,status,fiscalYear)=>{
-  expect(rows(text)).toMatchObject([{status,fiscalYear},{status:"no_cell"}]);
+  [`FY2025 revenue was $912.0M, ${join} $835.3M.`,[2025,null]],
+  [`Revenue was $912.0M, ${join} $835.3M.`,[null,null]],
+  [`Revenue was $912.0M, ${join} $835.3M in FY2024.`,[null,2024]],
+] as const))("requires a local date for each side of a comparison: %s",(text,years)=>{
+  const result = rows(text);
+  expect(result.map(r=>r.fiscalYear ?? null)).toEqual(years);
+  expect(result.map(r=>r.status)).toEqual(years.map(y=>y ? "same" : "no_cell"));
 });
 
 it("accepts the amount on either side of a complete metric phrase",()=>{
@@ -136,9 +138,9 @@ it("accepts the amount on either side of a complete metric phrase",()=>{
   noCell("a $254.5M gross margin in FY2025");
 });
 
-it("limits the latest filing to the lead figure, including a mismatch",()=>{
+it("uses the latest filing throughout an undated sentence without a comparison",()=>{
   const result = rows("Revenue was $912.0M and inventory was $367.0M. FY2025.");
-  expect(result).toMatchObject([{status:"different",fiscalYear:2026},{status:"no_cell"}]);
+  expect(result).toMatchObject([{status:"different",fiscalYear:2026},{status:"same",fiscalYear:2026}]);
   expect(result[0].description).toMatch(/^No year in the draft\. Compared with the latest filed year, FY2026\. /);
   const cls = checkDraft("Revenue was $12.39B.",snapshot("CLS"));
   expect(cls.figures[0].description).toContain("No year in the draft. Compared with the latest filed year, FY2025. Same as filing ($12.39B)");

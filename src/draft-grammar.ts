@@ -5,10 +5,11 @@ import type { Company, Metric } from "./model.ts";
 type Measure = { metric: Metric; ratio?: string; sign?: 1 | -1 };
 export type Reading = Measure & {
   year?: number; end?: string; approximate?: boolean; direction?: 1 | -1;
-  role?: "base" | "start" | "destination" | "ambiguousChange";
+  role?: "base" | "start" | "destination" | "suffix";
+  baseYear?: number; targetYear?: number; pair?: number;
 };
 type Clause = { left: string; right: string; marker?: string; comparison?: string };
-export type Parse = Reading | { unknown: string; message?: string; afterComparison?: boolean };
+export type Parse = Reading | { unknown: string; message?: string; suffix?: string };
 
 const measures = new Map<string, Measure>();
 function list(phrases: string, metric: Metric, ratio?: string, sign?: 1 | -1) {
@@ -79,35 +80,28 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
   const subject = issuer(head,company);
   if (subject !== undefined) head = fiscal(subject.replace(reporting,""));
 
-  // A shorthand change belongs to a single level, never to the last
-  // amount of a comparison. Still check every word of an ambiguous tail.
-  if (previous && !fiscalYear && /^(up|down|grew|rose|fell|declined|an increase of|a decrease of|a change of)$/i.test(head)) {
-    if (previous.role === "base" || previous.role === "destination") {
-      return finishGrowth({metric:previous.metric,role:"ambiguousChange"},tail);
-    }
-    if (previous.ratio || previous.sign) return {unknown:head};
-    const sign = /^a change of$/i.test(head) ? undefined : rising.test(head) ? 1 : -1;
-    return finishGrowth({metric:previous.metric, ratio:previous.metric+"_growth", sign, direction:sign, year:previous.year}, tail, !previous.year);
-  }
   if (previous && /^(?:from|up from|down from)$/i.test(head)) {
     tail = fiscal(tail);
     if (tail) return {unknown:tail};
-    if (fiscalYear && previous.year && previous.year !== fiscalYear+1) return {unknown:right};
-    // For a dated lead, its direction still refers to that year's change.
-    if (/^(up|down) from$/i.test(head) && previous.year && previous.role !== "base") {
-      if (previous.direction) return {unknown:head};
-      previous.direction = rising.test(head) ? 1 : -1;
-    }
-    // Only a change followed by a dollar level can switch units.
-    const level = previous.ratio?.endsWith("_growth") && !percent;
-    return {metric:previous.metric, ratio:level ? undefined : previous.ratio,
-      sign:previous.ratio ? undefined : previous.sign, year:fiscalYear, role:"base"};
+    const directed = /^(up|down) from$/i.test(head);
+    if (directed && previous.direction) return {unknown:head};
+    const growth = previous.ratio?.endsWith("_growth");
+    return {metric:previous.metric, ratio:growth && !percent ? undefined : previous.ratio,
+      sign:previous.ratio ? undefined : previous.sign, year:fiscalYear, role:"base",
+      direction:directed ? (rising.test(head) ? 1 : -1) : previous.direction,
+      targetYear:growth && !percent ? previous.year : undefined};
   }
-  if (previous && (!previous.ratio || previous.ratio.endsWith("_growth")) && /^to$/i.test(head)) {
+  if (previous && !comparison && /^to$/i.test(head) && (previous.role === "start" || previous.role === "base" || previous.ratio?.endsWith("_growth"))) {
     tail = fiscal(tail);
     if (tail) return {unknown:tail};
-    return {metric:previous.metric, role:"destination", year:fiscalYear ?? (previous.role === "base" ? undefined : previous.year),
-      sign:previous.ratio ? undefined : previous.sign, direction:previous.role === "start" ? previous.direction : undefined};
+    const growth = previous.ratio?.endsWith("_growth");
+    if (growth && percent) return {unknown:head};
+    if (previous.targetYear && fiscalYear && previous.targetYear !== fiscalYear) return {unknown:right};
+    return {metric:previous.metric, role:"destination", year:fiscalYear ?? previous.targetYear,
+      // The written subject of "FY2025 revenue grew 9% to X" dates X.
+      targetYear:growth && previous.role !== "suffix" ? previous.year : undefined,
+      ratio:growth ? undefined : previous.ratio, sign:growth ? undefined : previous.sign,
+      direction:previous.role === "start" ? previous.direction : undefined};
   }
 
   // In "$912M in FY2025 revenue" and "a 27.9% gross margin in FY2025"
@@ -120,11 +114,15 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
     if (tail) return {unknown:tail};
     head = phrase;
   }
-  const lost = /^lost$/i.test(head);
   const noun = head.replace(/^an? /i,"");
   const phrase = phrases.find(p => starts(noun,p));
   let measure: Measure;
-  if (lost) {
+  const suffix = previous && !fiscalYear && /^(up|down|grew|rose|fell|declined|an increase of|a decrease of|a change of)$/i.test(head);
+  if (suffix) {
+    const sign = /^a change of$/i.test(head) ? undefined : rising.test(head) ? 1 : -1;
+    measure = {metric:previous.metric, ratio:previous.metric+"_growth", sign};
+    head = "";
+  } else if (/^lost$/i.test(head)) {
     measure = {metric:"net_income",sign:-1};
     head = "";
   } else if (phrase) {
@@ -138,13 +136,19 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
   }
   head = fiscal(head);
   const r: Reading = {metric:measure.metric, ratio:measure.ratio, sign:measure.sign};
-  if (comparison || measure === previous) r.role = "base";
+  if (suffix) {
+    r.role = "suffix";
+    r.direction = r.sign;
+  } else if (comparison || measure === previous) r.role = "base";
   const move = head.match(direction);
   if (move) {
     r.direction = rising.test(head) ? 1 : -1;
-    if (/^(to|from)$/i.test(move[1])) {
-      if (move[1].toLowerCase() === "from") r.role = "start";
-    } else {
+    if (/^from$/i.test(move[1])) {
+      // In "FY2025 revenue grew from X to Y" the prefix dates Y.
+      r.role = "start";
+      r.targetYear = fiscalYear;
+      fiscalYear = undefined;
+    } else if (!/^to$/i.test(move[1])) {
       if (r.ratio || r.sign) return {unknown:head};
       r.ratio = r.metric + "_growth";
       r.sign = r.direction;
@@ -174,18 +178,44 @@ function read({left, right, comparison}: Clause, company: Company, percent: bool
     })?.periodEnd;
     if (!iso) return {unknown:tail};
     r.end = iso;
-    fiscalYear ??= company.facts.find(f => f.periodEnd === iso)?.fiscalYear;
+    const ended = company.facts.find(f => f.periodEnd === iso)?.fiscalYear;
+    if (!ended || (fiscalYear && fiscalYear !== ended)) return {unknown:tail};
+    fiscalYear = ended;
     tail = "";
   }
-  r.year = fiscalYear ?? (comparison || previous?.role === "base" ? undefined : previous?.year);
-  if (r.ratio?.endsWith("_growth")) return finishGrowth(r,tail);
+  r.year = fiscalYear;
+  if (tail && r.ratio?.endsWith("_growth")) {
+    const base = tail.match(/^(?:from|over) fy *(\d{4})$/i);
+    if (base) r.baseYear = Number(base[1]);
+    else if (/^(?:vs\.?|versus|compared with|compared to|against) fy *\d{4}$/i.test(tail)) r.role = "base";
+    else if (!growthPeriod.test(tail)) return {unknown:tail};
+    tail = "";
+  }
   return tail ? {unknown:tail} : r;
 }
 
-function finishGrowth(r: Reading, tail: string, undated = false): Parse {
-  if (!tail || growthPeriod.test(tail)) return r;
-  const base = tail.match(/^(?:from|vs|versus|over|compared with|compared to) fy *(\d{4})$/i);
-  return base && (undated || r.role === "ambiguousChange" || r.year === Number(base[1])+1) ? r : {unknown:tail};
+type Sentence = {readings: Reading[]; dates: Reading[]; comparison: number; local: boolean};
+
+// G1 permits one annual move per metric. G2 adds only its own prior year.
+// Inspect the dates as written, before a shared year is applied to levels.
+function bindGrowth({readings,dates,comparison,local}: Sentence, i: number, words: string): Parse {
+  const rate = readings[i];
+  const reject = (suffix: string) => ({unknown:words, suffix});
+  if (comparison >= 0) return reject(comparison < i ? "after a comparison" : "in a comparison");
+  if (readings.some(r => r !== rate && r.ratio === rate.ratio)) return reject("with two growth rates for the same measure");
+  const levels = readings.filter(r => !r.ratio && r.metric === rate.metric);
+  if (levels.length > 1) return reject("with two amounts for the same measure");
+  if (rate.role === "suffix" && (levels[0] !== readings[i-1] || levels[0]?.sign)) return reject("without a matching amount");
+  if (dates.length > 1 || readings.some(r => r !== rate && r.baseYear)) return reject("with two fiscal years");
+  const [dated] = dates;
+  const destination = dated?.role === "destination" && dated === readings[i+1];
+  if (readings.indexOf(dated) > i && !destination) return reject("with the year only in a later clause");
+  if (local && !(rate.year || destination || (rate.role === "suffix" && levels[0].year))) {
+    return {unknown:words,message:"No fiscal year for the change in"};
+  }
+  const year = dated?.year;
+  if (rate.baseYear && year && rate.baseYear !== year-1) return reject("because FY"+year+" growth uses FY"+(year-1));
+  return {...rate,year};
 }
 
 // Only split *between* two figures, on an explicit coordinating join. An
@@ -206,8 +236,8 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
   clauses[0].left = clean(clauses[0].left.slice(hello?.[0].length ?? 0)).replace(frame,"");
   for (let i=1; i<clauses.length; i++) {
     const gap = clean(clauses[i].left);
-    const comparison = gap.match(/^(.*?)(?:,? |^)(compared with|compared to|versus|vs\.)(?: |$)(.*)$/i);
-    const join = gap.match(/^(.*?)(?:,?\s*\b(?:and|while|with)(?: |$)|, |; | \(|^\()(.*)$/i);
+    const comparison = gap.match(/^(.*?)(?:,? |^)(compared with|compared to|versus|vs\.?|against|while|whereas)(?: |$)(.*)$/i);
+    const join = gap.match(/^(.*?)(?:,?\s*\b(?:and|but|with)(?: |$)|, |; | \(|^\()(.*)$/i);
     if (comparison) {
       clauses[i-1].right = comparison[1];
       clauses[i].comparison = comparison[2];
@@ -216,9 +246,12 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
       clauses[i-1].right = join[1];
       clauses[i].left = join[2];
       if (gap.includes("(")) clauses[i].right = clauses[i].right.replace(/^\s*\)/,"");
-    } else if (/^(?:(?:up|down) )?from$/i.test(gap) ||
-               (gap.toLowerCase() === "to" && (figures[i-1].percent || /\bfrom$/i.test(clean(clauses[i-1].left))))) {
-      clauses[i-1].right = "";
+    } else {
+      const move = gap.match(/^(?:(.*?) )?((?:(?:up|down) )?from|to)$/i);
+      if (move) {
+        clauses[i-1].right = move[1] ?? "";
+        clauses[i].left = move[2];
+      }
     }
   }
   const readings: Reading[] = [];
@@ -230,43 +263,41 @@ export function addresses(parts: string[], company: Company, figures: {raw:strin
     // sentence starts with its own subject, year and set of readings.
     if ("unknown" in result) return clauses.map(() => result);
     result.approximate = !!clause.marker;
-    // In "FY2025 revenue rose 9% from X to Y", FY2025 dates Y, never X.
-    if (result.role === "destination" && prior?.role === "base" && readings[i-2]?.ratio?.endsWith("_growth")) {
-      result.year ??= readings[i-2].year;
-    }
     const join = clause.comparison;
-    if (join && result.year && (!prior?.year || prior.year === result.year)) {
+    if (join && !/^(while|whereas)$/i.test(join) && result.year && result.year === prior?.year) {
       return clauses.map(() => ({unknown:join,message:"Give two different fiscal years for"}));
     }
-    // A move starting at a prior amount needs a destination to compare.
-    if (result.role === "start" && (figures[i].percent !== false || !/^to$/i.test(clean(clauses[i+1]?.left ?? "")))) {
+    if (result.role === "start" && (figures[i].percent !== !!result.ratio || !/^to$/i.test(clean(clauses[i+1]?.left ?? "")))) {
       return clauses.map(() => ({unknown:clause.left}));
     }
     readings.push(result);
   }
-  // One trailing year can govern a single move ("rose 9% to $912M
-  // in FY2025"). A comparison base cannot lend or borrow a year.
-  let following: number | undefined;
-  for (let i=readings.length-1; i>=0; i--) {
-    const r = readings[i];
-    if (r.role === "base") {
-      if (readings[i+1]?.role !== "destination") following = undefined;
-    } else {
-      r.year ??= following;
-      following = r.year;
-    }
-  }
 
-  // These are recognized clauses with no unique cell. Leave other rows
-  // intact. Only the lead figure may default to the latest filed year.
+  // Y3 takes precedence over Y1 and Y2. Comparisons and multiple dates
+  // require a year on each clause. Otherwise share the one stated year,
+  // or leave it unset for the latest-filing notice on every row.
+  const dates = readings.filter(r => r.year);
+  const comparison = readings.findIndex((r,i) => clauses[i].comparison || r.role === "base" || r.role === "start");
+  const local = comparison >= 0 || dates.length > 1 || readings.some((r,i) =>
+    r.baseYear || (r.role === "destination" && readings[i-1].role === "suffix"));
+  const sentence = {readings,dates,comparison,local};
   return readings.map((r,i) => {
-    const {comparison,left,marker} = clauses[i];
+    const {comparison:join,left,marker,right} = clauses[i];
     const prefix = r.role === "start" ? "from" : left;
-    const words = clean([comparison,prefix,marker,figures[i].raw].filter(Boolean).join(" "));
-    if (r.role === "ambiguousChange") return {unknown:words,afterComparison:true};
-    if (r.role === "start" || (!r.year && (i > 0 || r.role === "base"))) {
-      return {unknown:words,message:"No fiscal year for"};
+    const words = clean([join,prefix,marker,figures[i].raw,r.baseYear && right].filter(Boolean).join(" "));
+    if (r.ratio?.endsWith("_growth")) return bindGrowth(sentence,i,words);
+    if (!local) return {...r,year:dates[0]?.year};
+    const year = r.year ?? (r.role === "destination" ? r.targetYear : undefined);
+    if (!year) return {unknown:words,message:"No fiscal year for"};
+
+    // A direction belongs to the link between two stated levels. Only
+    // the later row can use it, whichever way the amounts were written.
+    for (const pair of [i-1,i+1]) {
+      const other = readings[pair];
+      if (other?.metric !== r.metric || other.ratio !== r.ratio || other.year !== year-1) continue;
+      const link = readings[Math.max(i,pair)];
+      if (link.direction && link.role !== "start") return {...r,year,direction:link.direction,pair};
     }
-    return r;
+    return {...r,year,direction:undefined};
   });
 }

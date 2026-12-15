@@ -94,7 +94,6 @@ it.each([
   "FY2025 revenue was almost $912M.",
   "FY2025 revenue was $912M, roughly up 9.2%.",
   "FY2025 revenue was $912M, up as much as 9.2%.",
-  "FY2025 revenue was $912M, up 9.2% from FY2023.",
   "FY2025 revenue was $912M, up 9.2% in Q4.",
   "Mercury reported FY2025 revenue of $912M and a net loss per share of $37.9M.",
   "Hi Sam,\nMercury lost $37.9M CAD in FY2025.",
@@ -103,6 +102,11 @@ it.each([
   "Congrats on your FY2025 product revenue of $912M.",
 ])("keeps unrecognised wording out of the comparison: %s", text => {
   expect(rows(text).map(f=>f.status)).toEqual(text.match(/[$%]/g)!.map(()=>"no_cell"));
+});
+it("keeps the level when the stated base is two years earlier", () => {
+  expect(rows("FY2025 revenue was $912M, up 9.2% from FY2023.")).toMatchObject([
+    {status:"same",fiscalYear:2025}, {status:"no_cell",description:expect.stringContaining("FY2023")},
+  ]);
 });
 it("distinguishes a loss from unsigned income and a decline from growth", () => {
   expect(rows("FY2025 net income of $37.9M.")).toMatchObject([{status:"different",cell:{value:-37904000}}]);
@@ -116,8 +120,8 @@ it("checks the direction of a comparison with a prior amount exactly once", () =
   const correct = rows("FY2025 revenue was $912.0M, up from $835.3M in FY2024.");
   expect(correct).toMatchObject([{status:"same",fiscalYear:2025},{status:"same",fiscalYear:2024}]);
   const wrong = rows("FY2025 revenue was $912.0M, down from $835.3M.");
-  expect(wrong.map(r=>r.status)).toEqual(["different","no_cell"]);
-  expect(wrong[0].description).toContain("up from $835.3M in FY2024");
-  expect(rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.").map(r=>r.status)).toEqual(["no_cell","no_cell"]);
+  expect(wrong.map(r=>r.status)).toEqual(["same","no_cell"]);
+  expect(wrong[0].description).not.toContain("up from");
+  expect(rows("FY2025 revenue was $912.0M, up from $973.9M in FY2023.").map(r=>r.status)).toEqual(["same","same"]);
   expect(rows("FY2025 revenue fell from $835.3M.")).toMatchObject([{status:"no_cell"}]);
 });

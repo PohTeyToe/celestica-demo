@@ -3,13 +3,8 @@ import { capitals, documentName, named, words, type Note } from "./draft-words.t
 import { known } from "./draft-mail.ts";
 import type { Company } from "./model.ts";
 
-const thanks = /^(?:many thanks|thanks|thank you)(?: again)?$/i;
-export const closing = /^(?:cheers|best|sincerely|(?:kind |warm |best )?regards|thanks|thank you)$/i;
-const source = /^(?:per|as per|from|in|according to|source:?) (?:(?:the|your) )?(?:10-K|annual report|(?:annual )?filing)$/i;
-export function neutral(text: string) {
-  const s = text.trim().replace(/[.,:!?]+$/,"").replace(/\s+/g," ");
-  return thanks.test(s) || source.test(s) || closing.test(s);
-}
+export const thanks = /^(?:many thanks|thanks|thank you)(?: again)?[.!?]?$/i;
+export const source = /^(?:per|as per|from|in|according to) (?:the|your) (?:10-K|annual report|(?:annual )?filing)$/i;
 
 const metric = words([...measures.keys()].join("|"),"gi");
 const subject = words("you|your|they|their|the company");
@@ -24,7 +19,7 @@ export function surround(parts: string[], company: Company, directions: RegExp, 
   const unread: Note[] = [];
   const add = (s:string, at:number) => {
     const text = s.trim();
-    if (text && !neutral(text)) unread.push({text,offset:at+s.indexOf(text)});
+    if (text) unread.push({text,offset:at+s.indexOf(text)});
   };
   const anchored = (s:string) => s.search(metric)>=0 || s.search(fiscalYearToken)>=0 || period.test(s);
   const names = aliases(company);

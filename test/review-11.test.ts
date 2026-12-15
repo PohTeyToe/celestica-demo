@@ -38,7 +38,10 @@ const probes: [string,string,string,string?][] = read("test/fixtures/headings");
 it.each(probes)("%s checks headings, item boundaries and dates — %s",(ticker,text,expected,label)=>{
   const rows = check(ticker,text,expected);
   if (label) for (const [i,row] of rows.entries()) {
-    if (expected[i] === "N" && row.cell) expect(row.unread!.join(" ")).toContain(label);
+    if (expected[i] === "N" && row.cell) {
+      const report=checkDraft(text,companies.get(ticker)!);
+      expect([...report.unread.map(n=>n.text),...row.unread ?? []].join(" ")).toContain(label);
+    }
   }
 });
 

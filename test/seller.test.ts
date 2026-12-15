@@ -16,8 +16,8 @@ it("compares the amount and change separately in a sales email", () => {
     {raw:"$989M",status:"different",cell:{label:"Revenue",value:912020000}},
     {raw:"18%",status:"different",cell:{label:"Revenue growth",display:"9.2%"}},
   ]);
-  expect(result[0].description).toMatch(/^Number differs, filing says \$912.0M\. Not read: "I saw"/);
-  expect(result[1].description).toMatch(/^Number differs, filing says 9.2%\. Not read: "I saw"/);
+  expect(result[0].description).toMatch(/^Different, filing says \$912.0M\. Not read in this sentence: "I saw"/);
+  expect(result[1].description).toMatch(/^Different, filing says 9.2% · /);
 });
 it("checks an explicit prior year and keeps the ordinary comparison short", () => {
   const result = rows("FY2025 revenue was $912.0M, up 9.2% from FY2024.");

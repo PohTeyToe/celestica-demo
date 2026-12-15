@@ -50,8 +50,8 @@ for (const [names,status] of [[otherCompanies,"no_cell"],[otherRecipients,"same"
     }
   });
 }
-it.each(["Hello Mercury Systems,","Dear MRCY,","Hi Mercury,","Hi MERCURY SYSTEMS INC,"])("accepts %s", greeting=>{
-  expect(rows(greeting+" your "+claim)[0].description).toBe("Same as filing ($912.0M)"+address);
+it.each(["Hello Mercury Systems,","Dear MRCY,","Hi Mercury,","Hi MERCURY SYSTEMS INC,"])("compares past an inline greeting and quotes %s", greeting=>{
+  expect(rows(greeting+" your "+claim)[0]).toMatchObject({status:"same",unread:[greeting]});
   expect(rows(greeting+" "+claim)[0].status).toBe("same");
 });
 it.each(["I saw that","I noticed that"])("accepts a complete reporting frame: %s", frame=>{

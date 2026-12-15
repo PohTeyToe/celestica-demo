@@ -38,20 +38,27 @@ const signature = (r:DraftReport)=>JSON.stringify([
 // A sentence shared by several amounts owns its words just once.
 function covered(text:string,r:DraftReport) {
   const counts=new Uint8Array(text.length);
+  const owner=new Int32Array(text.length).fill(-1);
   const pending=quotes(r).sort();
   const actual:string[]=[];
   for (const s of r.spans) {
     if (s.start<0 || s.end>text.length || s.end<=s.start) return false;
     if (s.kind==="core" && !r.figures[s.row!]?.cell) return false;
+    if (s.kind==="core") owner.fill(s.row!,s.start,s.end);
     if (s.kind==="unread") actual.push(text.slice(s.start,s.end));
     else if (s.kind!=="core" && s.kind!=="neutral") return false;
     for (let i=s.start;i<s.end;i++) if (++counts[i]>1) return false;
   }
   if (JSON.stringify(actual.sort())!==JSON.stringify(pending)) return false;
   for (const n of r.unread) if (text.slice(n.offset,n.offset+n.text.length)!==n.text) return false;
-  for (const row of r.figures) if (text.slice(row.start,row.end)!==row.raw) return false;
-  const unmarked=text.replace(/^[^\S\r\n\u2028\u2029]*(?:>[ \t]*)*(?:#+|[-*•·📌]|\(?[\da-z]+[.)])?(?=\s|$)/gimu,
-    m=>" ".repeat(m.length));
+  if (r.summary.unread!==pending.length) return false;
+  const unmarked=text.replace(/^[ \t\u00a0\u200b]*(?:>[ \t\u00a0\u200b]*)*/gm,m=>" ".repeat(m.length));
+  for (const [index,row] of r.figures.entries()) {
+    if (text.slice(row.start,row.end)!==row.raw) return false;
+    if (row.cell) for (let i=row.start;i<row.end;i++) {
+      if (!blank.test(unmarked[i]) && owner[i]!==index) return false;
+    }
+  }
   for (let i=0;i<text.length;i++) if (!blank.test(unmarked[i]) && counts[i]!==1) return false;
   return true;
 }

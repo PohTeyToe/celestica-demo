@@ -1,3 +1,4 @@
+import { account } from "./draft-fixtures.ts";
 import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -34,7 +35,8 @@ const traps:[string,string,string,string,string][] = read("test/fixtures/traps-2
 it.each(traps)("new %s trap %s",(family,word,ticker,text)=>{
   const rows = check(text,ticker);
   historical(rows,"N",text);
-  expect(rows[0].unread?.join(" ") ?? rows[0].description,family).toContain(word);
+  const {unread}=checkDraft(text,account(ticker));
+  expect([...unread.map(n=>n.text),...rows[0].unread ?? []].join(" "),family).toContain(word);
 });
 
 const claim = "FY2025 revenue was $12.39B";
@@ -57,7 +59,7 @@ it.each(["I saw","I read that","We noticed","We found that","I checked","I confi
 it.each(["(per the 10-K)","(source: 10-K)",", nice",", which is wild"," and that's huge"," (congrats!)"])("shows %s",tail=>{
   const [r]=check(claim+tail+".");
   expect(r.status).toBe("same");
-  if (tail.includes("10-K")) expect(r.unread).toBeUndefined();
+  if (tail.includes("per the 10-K")) expect(r.unread).toBeUndefined();
   else expect(r.description).toContain(tail.replace(/^[ (,]+|\)$/g,""));
 });
 it.each(["posted","reported","booked","generated","had","did","made","earned","brought in","came in at",
@@ -75,7 +77,7 @@ it.each(["Jabil is the main rival.","We met Google's infra team.","Our distribut
 it.each(["Thanks for everything this year!","Thanks for everything this quarter!","I'll send everything from our Q1 review tomorrow."])("quotes the neighbouring sentence in %s",note=>{
   const [r] = check(claim+". "+note);
   expect(r.status).toBe("same");
-  expect(r.unread).toContain(note.slice(0,-1));
+  expect(checkDraft(claim+". "+note,account("CLS")).unread.map(n=>n.text)).toContain(note);
 });
 it.each(["Figures below are what we forecast.\n- "+claim,"Numbers below are what we projected.\n- "+claim+"\n- "+claim,
   claim+", the number you budgeted.","Here is what we forecast: FY2025 revenue of $12.39B.",
@@ -141,7 +143,7 @@ it.each(["Per the 10-K","For your QBR","For the board","In the annual report","A
       const [row]=check(intro+sep+claim+".");
       expect(row.status,intro+sep).toBe("same");
       if (/^(?:Per the 10-K|In the annual report)/.test(intro)) expect(row.unread).toBeUndefined();
-      else expect(row.unread?.join(" ")).toContain(intro);
+      else expect([...(row.unread ?? []),...checkDraft(intro+sep+claim+".",account("CLS")).unread.map(n=>n.text)].join(" ")).toContain(intro);
     }
   },
 );

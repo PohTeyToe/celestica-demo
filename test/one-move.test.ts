@@ -7,7 +7,8 @@ const data: Dataset = JSON.parse(readFileSync(new URL("../data/sec-subset.json",
 
 function blocked(c: Company, text: string, word: string, count: number, reason?: string) {
   const {figures,summary} = checkDraft(text,c);
-  expect(summary).toEqual({figures:count,same:0,different:0,no_cell:count,unread:0});
+  expect(summary).toMatchObject({figures:count,same:0,different:0,no_cell:count});
+  expect(summary.unread).toBeGreaterThan(0);
   for (const f of figures) {
     expect(f.status).toBe("no_cell");
     expect(f.description).toBe(reason ?? `No cell. I check "${word}" only in a sentence with one move.`);

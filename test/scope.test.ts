@@ -97,11 +97,11 @@ it.each([
   ["Per diluted share.","N"],["Ignore the preceding amounts.","S"],
 ])("quotes same-paragraph notes and references: %s",(note)=>{
   for (const text of [claim+" "+note,claim+"\n"+note,claim.padEnd(20000)+"\n"+note]) {
-    expect(check(text).figures,text.slice(-100)).toMatchObject([{raw:"$912.0M",status:"same",unread:[note.slice(0,-1)]}]);
+    expect(check(text),text.slice(-100)).toMatchObject({figures:[{raw:"$912.0M",status:"same"}],unread:[{text:note}]});
   }
   const [outside] = check(claim+"\n\n"+note).figures;
   expect(outside.status).toBe("same");
-  expect(!!outside.unread).toBe(/amount|figures|that/i.test(note));
+  expect(check(claim+"\n\n"+note).unread.map(n=>n.text)).toEqual([note]);
   for (const text of ["## "+note+"\n"+claim,"Apple:\n"+claim+"\n* "+note]) unchecked(check(text).figures[0],text);
 });
 
@@ -126,15 +126,15 @@ it("quotes the local words and never borrows a year from another sentence", () =
 it("ties displayed precision, sign and counts to individual cells", () => {
   const report = check([claim,"FY2025 revenue growth was 9%.","FY2025 revenue was $912,020,000.","FY2025 revenue was $0B.","FY2025 revenue grew $912M.","FY2025 gross margin was $27.9M."].join(" "));
   expect(report.figures.map(f=>f.status)).toEqual(["same","same","same","different","no_cell","no_cell"]);
-  const notes = ["FY2025 revenue grew $912M","FY2025 gross margin was $27.9M"];
-  expect(report.nearby.map(n=>n.text)).toEqual(notes);
-  for (const row of report.figures.slice(0,4)) expect(row.unread).toEqual(notes);
-  expect(report.figures[0].description).toBe("Number matches the filing ($912.0M). Unread text nearby, listed above. · "+address);
+  const notes = ["FY2025 revenue grew $912M. FY2025 gross margin was $27.9M."];
+  expect(report.unread.map(n=>n.text)).toEqual(notes);
+  for (const row of report.figures.slice(0,4)) expect(row.unread).toBeUndefined();
+  expect(report.figures[0].description).toBe("Number matches the filing ($912.0M). · "+address);
   expect(report.figures[1].description).toContain("rounded to a whole percent (filing 9.2%)");
-  expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). Unread text nearby, listed above. · "+address);
-  expect(report.figures[3].description).toBe("Number differs, filing says $912.0M. Unread text nearby, listed above. · "+address);
-  expect(summaryText(report.summary)).toBe("3 matching · 1 differing · 2 no cell · 4 with unread text");
-  expect(summaryText(check("").summary)).toBe("0 matching · 0 differing · 0 no cell · 0 with unread text");
+  expect(report.figures[2].description).toBe("Number matches the filing ($912,020,000). · "+address);
+  expect(report.figures[3].description).toBe("Different, filing says $912.0M · "+address);
+  expect(summaryText(report.summary)).toBe("3 matching · 1 differing · 2 no cell");
+  expect(summaryText(check("").summary)).toBe("0 matching · 0 differing · 0 no cell");
 });
 
 it("still compares recorded estimates while leaving bounds unread", () => {
@@ -151,7 +151,7 @@ it("still compares recorded estimates while leaving bounds unread", () => {
 });
 
 it("keeps the stated year inside the claim, even after a heading", () => {
-  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.").figures).toMatchObject([{status:"same",unread:["## Apple"]}]);
+  expect(check("## Apple\nMercury reported FY2025 revenue of $912M.")).toMatchObject({figures:[{status:"same"}],unread:[{text:"## Apple"}]});
   for (const lead of ["FY2025","FY2025:"]) {
     expect(check(lead+"\nRevenue was $912M.").figures).toMatchObject([{status:"same",fiscalYear:2025}]);
   }
@@ -161,7 +161,7 @@ it("separates headings and list items but keeps an attached footnote", () => {
   for (const note of ["## Notes in EUR","* The amount belongs to Netflix."]) {
     expect(check("FY2025 revenue was $912M\n"+note).figures.map(f=>f.status)).toEqual(["same"]);
   }
-  expect(check("FY2025 revenue was $912M\n[^1]: The amount is measured in baht.").figures).toMatchObject([{status:"same",unread:["[^1]: The amount is measured in baht"]}]);
+  expect(check("FY2025 revenue was $912M\n[^1]: The amount is measured in baht.")).toMatchObject({figures:[{status:"same"}],unread:[{text:"[^1]: The amount is measured in baht."}]});
 });
 
 it.each(examples)("reads seller introductions and connectors for $phrase", ({phrase,amount,metric,label}) => {

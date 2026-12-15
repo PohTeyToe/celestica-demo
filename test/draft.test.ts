@@ -21,7 +21,7 @@ function suite(name: string, cases: [string, string][]) {
       expect(report.figures.map(f => f.status)).toEqual([...expected].map(code => verdict[code]));
       for (const [i,f] of report.figures.entries()) {
         expect(sentence.slice(f.start, f.end)).toBe(f.raw);
-        if ("MD".includes(expected[i])) expect(f.unread?.length).toBeGreaterThan(0);
+        if ("MD".includes(expected[i])) expect(report.summary.unread).toBeGreaterThan(0);
       }
     });
   });

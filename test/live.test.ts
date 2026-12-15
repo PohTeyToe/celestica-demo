@@ -52,7 +52,8 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     const live = await call("get_account_brief", {ticker:"MRCY"});
     expect(mock.mock.calls.some(([url]) => url.endsWith(".htm"))).toBe(false);
     const subset = await call("check_draft", {ticker:"MRCY",text:"Optical Devices:\n- FY2025 revenue was $912.0M."});
-    expect(subset.numbers[0]).toMatchObject({status:"same",unread:["Optical Devices:"]});
+    expect(subset.numbers[0]).toMatchObject({status:"same",unread:[]});
+    expect(subset.unread).toEqual(["Optical Devices:"]);
     expect(page.segment.label).toBe("ATS: Aerospace and Defense");
     expect(page.segmentNote).toBe("our pick");
     expect(live.celesticaSegment).toBe(page.segment.label+" · "+page.segmentNote);
@@ -68,14 +69,15 @@ it("uses the same Mercury mapping on CIK and ticker requests, and compares zero 
     for (const text of [draft,mixed,"Subject: Meeting\nIn Lisbon, FY2025 revenue was $900M. These are estimates.","FY2025 revenue was $912.0M.","In Lisbon, FY2025 revenue was $900M. These are estimates.","2025 revenue was $1B."]) {
       const result = await call("check_draft",{ticker:"MRCY",text});
       const editor = checkDraft(text,page);
-      expect(Object.keys(result).sort()).toEqual(["company","numbers","summary","ticker"]);
+      expect(Object.keys(result).sort()).toEqual(["company","numbers","summary","ticker","unread"]);
       expect(result.summary).toEqual(editor.summary);
+      expect(result.unread).toEqual(editor.unread.map(n=>n.text));
       expect(result.numbers).toEqual(editor.figures.map(({raw:written,status,cell,description,unread=[]})=>
-        ({written,status,cell,description:description.replace("Unread text nearby, listed above.","Unread text nearby."),unread})));
+        ({written,status,cell,description,unread})));
       expect(JSON.stringify(result)).not.toContain("listed above");
     }
-    expect(scoped.numbers[1].unread).toEqual(["ResMed:"]);
-    expect(scoped.numbers[1].description).toContain("Unread text nearby.");
+    expect(scoped.unread).toEqual(["ResMed:"]);
+    expect(scoped.numbers.every((r:{unread:string[]})=>!r.unread.length)).toBe(true);
     expect(scoped.numbers[0].cell).toMatchObject({ value: 912020000, periodEnd: "2025-06-27", currency: "USD", period: "annual", basis: "as filed" });
   } finally {
     mock.mockRestore();

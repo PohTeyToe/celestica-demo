@@ -1,3 +1,4 @@
+import { account } from "./draft-fixtures.ts";
 import { historical, unchecked } from "./expect-reading.ts";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -49,9 +50,9 @@ it.each(["Why this matters","Quick update before our call","Size of the business
   "Numbers for our products team","For the customer call","From our partner portal notes","For the QBR",
   "From the 10-K","TL;DR on FY25","Dec 14 notes, FY2025 filing","For the CFO","SMB","FYI","As of Dec 12",
 ])("quotes neutral heading %s on both comparisons",heading=>{
-  const pair = rows(heading+":\n- FY25 revenue: $12.39B\n\n- FY25 revenue: $9.65B");
+  const {figures:pair,unread} = checkDraft(heading+":\n- FY25 revenue: $12.39B\n\n- FY25 revenue: $9.65B",account("CLS"));
   expect(pair.map(f=>f.status)).toEqual(["same","different"]);
-  for (const row of pair) expect(row.unread ?? []).toEqual(heading==="From the 10-K" ? [] : [heading+":"]);
+  expect(unread.map(n=>n.text)).toEqual([heading+":"]);
 });
 
 it.each(["Mid-year","Pre-acquisition","Post-merger","Analyst model","Stretch goal","Company A","Plan","Target numbers",
@@ -82,8 +83,8 @@ it.each([
 });
 it("keeps complete quotes in source order",()=>{
   const long = "Context for Thursday ".repeat(25)+":";
-  const [row] = rows(long+"\n- "+claim+" I'll bring the forecast. These are from the filing.");
-  expect(row.unread).toEqual(["I'll bring the forecast","These are from the filing",long]);
+  const {unread} = checkDraft(long+"\n- "+claim+" I'll bring the forecast. These are from the filing.",account("CLS"));
+  expect(unread.map(n=>n.text)).toEqual([long,"I'll bring the forecast. These are from the filing."]);
 });
 
 it.each([

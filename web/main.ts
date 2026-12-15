@@ -10,8 +10,8 @@ import { replay } from "./trial.ts";
 type Scan = { url: string; mentions: Mention[] };
 type Snapshot = { company: LiveCompany; mentions: Scan };
 // Only a fully checked match is green. Keep every difference prominent.
-const rowStyle = ({status,unread}: {status:string; unread?:string[]}) =>
-  status === "same" && unread?.length ? "unread" : status;
+const rowStyle = ({status}: {status:string}, unread:number) =>
+  status === "same" && unread ? "unread" : status;
 const account = $<HTMLSelectElement>("account");
 const input = $<HTMLInputElement>("ticker-input");
 const year = $<HTMLInputElement>("year");
@@ -129,33 +129,38 @@ function renderYear(c: LiveCompany, fy?: number) {
   check();
 }
 
-function nearbyBlock(notes: DraftReport["nearby"]) {
-  if (!notes.length) return "";
-  const quotes = [...new Set(notes.map(n=>n.text))];
+function reading(quotes:string[], summary:DraftReport["summary"]) {
+  if (!summary.unread) return summary.figures ? '<div class="read-all">I read every word of this draft.</div>' : "";
   const lines = (words:string[]) => '<div class="passages">'+words.map(s=>'<div>"'+esc(s)+'"</div>').join("")+'</div>';
-  const more = quotes.length > 3 ? `<details><summary><span>Show all</span><span>Show less</span></summary>
+  const more = quotes.length > 3 ? `<details><summary><span>Show all ${quotes.length}</span><span>Show less</span></summary>
     ${lines(quotes.slice(3))}</details>` : "";
-  return `<div class="nearby"><strong>Not read</strong>${lines(quotes.slice(0,3))}${more}</div>`;
+  return `<div class="nearby"><strong>Not read (${quotes.length || summary.unread})</strong>${lines(quotes.slice(0,3))}${more}</div>`;
 }
 
-// A quoted sentence can contain No cell amounts. Preserve their marks
-// inside the underline so row selection still finds the right occurrence.
-function highlighted(text: string, {figures,nearby}: DraftReport) {
-  let at = 0, index = 0;
+// An unread passage can contain No cell amounts. Intersect the two
+// sets of highlights so even a hard-wrapped amount appears only once.
+function highlighted(text:string, {figures,spans,summary}:DraftReport) {
+  let at=0, index=0;
   function through(end:number) {
-    let html = "";
-    while (index < figures.length && figures[index].end <= end) {
-      const f = figures[index++];
-      html += esc(text.slice(at,f.start)) + `<mark class="${rowStyle(f)}">${esc(f.raw)}</mark>`;
-      at = f.end;
+    let html="";
+    while (at<end) {
+      const f=figures[index];
+      if (!f || at<f.start) {
+        const stop=Math.min(f?.start ?? end,end);
+        html+=esc(text.slice(at,stop));
+        at=stop;
+      } else {
+        const stop=Math.min(end,f.end);
+        html+=`<mark class="${rowStyle(f,summary.unread)}">${esc(text.slice(at,stop))}</mark>`;
+        at=stop;
+        if (at===f.end) index++;
+      }
     }
-    html += esc(text.slice(at,end));
-    at = end;
     return html;
   }
-  let html = "";
-  for (const {offset,text:quote} of nearby) {
-    html += through(offset)+"<u>"+through(offset+quote.length)+"</u>";
+  let html="";
+  for (const span of spans) if (span.kind==="unread") {
+    html+=through(span.start)+"<u>"+through(span.end)+"</u>";
   }
   return html+through(text.length)+"\n";
 }
@@ -191,8 +196,8 @@ function check() {
   $("checking").textContent = (summary.same + summary.different) + " compared";
   $("review").innerHTML = `
     <div class="counts">${summaryText(summary)}</div>
-    ${nearbyBlock(result.nearby)}
-    <ul>${figures.map((f,i) => `<li><button class="${rowStyle(f)}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
+    ${reading(result.unread.map(n=>n.text),summary)}
+    <ul>${figures.map((f,i) => `<li><button class="${rowStyle(f,summary.unread)}" data-index="${i}" data-start="${f.start}" data-end="${f.end}">
       <b>${esc(f.raw)}</b><span>${esc(f.description)}</span></button></li>`).join("")}</ul>`;
   $("highlights").innerHTML = highlighted(draft.value,result);
   syncHighlights();
@@ -284,15 +289,12 @@ async function runTool() {
       response.textContent = reply || msg.error?.message || "No response.";
       return;
     }
-    const { summary, numbers } = JSON.parse(reply);
+    const { summary, numbers, unread } = JSON.parse(reply);
     response.innerHTML = `<p>${summary.same + summary.different} compared · ${summaryText(summary)}</p>
+      ${reading(unread,summary)}
       <ul>${numbers.map((n: {written: string; description: string; status: string; unread?: string[]}) =>
-        `<li class="${esc(rowStyle(n))}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
+        `<li class="${esc(rowStyle(n,summary.unread))}">${esc(n.written)} · ${esc(n.description)}</li>`).join("")}</ul>
       <details><summary>Full response</summary><pre></pre></details>`;
-    // A response is shown only for the current draft. Reuse the editor
-    // block without adding presentation fields to the HTTP tool.
-    const block = $("review").querySelector(".nearby");
-    if (block) response.querySelector("p")!.after(block.cloneNode(true));
     response.querySelector("pre")!.textContent = reply;
   } catch {
     if (id === toolId) response.textContent = "No tool response. Try again.";
@@ -354,7 +356,7 @@ function start() {
     syncHighlights();
   };
   $("rules").onclick = () => openDetail("How it works", `
-    <p>I find each figure, its measure and its fiscal year, and compare the number with the company's annual filing. A row is fully checked only when I can account for every other word around it: the rest of its sentence, the rest of its paragraph, any heading above it and the subject line. I accept a greeting, a sign-off, a thank-you and "per the 10-K" as they are. Everything else I quote as not read, so you can judge it yourself. Text in other paragraphs is outside what I read, unless it points at the figures (these, those, the numbers above).</p>
+    <p>I find each figure, its measure and its fiscal year, and compare the number with the company's annual filing. That is all I check. I don't judge the words around a number, so I show them: anything in your draft that isn't a figure I compared, a greeting, a sign-off, a thank-you or "per the 10-K" is listed as not read. A row turns green only when nothing in the draft is left unread.</p>
     <p>A bare year like 2025 or “last year” gives no cell. Write FY2025. For “up from” or “down from”, date both amounts.</p>
     <p>About, approximately, approx., roughly, around and ~ use the precision you wrote.</p>
     <p>Edits stay in this tab until you run check_draft.</p>`);

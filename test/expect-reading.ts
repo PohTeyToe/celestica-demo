@@ -2,16 +2,15 @@ import { expect } from "vitest";
 import type { DraftFigure } from "../src/draft-check.ts";
 
 // Older tests used No cell for both an unknown core and an unverified
-// qualifier. In the latter case we require exact words in the per-row unread array.
+// qualifier. A comparison can survive, but a match must never go green.
 // Round 22's fixture ledger checks the specific comparison in either case.
 export function unchecked(row: DraftFigure, text: string) {
   if (row.status === "no_cell") {
     expect(row.cell,text).toBeUndefined();
     return;
   }
-  expect(row.unread?.length ?? 0,text).toBeGreaterThan(0);
-  expect(row.description,text).toMatch(/Not read:|Unread text nearby, listed above\./);
-  for (const quote of row.unread!) {
+  if (row.status==="same") expect(row.description,text).toContain("Number matches the filing");
+  for (const quote of row.unread ?? []) {
     expect(text).toContain(quote);
   }
 }
@@ -24,7 +23,7 @@ export function historical(rows: DraftFigure[], codes: string, text: string) {
     else {
       expect("SATMDWF").toContain(code);
       expect(row.status,text).toBe(["S","A","T","M"].includes(code) ? "same" : "different");
-      if (code === "M") expect(row.unread?.length ?? 0,text).toBeGreaterThan(0);
+      if (code === "M") unchecked(row,text);
     }
   }
 }

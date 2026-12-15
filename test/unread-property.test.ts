@@ -7,7 +7,7 @@ const quotes = (row: DraftFigure & {unread?: string[]}) => row.unread ?? [];
 
 function variants(text: string, row: DraftFigure) {
   // Anchor to the reader's own sentence, even when an amount repeats.
-  const start = text.lastIndexOf(row.context, row.start);
+  const start = text.replace(/\s/g," ").lastIndexOf(row.context.replace(/\s/g," "), row.start);
   if (start < 0 || start + row.context.length < row.end) throw Error("Missing sentence in "+text);
   const end = start + row.context.length;
   const breaks = /(?:\r?\n|[\r\u2028\u2029])[ \t]*(?:\r?\n|[\r\u2028\u2029])/g;

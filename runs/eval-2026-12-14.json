@@ -77,9 +77,9 @@
               "citationBacked": false
             },
             {
-              "raw": "$7.25B)",
+              "raw": "$7.25B",
               "start": 805,
-              "end": 812,
+              "end": 811,
               "kind": "money",
               "value": 7250000000,
               "context": "- FY2023 revenue growth: about 10% over FY2022 (about $7.25B).",
@@ -591,9 +591,9 @@
               "citationBacked": false
             },
             {
-              "raw": "$40.7M)",
+              "raw": "$40.7M",
               "start": 691,
-              "end": 698,
+              "end": 697,
               "kind": "money",
               "value": 40700000,
               "context": "- FY2023 revenue growth: about 71% over FY2022 (about $40.7M).",
@@ -738,9 +738,9 @@
               "citationBacked": true
             },
             {
-              "raw": "-$78.2M)",
+              "raw": "-$78.2M",
               "start": 811,
-              "end": 819,
+              "end": 818,
               "kind": "money",
               "value": -78200000,
               "context": "- FY2025 gross margin: -118.5% (gross profit -$78.2M)",
@@ -762,9 +762,9 @@
               "citationBacked": true
             },
             {
-              "raw": "-$25.7M)",
+              "raw": "-$25.7M",
               "start": 955,
-              "end": 963,
+              "end": 962,
               "kind": "money",
               "value": -25700000,
               "context": "- FY2024 gross margin: -34.1% (gross profit -$25.7M)",

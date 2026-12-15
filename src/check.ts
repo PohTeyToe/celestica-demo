@@ -132,7 +132,6 @@ export function extractNumbers(text: string, offset = 0): Parsed[] {
   const out: Parsed[] = [];
   for (const m of text.matchAll(NUMBER)) {
     const [raw, sign, openOut, dollar, openIn, int, frac = "", closeIn, scaleWord, closeOut, pct] = m;
-    const start = m.index! + raw.search(/[-−+$\d]/);
     const before = text.slice(0, m.index);
     const digits = Number(int.replace(/,/g, "") + frac);
     const isPlainYear = !dollar && !pct && !scaleWord && !frac && /^(19|20)\d{2}$/.test(int);
@@ -142,6 +141,12 @@ export function extractNumbers(text: string, offset = 0): Parsed[] {
     if (!dollar && !pct && !scaleWord && /\b[A-Z]{2,}[\s/-]?$/.test(before)) continue; // identifiers such as "ISO 13485"
     if (/^\s*$/.test(before.slice(before.lastIndexOf("\n") + 1)) && /^\d+\.\s/.test(text.slice(m.index!))) continue; // numbered list marker
     const accountingNegative = !!dollar && !pct && !!(openOut || openIn) && !!(closeIn || closeOut);
+    // Only a balanced accounting amount owns its parentheses. A closing
+    // aside after a number belongs to the sentence, outside the label.
+    const label = accountingNegative
+      ? raw.trim().slice(0,closeIn && closeOut ? -1 : undefined)
+      : raw.trim().replace(/^\(|\)+$/g,"").trim();
+    const start = offset + m.index! + raw.indexOf(label);
     const neg = sign === "-" || sign === "−" || accountingNegative;
     const decimals = frac.length > 0 ? frac.length - 1 : 0;
     let kind: FigureKind = "number";
@@ -155,7 +160,7 @@ export function extractNumbers(text: string, offset = 0): Parsed[] {
       dec = decimals - Math.log10(s); // precision in units: "$1.33B" is precise to 1e7
     }
     const comparator = before.match(COMPARATOR)?.[1].toLowerCase();
-    out.push({ raw: raw.trim(), start: offset + start, end: offset + m.index! + raw.length, kind, value: neg ? -value : value, decimals: dec, explicitSign: neg || sign === "+", comparator });
+    out.push({ raw: label, start, end: start + label.length, kind, value: neg ? -value : value, decimals: dec, explicitSign: neg || sign === "+", comparator });
   }
   return out;
 }

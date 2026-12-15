@@ -59,6 +59,20 @@ describe("extractNumbers", () => {
     const [n] = extractNumbers("Operating loss, FY2025: $(19.6)M");
     expect([n.value, n.explicitSign]).toEqual([-19.6e6, true]);
   });
+  it.each([
+    ["about 10% over FY2022 (about $7.25B).","$7.25B",7.25e9],
+    ["R&D (about $40.7M),","$40.7M",40.7e6],
+    ["(gross profit -$78.2M).","-$78.2M",-78.2e6],
+    ["(gross profit -$25.7M).","-$25.7M",-25.7e6],
+    ["an aside (28.5%)!","28.5%",28.5],
+    ["revenue [$912M],","$912M",912e6],
+    ["the loss was ($37.9M).","($37.9M)",-37.9e6],
+    ["(a loss of $(19.6)M).","$(19.6)M",-19.6e6],
+  ] as const)("keeps just the figure and its accounting sign in %s",(text,label,value)=>{
+    const n = extractNumbers(text,10).at(-1)!;
+    expect(n).toMatchObject({raw:label,value});
+    expect(text.slice(n.start-10,n.end-10)).toBe(label);
+  });
   it("skips years, dates, form names, list markers and standard numbers", () => {
     expect(raw("FY2025 and fiscal 2024, filed 2026-02-17, As of December 31, 2025, the 10-K Item 1 under ISO 13485")).toEqual([]);
     expect(raw("1. First point")).toEqual([]);

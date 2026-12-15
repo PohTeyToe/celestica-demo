@@ -95,3 +95,22 @@ it("requires one identifiable fiscal year and the actual date when supplied", ()
   expect(find("FY2025 revenue was $912M for the year ended June 27, 2025.")?.periodEnd).toBe("2025-06-27");
   expect(find("FY2025 revenue was $912M for the year ended June 28, 2025.")).toBeUndefined();
 });
+
+it("keeps every chart label aligned with its original draft and the saved score file",()=>{
+  const subset: Company[] = JSON.parse(read("data/sec-subset.json")).companies;
+  for (const [trial,file] of [[original,"eval.json"],[later,"eval-2026-12-14.json"]] as const) {
+    const saved = JSON.parse(read("runs/"+file));
+    for (const [i,c] of trial.companies.entries()) {
+      for (const [version,brief] of Object.entries(c.briefs)) {
+        const source = subset.find(s=>s.ticker === c.ticker) ?? company(c.ticker);
+        const report = checkBrief(brief.text,source);
+        expect(JSON.parse(JSON.stringify(report.figures))).toEqual(brief.report.figures);
+        expect(saved.results[i].versions[version].figures).toEqual(brief.report.figures);
+        for (const {raw,start,end} of report.figures) {
+          expect(brief.text.slice(start,end)).toBe(raw);
+          expect(raw).toMatch(/[\d%a-z]$/i);
+        }
+      }
+    }
+  }
+});
